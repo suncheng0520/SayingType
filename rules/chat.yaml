@@ -1,0 +1,5 @@
+# Messaging. Closest to the default, but a trailing full stop reads as curt in Chinese chat,
+# so sentence-final periods are left as the user said them.
+
+disable:
+  - punctuation.period

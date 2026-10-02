@@ -1,0 +1,602 @@
+# SayingType architecture
+
+This document is for an engineer about to change this code. It assumes Swift and macOS, and
+nothing about this project.
+
+The product is a local-first dictation tool for Apple Silicon macOS. The user holds a key,
+speaks, releases, and what they said appears at the cursor of the frontmost app in
+Traditional Chinese. Nothing leaves the machine.
+
+The principle that decides every design argument below is that the system writes what the
+user said. It repairs recognition errors, restores proper nouns, and fixes punctuation and
+formatting. It does not improve phrasing, add information, or restyle the user's voice.
+Polish mode is the one place a model may touch wording, and Polish mode is not built.
+
+Layer priority is fixed: Dictionary > Rule Engine > LLM. Deterministic layers outrank
+probabilistic ones, because a deterministic decision can be explained, reverted precisely,
+and unit-tested.
+
+## Status
+
+The SwiftPM package has five targets: `SayingTypeCore`, `WhisperKitEngine`, `SayingTypeCLI`,
+`SayingTypeApp` and `SayingTypeCoreTests`.
+
+Built and covered by tests: `AnnotatedText`, the segment-based text representation, with
+layer authority enforced at the point of edit; `ScriptNormalizer`, `DictionaryResolver`,
+`RuleEngine` and `Pipeline`; the `TranscriptionEngine` protocol and `WhisperKitEngine`, with
+vocabulary prompt biasing; `ContextEngine`; and the CLI commands `sayingtype correct` and
+`sayingtype transcribe`. 105 tests in 12 suites pass, and acceptance cases 001 and 002 both run and pass.
+
+Built, but outside the test suite because it needs AppKit: `SayingTypeApp`, a menu-bar
+skeleton with a status item, mode and profile submenus, and a Correct Clipboard command that
+runs the text pipeline over the pasteboard; and `Scripts/make-app.sh`, which assembles and
+signs `SayingType.app` by hand.
+
+Not built: the hotkey, audio capture, cursor insertion, the recording HUD and Polish mode.
+Where those appear below they are marked as planned.
+
+Numbers quoted here come from `docs/measurements.md`, which records what was produced by
+running code on this machine.
+
+## The pipeline
+
+```
+  [ audio file ]                              planned: microphone, VAD, push-to-talk
+        |
+        v
+  ContextEngine.makeContext()          picks profile, language "zh", and the vocabulary
+        |                              that fits the decoder prompt budget
+        v
+  TranscriptionEngine.transcribe(audio:context:)
+        |                              WhisperKitEngine encodes the vocabulary into
+        |                              DecodingOptions.promptTokens
+        v
+  Transcript.text                      a plain String, and the last point at which it is one
+        |
+        v
+  AnnotatedText(raw:)
+        |
+        v
+  1. ScriptNormalizer.normalize        layer .script       Simplified -> Traditional, ICU
+        |
+        v
+  2. DictionaryResolver.resolve        layer .dictionary   longest exact alias match
+        |
+        v
+  3. RuleEngine.apply                  layer .rule         YAML rules, span-aware conditions
+        |
+        v
+  4. LLM polish                        layer .llm          NOT BUILT, Polish mode only
+        |
+        v
+  AnnotatedText.rendered               stdout or pasteboard, cursor insertion planned
+```
+
+The order of stages 1 to 3 is fixed in `Pipeline.run`, and the reasons are specific.
+
+**Script normalisation runs before the dictionary** because the dictionaries and the rule
+files are written in Traditional Chinese only. Whisper mixes Simplified characters into
+otherwise Traditional output: a measured run returned `也是过` for `也試過` and `奥德塞` for
+`奧德賽`, and one model returned almost entirely Simplified text. If the dictionary ran
+first it would have to carry a Simplified alias for every entry, and every rule condition
+would have to test both scripts. Converting first means everything downstream can assume
+Traditional and stop thinking about it.
+
+**The dictionary runs before the rules** for two independent reasons. It outranks them, so
+running it first means its output is already in place when the rules try to edit, and the
+authority check has something to protect. And the rules need its spans: the whole point of
+the first acceptance case is a rule that fires only between two dictionary spans of the same
+category. A rule engine that ran first would see an undifferentiated string.
+
+Stage 4 has a place reserved in `Pipeline.run` and a comment saying what it must do when it
+lands: its output is discarded unless every dictionary span survived it verbatim.
+
+Modes select which stages run. `raw` is script normalisation only. `correct` adds the
+dictionary and the rules, and is defined never to call a model. `polish` will add the LLM.
+Profiles are the other axis: `rules/default.yaml` always applies, and one of `writing`,
+`coding` or `chat` layers over it.
+
+## Annotated text
+
+This is the central design decision, so it is worth being precise about the alternative that
+was rejected.
+
+The obvious representation is a `String` plus a list of ranges carrying provenance. It does
+not work here, because every layer edits. The dictionary replaces `奧德賽` with `《奧德賽》`,
+and every range recorded after that position is now wrong by two characters. Rules then
+insert and replace again. Keeping a side table of ranges correct across an unbounded number
+of length-changing edits is bookkeeping that has to be right every time, and it goes wrong
+the first time someone adds a rule nobody thought about.
+
+So provenance is attached to the text it describes:
+
+```swift
+public struct Segment: Sendable, Codable, Hashable {
+    public var text: String
+    /// Nil means this text is untouched since recognition.
+    public var edit: Edit?
+    public var continuesPrevious: Bool
+}
+
+public struct AnnotatedText: Sendable, Codable, Hashable {
+    public private(set) var segments: [Segment]
+    public private(set) var suggestions: [Suggestion]
+}
+```
+
+`rendered` is the segments joined, and is the only thing that reaches the cursor. `original`
+is what recognition produced, reconstructed by undoing every edit, and is what the test suite
+uses to check that the pipeline did not invent content.
+
+A second benefit falls out of this. The question a span-aware rule asks, "is the run to my
+left a book title?", becomes an array lookup. `neighbours(of:)` returns the segments on
+either side of a character range, and that is what rule conditions match on.
+
+### The continuation flag
+
+`Segment.continuesPrevious` exists to stop one specific bug, and there is a test named after
+it.
+
+When an edit consumes part of an already edited run, the run splits, and both halves describe
+text that came from a single original. If both carried `edit.original`, `original` would
+count that origin twice. The test `splittingAnEditedRun` makes the failure concrete: replace
+`奧德賽` with `《奧德賽》`, then edit one character inside the result, and a naive
+implementation reconstructs `我昨天讀奧德賽奧德賽跟鼠疫`.
+
+The rule is that the head of a split keeps the origin and the tail is marked
+`continuesPrevious`, so `originalText` returns the empty string for it. The same flag also
+drives `isChange`, which distinguishes a segment whose text really differs from the
+recognised text from one that merely carries an annotation. That distinction matters because
+the dictionary annotates terms the user already said in canonical form, and the interface
+must not report those as changes.
+
+### Insertion gravity
+
+`replace` with an empty range inserts. That opens a hole in the authority guarantee that the
+replacement path closes carefully, so the insertion path handles it explicitly:
+
+```swift
+// Insertion gravity. A point exactly on a segment boundary is BETWEEN the
+// two runs and belongs to neither, so it is always allowed. A point strictly
+// inside a run is inside it, and the same authority rule applies as for a
+// replacement: a rule may not push a character into the middle of
+// 《奧德賽》.
+if local > 0, local < chars.count,
+    let existing = segment.edit, existing.layer > edit.layer
+{
+    throw EditError.protectedSpan(...)
+}
+```
+
+Without gravity, either every insertion next to a dictionary span would be refused, which
+would stop a rule adding a comma after a title, or every insertion would be allowed, which
+would let a rule put a comma inside `《奧德賽》`. Both cases have tests:
+`insertionIntoProtectedSpanIsRefused` and `insertionAtSpanBoundaryIsAllowed`.
+
+A refused edit also leaves the text untouched. `replace` builds a new segment array and only
+assigns it at the end, so a throw part way through a multi-span replacement discards the
+partial work.
+
+## Layer authority
+
+`Layer` is declared in pipeline order, and its `Comparable` conformance deliberately does not
+follow that order:
+
+```swift
+public var authority: Int {
+    switch self {
+    case .asr: 0
+    case .script: 1
+    case .llm: 2
+    case .rule: 3
+    case .dictionary: 4
+    }
+}
+```
+
+Running later does not earn the right to overwrite. The LLM runs last and has the least
+authority of the three editing layers, above only the raw material it works on.
+
+The guarantee is enforced by `AnnotatedText.replace` throwing `EditError.protectedSpan`, not
+by convention. This is the important part. A comment saying "rules must not touch dictionary
+spans" is a rule an author can forget. An operation that fails cannot be forgotten. The rule
+engine catches the throw and skips that candidate quietly, with a comment recording that the
+condition system is advisory and this is the hard guarantee. The script normaliser catches it
+too and yields, because script conversion is the lowest-authority text change there is.
+
+## The dictionary layer
+
+One YAML file per category, and the top-level key is the category name, which becomes the
+span category rules match on.
+
+```yaml
+books:
+  - canonical: "《奧德賽》"
+    aliases: ["奧德賽", "奧德塞", "奧的賽"]   # 奧的賽 observed from a real run
+    match: phonetic
+    note: "Homer, The Odyssey"
+```
+
+Load order is `global.yaml`, then the topic files in name order, then everything under
+`projects/`. Later entries win, and `merge` keys on the pair (canonical, category) so a
+project file extends a global entry rather than shadowing it with a duplicate. Sorting is
+explicit throughout the loader because YAML mappings are unordered and loading has to be
+deterministic.
+
+Matching is longest-first, left to right, non-overlapping. The index is keyed on the
+lowercased form, so Latin aliases match regardless of case, and `maximumFormLength` bounds
+the lookahead at each position.
+
+### Why idempotence works
+
+`resolve(resolve(x)) == resolve(x)` is a required property, and it is bought by one line:
+
+```swift
+/// Everything that should resolve to `canonical`, including `canonical` itself.
+public var matchableForms: [String] {
+    aliases.contains(canonical) ? aliases : [canonical] + aliases
+}
+```
+
+`《奧德賽》` contains `奧德賽`. On a second pass, a resolver that indexed only the aliases
+would find the alias nested inside its own canonical form and produce `《《奧德賽》》`. With
+the canonical form in the index, longest-match consumes the five-character canonical form
+first, records it as a no-op, and never examines the three-character alias inside it. The
+test `nestedCanonicalIsNotRematched` runs the resolver five times over and asserts the result
+is still `《奧德賽》`. This is not a hypothetical hazard: the biased decoder already emits
+canonical brackets sometimes, so the resolver really does see its own output as input.
+
+A term the user already said in canonical form is annotated rather than skipped. The text
+does not change, but the span and its category appear. Without this, a rule that depends on a
+neighbouring category would fire or not depending on whether the user happened to say
+`奧德賽` or `《奧德賽》`, which is the kind of inconsistency that is very hard to diagnose
+later. `Segment.isChange` is how the interface tells the two apart.
+
+## Why phonetic matching is not on by default
+
+Chinese ASR errors are homophones. It is natural to reach for a phonetic similarity metric
+and a threshold. That was built as a prototype and measured, and the measurement is the
+reason the architecture looks the way it does.
+
+ICU gives toned pinyin for free through
+`CFStringTransform(m, nil, kCFStringTransformMandarinLatin, false)`. The prototype added tone
+extraction, a syllable split into initial and final, Taiwanese-Mandarin confusion sets (zh/z,
+ch/c, sh/s, n/l, an/ang, en/eng, in/ing) and syllable-level alignment. Measured scores:
+
+```
+WANT MATCH                              WANT NO MATCH
+0.967  奧德塞 ~ 奧德賽                   0.950  鼠疫 ~ 數億
+0.875  卡謬   ~ 卡繆                     0.950  鼠疫 ~ 書意
+0.783  歐拉馬 ~ 奧拉馬                   0.967  異鄉人 ~ 一箱人
+0.963  卡爾維諾 ~ 卡爾維洛               0.675  鼠疫 ~ 樹葉
+0.986  杜斯妥也夫斯基 ~ 杜思妥耶夫斯基   0.550  康德 ~ 看到
+
+worst wanted match 0.783 < best unwanted match 0.967
+```
+
+The classes are not linearly separable. No threshold works, and tuning the weights does not
+help: `鼠疫` and `數億` differ by the tone of one syllable, which is exactly the size of
+difference that `奧德塞` and `奧德賽` also have, and that one must be accepted. This is a
+property of Mandarin, not a defect of the metric. Short terms are dense in homophone space.
+
+Two design consequences follow, and both are already in the code.
+
+**Match aggressiveness belongs to the entry, not to a global threshold.** `MatchPolicy` is a
+per-entry field with values `exact` and `phonetic`. `鼠疫` is declared `match: exact` in
+`books.yaml` with a comment saying why. `杜斯妥也夫斯基` is distinctive enough that sound is
+safe evidence. One global setting cannot express that, because the right answer differs per
+term.
+
+**Anything short of an exact hit is a suggestion, not a silent substitution.** `Certainty`
+has three cases and `isSilentlyApplicable` is false for `.suggested`. `AnnotatedText.suggest`
+records a proposal without touching the text. Silently turning `數億` into `鼠疫` would be
+rewriting the user, which is the one thing the product may not do.
+
+The phonetic layer is built. `Pinyin` turns text into syllables using ICU's transliteration,
+which costs no bundled data, and `PhoneticMatcher` scores two strings by aligning those
+syllables with Taiwanese-Mandarin confusion sets. `DictionaryResolver` runs it after the
+exact pass, over the runs of text the exact pass did not claim.
+
+The guards are the design. A silent substitution needs the entry to declare
+`match: phonetic`, at least three syllables, a score of 0.86 or better, a margin of 0.08
+over the next best candidate, and the text not to be a single word to the system's Chinese
+segmenter. Anything that clears 0.78 but fails a guard becomes a suggestion carrying the
+reason. So `澳德賽` becomes `《奧德賽》`, `奧德瑟` is only suggested, and `數億` is left
+exactly as the user said it.
+
+One constraint is worth stating because it was learned from a bug rather than designed in: a
+candidate window may only cover characters that carry a pronunciation. Punctuation has no
+syllables, so `奧得賽。` scored identically to `奧得賽`, the window took both, and the
+sentence lost its full stop. A test now asserts that no punctuation in the input is ever
+missing from the output.
+
+Acceptance case 002 passes, though not by this path. Its input is the literal output of
+`openai_whisper-base` on synthesised audio of case 001, and the errors in it, `奧的賽`,
+`數義` and `卡妙`, are all recorded as exact aliases marked `# observed`. An error we have
+actually seen gets written down; pronunciation matching is for the ones nobody has written
+down yet.
+
+Note also what case 002 does not expect: the ASR heard `獨` for `讀`, and the expected output
+leaves `獨` alone. No dictionary entry covers an ordinary verb, and inventing a correction
+there would be rewriting. That is Polish mode's problem, not Correct mode's.
+
+Vocabulary biasing has made this less urgent than it looked. With dictionary terms in the
+decoder prompt, every proper noun in the acceptance sentence came back intact, leaving
+nothing for phonetic matching to repair.
+
+## The rule engine
+
+Rules are data in `rules/*.yaml` so that a rule can be read, disabled and tested without a
+rebuild. The schema:
+
+```yaml
+rules:
+  - id: punctuation.comma            # stable, recorded on every edit it makes
+    description: "..."               # for humans and for the "what changed" view
+    match: { literal: "," }          # or { regex: "..." }
+    replace: "，"                    # $1 templates available with regex
+    when:
+      left: { script: han }
+      right: { script: han }
+    enabled: true                    # defaults to true
+disable:                             # ids from earlier files to switch off
+  - punctuation.period
+```
+
+A profile layers over `default.yaml`. A redefined rule replaces the earlier one in place
+rather than being appended, so adjusting a default rule does not move where it runs in the
+sequence. `coding.yaml` is nothing but a `disable:` list, because full-width punctuation is a
+syntax error in every language the user is likely to be dictating into.
+
+Conditions can test the character class of the neighbouring character, the category of the
+neighbouring dictionary span, or a literal prefix or suffix. `ScriptClass.of` has one
+non-obvious ordering, which is documented in the code and has its own test:
+
+```swift
+if character.isWhitespace { return .space }
+// Han before digit, deliberately. 一二三四五六七八九十百千萬 are Han characters that
+// Swift also reports as numbers, so testing `isNumber` first silently classifies
+// most Chinese numerals as digits and every rule conditioned on Han stops firing
+// next to them.
+```
+
+Han detection uses `scalar.properties.isIdeographic` rather than a hand-written code point
+range. The obvious `U+4E00...U+9FFF` misses `〇`, all of Extension A, and the whole
+supplementary plane, and the symptom would be rules quietly not firing.
+
+### Why betweenSameCategorySpans exists
+
+The first acceptance case is built around a trap. The user says:
+
+```
+我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。
+```
+
+and the expected output turns the first `跟` into `和` while leaving the second one alone.
+A global replacement of `跟` with `和` looks like tidying and is actually an opinion about the
+user's sentence: the second `跟` joins a verb phrase to a title, not two items in a list.
+
+The distinguishing feature is structural. The first `跟` sits between two dictionary spans of
+the same category. The condition is written as "same category" rather than "category books"
+so that it does not have to be rewritten for every category that gains entries later, and
+there is a test proving it generalises to `ai` entries. This single condition is the reason
+the pipeline carries annotated text at all.
+
+### Idempotence
+
+Rules run once each, in file order. There is no fixed-point loop. That makes the result
+deterministic and guarantees termination, and it leaves idempotence as a property of the
+rules themselves rather than something the engine papers over by iterating.
+`verifyIdempotent` applies the set twice and compares, and the suite asserts it for every
+shipped profile and every acceptance fixture. A rule set that keeps firing turns a dictation
+tool into a loop, and the mistake is easy to make: a rule that rewrites `,` to `，` between
+Han characters is fine, and one that also matches its own output is not.
+
+## The ASR seam
+
+`TranscriptionEngine` is deliberately narrow: an identifier, a state, `prepare(progress:)`,
+and two `transcribe` methods taking audio and a `RecognitionContext`. Nothing else. The
+narrowness is the point, because the protocol has to fit whisper.cpp, a Qwen3-ASR engine and
+a cloud engine later without anything upstream noticing. Anything that leaked into the
+protocol would be something the next engine has to fake.
+
+`prepare` is separate from initialisation because loading is slow enough to need a progress
+indicator. A large model took 139 seconds on first load on this machine, most of it Core ML
+specialising for the Neural Engine, and silence during that wait reads as a hang.
+
+`WhisperKitEngine` is an actor because `WhisperKit` is an `open class` with no `Sendable`
+conformance, and its `transcribe` methods are non-isolated and `async`. Calling one from
+inside an actor hands the instance to the cooperative pool, which Swift 6 rejects. The
+instance is therefore held in an `UncheckedBox`, and the unchecked conformance is sound for a
+stated reason rather than as a convenience: the only reference lives in the actor, it is
+handed out solely inside that actor's own methods, and the actor serialises them. Storing a
+`WhisperKit` anywhere else breaks that argument.
+
+The default model is `openai_whisper-small`, chosen on measurement rather than on published
+benchmarks. With vocabulary biasing it produced essentially correct Traditional Chinese and
+loaded in 23 seconds at 477 MB. The quantised large-v3-turbo, at 627 MB, returned empty
+output whenever prompt tokens were supplied, took 139 seconds to load, emitted almost
+entirely Simplified text, and carried no punctuation at all. Benchmarks that do not exercise
+prompt biasing rank these the other way round. Test any model with biasing on before offering
+it in the interface.
+
+Language is `"zh"`. `"zh-TW"` yields empty output; it is not a valid Whisper language code.
+Traditional output is achieved by the script normaliser, not by this field.
+
+### Vocabulary prompt biasing
+
+`DecodingOptions.promptTokens` takes token identifiers, not text. That is why encoding has to
+happen inside the engine, where the tokenizer is:
+
+```swift
+let prompt = ContextEngine.promptText(for: context.vocabulary)
+let tokens = tokenizer
+    .encode(text: " " + prompt)
+    .filter { $0 < tokenizer.specialTokens.specialTokenBegin }
+guard !tokens.isEmpty else { return options }
+options.promptTokens = tokens
+options.usePrefillPrompt = true
+```
+
+Special tokens are filtered out because letting one into the prompt derails decoding. Terms
+are joined with the Chinese enumeration comma `、`, which is how such a list would actually be
+written, so it sits naturally in the model's prior rather than looking like markup.
+
+It works. On the technical-vocabulary fixture, `openai_whisper-small` without the prompt
+returned `我在用Alema跑本地模型,也是過Whisper, Fit跟Comfy UI。` and with it returned
+`我在用Ollama跑本地模型,也是過WhisperKit跟ComfyUI。` With biasing on, everything left for the
+pipeline to fix is formatting, which is exactly the division of labour the architecture
+assumes.
+
+**The prompt carries spoken forms, not canonical forms.** This was learned from a bug. An
+earlier run produced `跟「《異鄉人》」有點不同`. The Context Engine had been sending canonical
+forms into the prompt, brackets and all. The model learned to emit brackets, chose the wrong
+pair, returned `「異鄉人」`, and the dictionary then wrapped its contents again.
+
+The fix was not to teach the resolver about mismatched brackets. It was to stop sending
+written forms to a component whose job is to hear words:
+
+```swift
+/// How the term is said out loud, which is what the decoder prompt should contain.
+public var spokenForm: String {
+    let stripped = String(canonical.filter { !Self.enclosingMarks.contains($0) })
+    if !stripped.isEmpty { return stripped }
+    return aliases.first ?? canonical
+}
+```
+
+The general lesson is worth keeping. When a bug appears at a boundary, check whether
+something crossed it that should not have.
+
+## The Context Engine and the prompt budget
+
+`ContextEngine` decides which dictionary terms are worth decoder prompt tokens:
+
+```swift
+public static let tokensPerTerm = 6   // measured: 37 tokens for seven mixed CJK/Latin terms
+public static let tokenBudget = 180   // conservative share of Whisper's prompt window
+public var termLimit: Int { Self.tokenBudget / Self.tokensPerTerm }
+```
+
+Thirty terms. A dictionary of any useful size does not fit, and that constraint is what turns
+per-app and per-project vocabulary from a nicety into a real feature. Something has to decide
+what matters right now, and "right now" is exactly what the frontmost app and the active
+project tell you. With an unbounded budget there would be no selection problem and no reason
+to know the context at all.
+
+The first version takes the highest-precedence entries by reversing the merged entry list, so
+`projects/` wins over the topic files and those win over `global.yaml`, which is the load
+order working as intended. `RecognitionContext.appBundleID` is the seam where the frontmost
+application will select dictionaries later. The end-to-end run biased 19 terms and recovered
+every proper noun.
+
+## Module boundaries
+
+```
+SayingTypeCore       Foundation + Yams. No AppKit, no AVFoundation, no WhisperKit.
+WhisperKitEngine    SayingTypeCore + WhisperKit. The only target importing WhisperKit.
+SayingTypeCLI        SayingTypeCore + WhisperKitEngine + ArgumentParser.
+SayingTypeApp        SayingTypeCore + AppKit. The only target importing AppKit.
+SayingTypeCoreTests  SayingTypeCore only.
+```
+
+The hard rule is that everything between ASR output and cursor insertion lives in
+`SayingTypeCore` and runs with no audio, no GUI, no permissions and no network. The whole text
+pipeline is therefore testable in about 0.02 seconds, which is what makes a fixture-driven
+suite worth having. If something needs to break this to work, that is a design signal worth
+raising rather than routing around.
+
+`dictionary/` and `rules/` stay at the repository root rather than inside a target. They are
+user-editable configuration, and SwiftPM resources have to live inside a target directory.
+Tests locate them from `#filePath`; the CLI walks up from the working directory; the app
+prefers the copies `Scripts/make-app.sh` puts in its bundle and falls back to the repository
+when it is run straight out of `.build`.
+
+Acceptance cases are data in `Tests/Fixtures/acceptance/*.yaml`, not inline strings, so a
+case can be read, added or disabled without touching Swift. A case declaring an unmet
+`requires:` is skipped and printed, never deleted and never marked expected-to-fail. All
+three dependencies are MIT or Apache-2.0: argmax-oss-swift, which vends WhisperKit, is MIT
+with Apache-2.0 portions, Yams is MIT, and swift-argument-parser is Apache-2.0 with the
+Runtime Library Exception. `THIRD-PARTY-NOTICES.md` records them.
+
+## The macOS app layer: a skeleton, and a constraint set
+
+What exists is `SayingTypeApp`, an AppKit menu-bar shell, and `Scripts/make-app.sh`, which
+assembles and signs the bundle. None of the dictation path is built: no hotkey, no audio
+capture, no insertion, no HUD. What follows is the constraint set already established, so
+that whoever builds the rest does not rediscover it.
+
+- **Non-sandboxed.** Controlling other apps through the Accessibility API and posting
+  synthesized input do not work under App Sandbox. Distribution is direct download or a
+  Homebrew cask, notarized, not the Mac App Store.
+- **Push-to-talk needs key-down and key-up.** That constrains the mechanism. Carbon's
+  `RegisterEventHotKey` delivers both edges for modifier-plus-key combinations and needs no
+  permission. Modifier-only keys such as Fn or right Option need a CGEvent tap plus
+  Accessibility.
+- **Insertion is a fallback chain.** Accessibility API on the focused element first,
+  pasteboard plus Command-V second, with the previous pasteboard contents restored.
+  Synthesized keystrokes cannot type CJK reliably, so keystroke synthesis is not an option.
+  The first target app is Cursor, so the chain has to work in Electron.
+- **The HUD must not take focus.** A recording indicator that activates steals focus from the
+  app the user was typing in, and insertion then goes to the wrong place.
+- **TCC grants are tied to the signing identity.** Ad-hoc signing (`-`) produces a new
+  identity on every build, so Accessibility and Microphone grants are silently lost each
+  rebuild. Use a stable self-signed certificate for local development;
+  `Scripts/make-signing-cert.sh` creates one, and `Scripts/make-app.sh` signs with it when
+  `CODESIGN_IDENTITY` is set.
+- **SwiftUI's `@State` does not compile on this toolchain.** Verified with a three-line file
+  and `swiftc` directly: `external macro implementation type 'SwiftUIMacros.StateMacro' could
+  not be found`. The Command Line Tools ship `libObservationMacros.dylib`, `libSwiftMacros.dylib`
+  and the testing plugin, and no `SwiftUIMacros`, so `@State`, the macro forms of `@Binding`,
+  `#Preview` and `@Entry` are hard compile errors. `@Observable` does compile. The options are
+  AppKit, SwiftUI with ownership coming from the environment or a singleton instead of
+  `@State`, or installing Xcode. The menu-bar shell is AppKit, because the HUD's
+  must-not-take-focus requirement argues for it anyway.
+
+Platform code belongs in the app target, behind protocols the core can fake in tests.
+
+## Toolchain
+
+Xcode is not installed. The build is SwiftPM only and must stay that way; do not add a
+`.xcodeproj` or `.xcworkspace`.
+
+`source Scripts/env.sh` before any `swift` command. This machine's Command Line Tools ship
+stale Swift 5.10 `*.private.swiftinterface` files in both `usr/lib/swift/pm/ManifestAPI/` and
+`usr/lib/swift/pm/PluginAPI/`. The compiler prefers a private interface, so manifests and
+build plugins compile against the 5.10 API and then fail to link against the 6.4 dylib, with
+`Undefined symbols: PackageDescription.Package.__allocating_init(...)` or `no such module
+'PackagePlugin'`. `Scripts/bootstrap-toolchain.sh` mirrors those two directories to
+`~/.local/swiftpm-fix`, deletes the four stale files, and `Scripts/env.sh` exports
+`SWIFTPM_CUSTOM_LIBS_DIR`. No sudo is needed. Repairing the system install instead would
+remove the workaround entirely.
+
+Keep the mirror to those two directories. Mirroring the whole `pm/` directory also copies
+`SwiftBuild.framework` and its neighbours, which resolve helper paths relative to their own
+location, so the build stops finding the Swift Testing macro plugin. The build still succeeds
+in that state, so the damage only shows up as every `swift test` failing with `plugin for
+module 'TestingMacros' not found`.
+
+Run tests with `./Scripts/test.sh`, not bare `swift test`. On this toolchain an incremental
+`swift test` intermittently plans the compile without the testing macro plugin and fails with
+the same error even when nothing changed. The failing plan is simply missing `-plugin-path`,
+which a clean build includes, so the script passes it explicitly and every run behaves like a
+clean one. That error is also a red herring in the other direction: a genuine compile error
+in one run can make the next incremental run report this instead of the real problem, so look
+for an ordinary error first.
+
+Two smaller ones. The enclosing directory name contains spaces, so `Package.swift` sets
+`name:` explicitly and shell commands quote paths. And `Scripts/lint.sh` excludes
+`Package.swift` from formatting, because `swift-format` hoists `import PackageDescription`
+above the `// swift-tools-version:` comment, which SwiftPM requires to be the first line.
+
+## Reference projects
+
+Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp and WhisperKit were studied for
+architecture, UX and feature design: how a menu-bar dictation app handles push-to-talk and
+permissions, how insertion into arbitrary apps is done in practice, and how a local Whisper
+runtime structures model management and decoding options.
+
+Their code is not copied into this repository, and code from different projects is never
+blended. Read them, understand the decisions, then write a clean implementation. WhisperKit
+is the one exception in kind, and only because it is an ordinary MIT-licensed dependency
+consumed through its public API from a single target.

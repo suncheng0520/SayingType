@@ -1,0 +1,75 @@
+# Always applied, in every profile. A profile layers on top and may switch a rule off by id.
+#
+# Every rule here corrects the FORM of what was recognised. None of them changes which words
+# the user chose; that belongs to the dictionary layer or to nothing at all.
+#
+# Recognition really does return mixed punctuation widths: a measured run produced
+# "數義,我覺得卡妙對荒謬的處理,跟異鄉人有點不同。" with half-width commas beside a
+# full-width period, in one sentence. See docs/measurements.md.
+
+rules:
+  - id: punctuation.comma
+    description: "half-width comma between Chinese characters becomes full-width"
+    match: { literal: "," }
+    replace: "，"
+    when:
+      left: { script: han }
+      right: { script: han }
+
+  - id: punctuation.comma-before-space
+    description: "half-width comma after a Chinese character and before a space becomes full-width"
+    match: { literal: ", " }
+    replace: "，"
+    when:
+      left: { script: han }
+
+  - id: punctuation.comma-before-han
+    description: "half-width comma followed by Chinese becomes full-width, whatever precedes it"
+    match: { regex: ",\\s*(?=\\p{Han})" }
+    replace: "，"
+
+  - id: punctuation.period
+    description: "half-width period ending a Chinese sentence becomes full-width"
+    match: { regex: "\\.(?=$)" }
+    replace: "。"
+    when:
+      left: { script: han }
+
+  - id: punctuation.question
+    description: "half-width question mark after a Chinese character becomes full-width"
+    match: { literal: "?" }
+    replace: "？"
+    when:
+      left: { script: han }
+
+  - id: punctuation.exclamation
+    description: "half-width exclamation mark after a Chinese character becomes full-width"
+    match: { literal: "!" }
+    replace: "！"
+    when:
+      left: { script: han }
+
+  - id: punctuation.colon
+    description: "half-width colon between Chinese characters becomes full-width"
+    match: { literal: ":" }
+    replace: "："
+    when:
+      left: { script: han }
+      right: { script: han }
+
+  - id: punctuation.semicolon
+    description: "half-width semicolon after a Chinese character becomes full-width"
+    match: { literal: ";" }
+    replace: "；"
+    when:
+      left: { script: han }
+
+  - id: whitespace.collapse-runs
+    description: "runs of spaces collapse to one"
+    match: { regex: "  +" }
+    replace: " "
+
+  - id: whitespace.before-fullwidth-punctuation
+    description: "no space before full-width punctuation"
+    match: { regex: " +(?=[，。？！：；、）」》])" }
+    replace: ""

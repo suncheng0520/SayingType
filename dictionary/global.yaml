@@ -1,0 +1,57 @@
+# Always loaded, in every profile. Keep only entries that are safe in any context.
+# Anything whose correctness depends on the surrounding topic belongs in a topic file
+# or under projects/ instead.
+#
+# The ICU Simplified-to-Traditional transform converts glyphs but not vocabulary, so it
+# returns mainland wording such as 軟件 / 網絡 / 視頻. These entries carry the Taiwan
+# vocabulary layer, which is structurally just alias-to-canonical mapping.
+
+general:
+  - canonical: "影片"
+    aliases: ["視頻"]
+    match: exact
+  - canonical: "軟體"
+    aliases: ["軟件"]
+    match: exact
+  - canonical: "網路"
+    aliases: ["網絡"]
+    match: exact
+  - canonical: "螢幕"
+    aliases: ["屏幕"]
+    match: exact
+  - canonical: "滑鼠"
+    aliases: ["鼠標"]
+    match: exact
+  - canonical: "列印"
+    aliases: ["打印"]
+    match: exact
+  - canonical: "品質"
+    aliases: ["質量"]
+    match: exact
+    note: "質量 also means physical mass; revisit if a physics profile is added"
+  - canonical: "解析度"
+    aliases: ["分辨率"]
+    match: exact
+  - canonical: "相容"
+    aliases: ["兼容"]
+    match: exact
+  - canonical: "資訊"
+    aliases: ["信息"]
+    match: exact
+
+  # Homophone corrections observed in real dictation. 簿 and 布 are pronounced identically,
+  # and 剪貼布 is not a word: the system segmenter splits it into 剪 and 貼布, which is why
+  # it is safe to rewrite while 剪貼簿 itself is left alone.
+  - canonical: "剪貼簿"
+    aliases: ["剪貼布", "剪貼部", "剪貼薄"]
+    match: exact
+    note: "observed: 剪貼布"
+  - canonical: "游標"
+    aliases: ["游標", "遊標"]
+    match: exact
+  - canonical: "辨識"
+    aliases: ["辯識", "辨試"]
+    match: exact
+  - canonical: "標點"
+    aliases: ["標店"]
+    match: exact

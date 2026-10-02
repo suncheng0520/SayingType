@@ -1,0 +1,276 @@
+import AppKit
+import SayingTypeCore
+import SayingTypePlatform
+
+// A menu-bar-only application. There is no main window and no Dock icon; LSUIElement in the
+// bundle's Info.plist is what makes that official, and `.accessory` is what makes it true
+// when the executable is run directly during development.
+//
+// AppKit rather than SwiftUI, for two reasons that are recorded in docs/measurements.md.
+// This toolchain ships no SwiftUIMacros plugin, so `@State` does not compile. And the
+// recording indicator must never take focus, because taking focus would move the insertion
+// point away from the application the user was typing into, which AppKit lets us state
+// directly with a non-activating panel.
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: NSStatusItem?
+    private var mode: Mode = .correct
+    private var profile = "writing"
+    private let dictation = DictationController()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        installStatusItem()
+
+        dictation.onStateChange = { [weak self] _ in self?.refreshMenu() }
+        dictation.mode = mode
+        dictation.profile = profile
+        dictation.start()
+
+        // Accessibility cannot be granted in place: the system shows a prompt that sends the
+        // user to Settings, and the answer only arrives on a later launch. Asking at launch
+        // means they meet it once, rather than the first time dictation silently does
+        // nothing.
+        if Permissions.state(of: .accessibility) != .granted {
+            Permissions.requestAccessibility()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        dictation.stop()
+    }
+
+    private func installStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.title = "聽"
+        item.button?.toolTip = "SayingType"
+        item.menu = buildMenu()
+        statusItem = item
+    }
+
+    private func buildMenu() -> NSMenu {
+        let menu = NSMenu()
+
+        let status = NSMenuItem(title: statusLine, action: nil, keyEquivalent: "")
+        status.isEnabled = false
+        menu.addItem(status)
+        menu.addItem(.separator())
+
+        // Works today and needs no permissions, so the skeleton is something you can
+        // actually verify rather than an empty shell. Push-to-talk replaces this as the
+        // primary path once audio capture and the hotkey land.
+        let correct = NSMenuItem(
+            title: "Correct Clipboard",
+            action: #selector(correctClipboard),
+            keyEquivalent: "c"
+        )
+        correct.keyEquivalentModifierMask = [.command, .shift]
+        correct.target = self
+        menu.addItem(correct)
+        menu.addItem(.separator())
+
+        let modeItem = NSMenuItem(title: "Mode", action: nil, keyEquivalent: "")
+        let modeMenu = NSMenu()
+        for candidate in Mode.allCases {
+            let entry = NSMenuItem(
+                title: candidate.rawValue.capitalized,
+                action: #selector(selectMode(_:)),
+                keyEquivalent: ""
+            )
+            entry.target = self
+            entry.representedObject = candidate.rawValue
+            entry.state = candidate == mode ? .on : .off
+            modeMenu.addItem(entry)
+        }
+        modeItem.submenu = modeMenu
+        menu.addItem(modeItem)
+
+        let profileItem = NSMenuItem(title: "Profile", action: nil, keyEquivalent: "")
+        let profileMenu = NSMenu()
+        for candidate in ["default", "writing", "coding", "chat"] {
+            let entry = NSMenuItem(
+                title: candidate.capitalized,
+                action: #selector(selectProfile(_:)),
+                keyEquivalent: ""
+            )
+            entry.target = self
+            entry.representedObject = candidate
+            entry.state = candidate == profile ? .on : .off
+            profileMenu.addItem(entry)
+        }
+        profileItem.submenu = profileMenu
+        menu.addItem(profileItem)
+
+        let lastResult = NSMenuItem(
+            title: "Show Last Result",
+            action: #selector(showLastResult),
+            keyEquivalent: "l"
+        )
+        lastResult.keyEquivalentModifierMask = [.command, .shift]
+        lastResult.target = self
+        lastResult.isEnabled = dictation.hasLastResult
+        menu.addItem(lastResult)
+
+        let showResults = NSMenuItem(
+            title: "Show What Was Dictated",
+            action: #selector(toggleResults),
+            keyEquivalent: ""
+        )
+        showResults.target = self
+        showResults.state = dictation.showsResults ? .on : .off
+        menu.addItem(showResults)
+
+        let permissions = NSMenuItem(
+            title: "Permissions…",
+            action: #selector(showPermissions),
+            keyEquivalent: ""
+        )
+        permissions.target = self
+        menu.addItem(permissions)
+
+        menu.addItem(.separator())
+        let quit = NSMenuItem(
+            title: "Quit",
+            action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q"
+        )
+        menu.addItem(quit)
+        return menu
+    }
+
+    private var statusLine: String {
+        let activity =
+            switch dictation.state {
+            case .loading: "loading the model"
+            case .ready: "hold \(dictation.shortcutDescription) to talk"
+            case .recording: "listening"
+            case .thinking: "transcribing"
+            case .failed(let reason): reason
+            }
+        return "\(mode.rawValue.capitalized) · \(profile.capitalized) · \(activity)"
+    }
+
+    private func refreshMenu() {
+        statusItem?.menu = buildMenu()
+    }
+
+    @objc private func selectMode(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+            let chosen = Mode(rawValue: raw)
+        else { return }
+        mode = chosen
+        dictation.mode = chosen
+        refreshMenu()
+    }
+
+    @objc private func selectProfile(_ sender: NSMenuItem) {
+        guard let chosen = sender.representedObject as? String else { return }
+        profile = chosen
+        dictation.profile = chosen
+        refreshMenu()
+    }
+
+    @objc private func selectModel(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String else { return }
+        dictation.model = name
+        refreshMenu()
+    }
+
+    @objc private func showLastResult() {
+        dictation.showLastResult()
+    }
+
+    @objc private func toggleResults() {
+        dictation.showsResults.toggle()
+        refreshMenu()
+    }
+
+    @objc private func showPermissions() {
+        let missing = Permissions.missing
+        let alert = NSAlert()
+        if missing.isEmpty {
+            alert.messageText = "All set"
+            alert.informativeText = Permissions.report()
+        } else {
+            alert.messageText = "SayingType needs \(missing.count) more permission(s)"
+            alert.informativeText =
+                missing.map { "\($0.title): \($0.consequence)" }.joined(separator: "\n\n")
+            alert.addButton(withTitle: "Open Settings")
+            alert.addButton(withTitle: "Later")
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn, let first = missing.first {
+            Permissions.openSettings(for: first)
+        }
+    }
+
+    @objc private func correctClipboard() {
+        let pasteboard = NSPasteboard.general
+        guard let input = pasteboard.string(forType: .string), !input.isEmpty else {
+            notify("Clipboard is empty", "Copy some text first.")
+            return
+        }
+        do {
+            let pipeline = try Configuration.loadPipeline(mode: mode, profile: profile)
+            let result = try pipeline.run(input)
+            pasteboard.clearContents()
+            pasteboard.setString(result.rendered, forType: .string)
+            let changes = result.segments.filter(\.isChange).count
+            notify(
+                changes == 0 ? "Nothing to change" : "Corrected \(changes) span(s)",
+                result.rendered
+            )
+        } catch {
+            notify("Could not correct", "\(error)")
+        }
+    }
+
+    private func notify(_ title: String, _ body: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = String(body.prefix(400))
+        alert.alertStyle = .informational
+        // The app is an accessory, so it has to ask for the foreground before showing an
+        // alert or the panel appears behind whatever the user is looking at.
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+}
+
+/// Finds the dictionary and rule directories.
+///
+/// Inside a packaged app they live in the bundle's Resources. During development the
+/// executable runs straight out of `.build`, so the repository copies are used instead.
+/// User-level overrides in Application Support come later, with the settings interface.
+enum Configuration {
+    static func loadPipeline(mode: Mode, profile: String) throws -> Pipeline {
+        try Pipeline.load(
+            mode: mode,
+            profile: profile,
+            dictionaries: [],
+            dictionaryDirectory: directory(named: "dictionary"),
+            ruleDirectory: directory(named: "rules")
+        )
+    }
+
+    static func directory(named name: String) -> URL {
+        if let bundled = Bundle.main.resourceURL?.appendingPathComponent(name),
+            FileManager.default.fileExists(atPath: bundled.path)
+        {
+            return bundled
+        }
+        var candidate = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        for _ in 0..<6 {
+            let target = candidate.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: target.path) { return target }
+            candidate = candidate.deletingLastPathComponent()
+        }
+        return URL(fileURLWithPath: name)
+    }
+}
+
+let delegate = AppDelegate()
+let application = NSApplication.shared
+application.delegate = delegate
+application.run()

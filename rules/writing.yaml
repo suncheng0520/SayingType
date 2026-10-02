@@ -1,0 +1,9 @@
+# Prose. Layers on top of default.yaml.
+
+rules:
+  - id: conjunction.between-same-category-titles
+    description: "跟 joining two terms of the same category reads as 和 in writing"
+    match: { literal: "跟" }
+    replace: "和"
+    when:
+      betweenSameCategorySpans: true

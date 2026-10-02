@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: swift --version
+
+      # The SWIFTPM_CUSTOM_LIBS_DIR workaround is for a specific broken Command Line Tools
+      # install and is not needed here. Scripts/env.sh only exports it when the patched
+      # mirror exists, so sourcing it on a healthy runner is a no-op.
+      - name: Build
+        run: |
+          source Scripts/env.sh
+          swift build
+
+      # Only the tests that need no model download. Anything requiring speech recognition
+      # declares `requires: [asr]` in its fixture and is skipped, so CI never pulls hundreds
+      # of megabytes of weights.
+      - name: Test
+        run: ./Scripts/test.sh
+
+      - name: Lint
+        run: ./Scripts/lint.sh
+
+  acceptance-cli:
+    name: Acceptance case through the CLI
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Correct the acceptance sentence
+        run: |
+          source Scripts/env.sh
+          output=$(swift run sayingtype correct \
+            --profile writing \
+            --dictionaries global books people ai projects/camus \
+            "我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。")
+          expected="我昨天讀《奧德賽》和《鼠疫》，我覺得卡繆對「荒謬」的處理跟《異鄉人》有點不同。"
+          echo "got:      $output"
+          echo "expected: $expected"
+          [ "$output" = "$expected" ]

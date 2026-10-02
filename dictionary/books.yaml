@@ -1,0 +1,21 @@
+books:
+  - canonical: "《奧德賽》"
+    aliases:
+      - "奧德賽"
+      - "奧德塞"
+      - "奧的賽"      # observed: openai_whisper-base
+    match: phonetic
+    note: "Homer, The Odyssey"
+
+  - canonical: "《鼠疫》"
+    aliases:
+      - "鼠疫"
+      - "數義"        # observed: openai_whisper-base; not a word, so safe as an exact alias
+    match: exact      # 鼠疫 collides with 數億 / 樹葉; never match this one by sound
+    note: "Camus, La Peste"
+
+  - canonical: "《異鄉人》"
+    aliases:
+      - "異鄉人"
+    match: exact      # 異鄉人 is an ordinary noun as well as a title
+    note: "Camus, L'Étranger"

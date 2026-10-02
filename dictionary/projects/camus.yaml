@@ -1,0 +1,21 @@
+# Example project dictionary. Everything under projects/ loads last and wins on conflict.
+#
+# Entries here are context-sensitive on purpose. 「荒謬」 as Camus's philosophical concept
+# takes corner brackets, but 很荒謬 as an everyday adjective must not. Scoping the entry to
+# a project is what makes that safe: it only applies while this project is active.
+
+concepts:
+  - canonical: "「荒謬」"
+    aliases:
+      - "荒謬"
+    match: exact
+    notFollowedBy:
+      - "感"      # 荒謬感 is an ordinary noun; 這種「荒謬」感 is wrong
+      - "的程度"
+    notPrecededBy:
+      - "很"      # 很荒謬 is an adjective, not the named concept
+      - "太"
+      - "好"
+      - "超"
+      - "真的很"
+    note: "the absurd, as a named concept; the guards keep it off ordinary adjectival use"

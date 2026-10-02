@@ -1,0 +1,307 @@
+import Foundation
+
+/// One run of text sharing a single origin.
+public struct Segment: Sendable, Codable, Hashable {
+    /// The text as it currently stands.
+    public var text: String
+    /// Nil means this text is untouched since recognition.
+    public var edit: Edit?
+    /// True when this segment is the tail of a run that was split, so that reconstructing
+    /// the recognised text does not count the same `Edit.original` more than once.
+    public var continuesPrevious: Bool
+
+    public init(text: String, edit: Edit? = nil, continuesPrevious: Bool = false) {
+        self.text = text
+        self.edit = edit
+        self.continuesPrevious = continuesPrevious
+    }
+
+    /// The dictionary category, if this segment came from the dictionary layer.
+    public var category: String? {
+        edit?.layer == .dictionary ? edit?.category : nil
+    }
+
+    public var isDictionarySpan: Bool { edit?.layer == .dictionary }
+
+    /// Whether this segment's text actually differs from what was recognised.
+    ///
+    /// A segment can carry an edit and still be unchanged. The dictionary annotates terms
+    /// the user already said in canonical form, so that rules see the same categories
+    /// whichever way the user phrased it. Only a segment where this is true is something to
+    /// show the user as a change.
+    public var isChange: Bool {
+        guard let edit else { return false }
+        return !continuesPrevious && edit.original != text
+    }
+
+    /// This segment's contribution to the recognised text.
+    public var originalText: String {
+        guard let edit else { return text }
+        return continuesPrevious ? "" : edit.original
+    }
+}
+
+/// An edit the system declined to apply, offered to the user instead.
+public struct Suggestion: Sendable, Codable, Hashable {
+    /// Character offsets into `rendered` at the time the suggestion was raised.
+    public var offsets: Range<Int>
+    /// What the system would have written.
+    public var proposed: String
+    public var edit: Edit
+
+    public init(offsets: Range<Int>, proposed: String, edit: Edit) {
+        self.offsets = offsets
+        self.proposed = proposed
+        self.edit = edit
+    }
+}
+
+/// The intermediate representation carried from recognition to the cursor.
+///
+/// The text is held as a sequence of segments rather than as a string plus a list of ranges.
+/// Every layer edits the text, and ranges recorded against an earlier version of the string
+/// are invalidated by the first edit that shifts anything. Segments keep provenance attached
+/// to the text it describes, so it survives editing without offset bookkeeping, and the
+/// neighbour questions the rule engine asks ("is the run to my left a book title?") become
+/// ordinary array lookups.
+public struct AnnotatedText: Sendable, Codable, Hashable {
+    public private(set) var segments: [Segment]
+    /// Edits that were not confident enough to apply. See `Certainty`.
+    public private(set) var suggestions: [Suggestion]
+
+    public init(raw: String) {
+        segments = raw.isEmpty ? [] : [Segment(text: raw)]
+        suggestions = []
+    }
+
+    public init(segments: [Segment], suggestions: [Suggestion] = []) {
+        self.segments = segments
+        self.suggestions = suggestions
+    }
+
+    /// What the user sees, and the only thing that reaches the cursor.
+    public var rendered: String { segments.map(\.text).joined() }
+
+    /// What recognition produced, reconstructed by undoing every edit. Used for diffing and
+    /// for checking that the pipeline did not invent content.
+    public var original: String { segments.map(\.originalText).joined() }
+
+    /// Length of `rendered` in characters.
+    public var count: Int { segments.reduce(0) { $0 + $1.text.count } }
+
+    public var isEmpty: Bool { segments.allSatisfy(\.text.isEmpty) }
+
+    // MARK: - Editing
+
+    public enum EditError: Error, Equatable, CustomStringConvertible {
+        /// A lower-authority layer tried to change text an earlier layer produced.
+        case protectedSpan(attempted: Layer, protectedBy: Layer, text: String)
+        case outOfBounds(Range<Int>, length: Int)
+
+        public var description: String {
+            switch self {
+            case .protectedSpan(let attempted, let protectedBy, let text):
+                "the \(attempted) layer may not edit \"\(text)\", which the \(protectedBy) layer produced"
+            case .outOfBounds(let range, let length):
+                "offsets \(range.lowerBound)..<\(range.upperBound) fall outside text of length \(length)"
+            }
+        }
+    }
+
+    /// Replaces a character range of `rendered` and records why. An empty range inserts.
+    ///
+    /// Segments are split at the boundaries as needed, and `edit.original` is filled in from
+    /// the text actually covered, so callers cannot record it wrongly.
+    ///
+    /// Throws `EditError.protectedSpan` when the replacement would touch text produced by a
+    /// layer with more authority than `edit.layer`. That is where "Dictionary > Rule Engine
+    /// > LLM" is enforced: a rule author cannot forget it, because the operation fails.
+    public mutating func replace(
+        _ offsets: Range<Int>,
+        with newText: String,
+        edit: Edit
+    ) throws {
+        let total = count
+        guard offsets.lowerBound >= 0, offsets.upperBound <= total else {
+            throw EditError.outOfBounds(offsets, length: total)
+        }
+
+        var rebuilt: [Segment] = []
+        var insertedIndex: Int?
+        var covered = ""
+        var cursor = 0
+
+        func insertOnce() {
+            guard insertedIndex == nil else { return }
+            insertedIndex = rebuilt.count
+            rebuilt.append(Segment(text: newText, edit: edit))
+        }
+
+        for segment in segments {
+            let chars = Array(segment.text)
+            let start = cursor
+            let end = cursor + chars.count
+            cursor = end
+
+            // A pure insertion lands on a boundary inside or at the end of this segment.
+            if offsets.isEmpty {
+                guard insertedIndex == nil, offsets.lowerBound >= start, offsets.lowerBound <= end
+                else {
+                    rebuilt.append(segment)
+                    continue
+                }
+                let local = offsets.lowerBound - start
+                // Insertion gravity. A point exactly on a segment boundary is BETWEEN the
+                // two runs and belongs to neither, so it is always allowed. A point strictly
+                // inside a run is inside it, and the same authority rule applies as for a
+                // replacement: a rule may not push a character into the middle of
+                // 《奧德賽》. Without this the insertion path would be a hole in the layer
+                // priority that replacement carefully closes.
+                if local > 0, local < chars.count,
+                    let existing = segment.edit, existing.layer > edit.layer
+                {
+                    throw EditError.protectedSpan(
+                        attempted: edit.layer,
+                        protectedBy: existing.layer,
+                        text: segment.text
+                    )
+                }
+                if local > 0 {
+                    rebuilt.append(
+                        Segment(
+                            text: String(chars[0..<local]),
+                            edit: segment.edit,
+                            continuesPrevious: segment.continuesPrevious
+                        ))
+                }
+                insertOnce()
+                if local < chars.count {
+                    rebuilt.append(
+                        Segment(
+                            text: String(chars[local...]),
+                            edit: segment.edit,
+                            // The head kept this run's origin, so the tail must not repeat it.
+                            continuesPrevious: local > 0
+                                ? segment.edit != nil : segment.continuesPrevious
+                        ))
+                }
+                continue
+            }
+
+            // Entirely outside the replaced range.
+            if end <= offsets.lowerBound || start >= offsets.upperBound {
+                rebuilt.append(segment)
+                continue
+            }
+
+            let localLower = max(offsets.lowerBound, start) - start
+            let localUpper = min(offsets.upperBound, end) - start
+
+            if let existing = segment.edit, existing.layer > edit.layer {
+                throw EditError.protectedSpan(
+                    attempted: edit.layer,
+                    protectedBy: existing.layer,
+                    text: String(chars[localLower..<localUpper])
+                )
+            }
+
+            let headSurvives = localLower > 0
+            let tailSurvives = localUpper < chars.count
+
+            // What the consumed text contributes to the reconstructed recognised text.
+            //
+            // Untouched text contributes itself. Text that was already an edit contributes
+            // its recorded origin, but only when nothing else is left to carry it: if a head
+            // or tail of that run survives, the origin stays with the survivor and the
+            // consumed part contributes nothing. Without this, splitting an edited run would
+            // duplicate its origin and `original` would no longer reconstruct what was said.
+            if segment.edit == nil {
+                covered += String(chars[localLower..<localUpper])
+            } else if !headSurvives, !tailSurvives {
+                covered += segment.originalText
+            }
+
+            if headSurvives {
+                rebuilt.append(
+                    Segment(
+                        text: String(chars[0..<localLower]),
+                        edit: segment.edit,
+                        continuesPrevious: segment.continuesPrevious
+                    ))
+            }
+            insertOnce()
+            if tailSurvives {
+                rebuilt.append(
+                    Segment(
+                        text: String(chars[localUpper...]),
+                        edit: segment.edit,
+                        continuesPrevious: headSurvives
+                            ? segment.edit != nil
+                            : segment.continuesPrevious
+                    ))
+            }
+        }
+
+        // An insertion at the very end of the text has no segment to land inside.
+        if offsets.isEmpty, insertedIndex == nil {
+            insertOnce()
+        }
+
+        if let index = insertedIndex {
+            rebuilt[index].edit?.original = covered
+        }
+
+        segments = rebuilt.filter { !$0.text.isEmpty }
+    }
+
+    /// Records an edit the system is not confident enough to apply.
+    public mutating func suggest(_ offsets: Range<Int>, proposed: String, edit: Edit) {
+        suggestions.append(Suggestion(offsets: offsets, proposed: proposed, edit: edit))
+    }
+
+    /// Merges neighbouring untouched segments, so repeated editing does not leave the
+    /// structure needlessly fragmented.
+    public mutating func coalesce() {
+        guard !segments.isEmpty else { return }
+        var merged: [Segment] = [segments[0]]
+        for segment in segments.dropFirst() {
+            if merged[merged.count - 1].edit == nil, segment.edit == nil {
+                merged[merged.count - 1].text += segment.text
+            } else {
+                merged.append(segment)
+            }
+        }
+        segments = merged
+    }
+
+    // MARK: - Queries for rules
+
+    /// The index of the segment containing a character offset.
+    public func segmentIndex(at offset: Int) -> Int? {
+        guard offset >= 0 else { return nil }
+        var cursor = 0
+        for (index, segment) in segments.enumerated() {
+            let end = cursor + segment.text.count
+            if offset >= cursor, offset < end { return index }
+            cursor = end
+        }
+        return nil
+    }
+
+    /// The character offset at which a segment starts.
+    public func offset(ofSegment index: Int) -> Int {
+        segments.prefix(index).reduce(0) { $0 + $1.text.count }
+    }
+
+    /// The segments on either side of a character range, which is what a span-aware rule
+    /// condition matches on.
+    public func neighbours(of offsets: Range<Int>) -> (before: Segment?, after: Segment?) {
+        let before = segmentIndex(at: offsets.lowerBound - 1).map { segments[$0] }
+        let after = segmentIndex(at: offsets.upperBound).map { segments[$0] }
+        return (before, after)
+    }
+}
+
+extension AnnotatedText: CustomStringConvertible {
+    public var description: String { rendered }
+}

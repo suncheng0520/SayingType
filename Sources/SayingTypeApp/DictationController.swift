@@ -1,0 +1,252 @@
+import AppKit
+import Foundation
+import SayingTypeCore
+import SayingTypePlatform
+import WhisperKitEngine
+
+/// Holds the key, speak, release, text appears. This is the product.
+///
+/// Everything it does is arranged around one deadline: the gap between releasing the key and
+/// seeing the words. Recognition is fast, about a second for six seconds of speech, but
+/// loading the model is not, so the model is loaded once at launch and kept warm. A user who
+/// waits twenty seconds on their first sentence concludes the tool is broken.
+@MainActor
+final class DictationController {
+
+    enum State: Equatable {
+        case loading
+        case ready
+        case recording
+        case thinking
+        case failed(String)
+    }
+
+    private(set) var state: State = .loading {
+        didSet { onStateChange?(state) }
+    }
+    var onStateChange: ((State) -> Void)?
+
+    var mode: Mode = .correct
+    var profile = "writing" {
+        didSet { pipeline = nil }
+    }
+    /// Models offered in the menu, with what each costs.
+    ///
+    /// `small` is the default on measurement rather than on reputation: on a 42-second
+    /// passage it made fewer character errors than large-v3 and loaded in a quarter of the
+    /// time. That was synthesised speech, which is cleaner and more even than a real voice,
+    /// so the ranking may differ for any given person, which is why the choice is offered
+    /// rather than fixed. Quantised large-v3-turbo is deliberately absent: it returns empty
+    /// output whenever a vocabulary prompt is supplied, reproducibly.
+    static let offeredModels: [(name: String, title: String)] = [
+        ("openai_whisper-base", "Base · 146 MB · fastest"),
+        ("openai_whisper-small", "Small · 477 MB · recommended"),
+        ("openai_whisper-large-v3_947MB", "Large v3 · 947 MB · slow to load"),
+    ]
+
+    var model = WhisperKitEngine.defaultModel {
+        didSet {
+            guard model != oldValue else { return }
+            engine = nil
+            Task { await loadModel() }
+        }
+    }
+
+    /// Whether to show what was dictated after every utterance.
+    ///
+    /// On by default, and it should stay that way until insertion is trustworthy. A person
+    /// cannot tell a misheard word from a failed insertion without seeing the text, and
+    /// without that they also cannot get back a sentence that went nowhere.
+    var showsResults = true
+
+    private let hotkey = PushToTalkHotkey()
+    private let recorder = AudioRecorder()
+    private let indicator = RecordingIndicator()
+    private let results = ResultPanel()
+    private var engine: WhisperKitEngine?
+    private var pipeline: Pipeline?
+    private var levelTimer: Timer?
+
+    /// The last thing written, so the menu can offer to copy it if insertion went astray.
+    private(set) var lastResult: String?
+    /// Enough of the last utterance to put the panel back on screen on request. Someone who
+    /// dismissed it, or who was looking elsewhere when it appeared, should not have to say
+    /// the sentence again to find out what happened to it.
+    private var lastRecognised: String?
+    private var lastAnnotated: AnnotatedText?
+    private var lastOutcome: ResultPanel.Outcome?
+
+    var hasLastResult: Bool { lastAnnotated != nil }
+
+    /// Puts the last result back on screen.
+    func showLastResult() {
+        guard let recognised = lastRecognised, let annotated = lastAnnotated,
+            let outcome = lastOutcome
+        else { return }
+        results.show(recognised: recognised, result: annotated, outcome: outcome)
+    }
+
+    private func remember(
+        recognised: String, result: AnnotatedText, outcome: ResultPanel.Outcome
+    ) {
+        lastRecognised = recognised
+        lastAnnotated = result
+        lastOutcome = outcome
+        if showsResults {
+            results.show(recognised: recognised, result: result, outcome: outcome)
+        }
+    }
+
+    var shortcutDescription: String {
+        hotkey.shortcut?.description ?? PushToTalkHotkey.Shortcut.default.description
+    }
+
+    // MARK: - Lifecycle
+
+    func start() {
+        do {
+            try hotkey.register(
+                .default,
+                onPress: { [weak self] in self?.beginRecording() },
+                onRelease: { [weak self] in self?.endRecording() }
+            )
+        } catch {
+            state = .failed("\(error)")
+            return
+        }
+        results.onInsertAgain = { text in
+            // The panel never takes focus, so the insertion point is still wherever the
+            // person was typing when they pressed the button.
+            try? TextInserter.insert(text)
+        }
+        Task { await loadModel() }
+    }
+
+    func stop() {
+        hotkey.unregister()
+        levelTimer?.invalidate()
+        recorder.stop()
+        indicator.hide()
+        results.hide()
+    }
+
+    private func loadModel() async {
+        state = .loading
+        let engine = WhisperKitEngine(model: model)
+        do {
+            try await engine.prepare { _ in }
+            self.engine = engine
+            state = .ready
+        } catch {
+            state = .failed("could not load the speech model: \(error)")
+        }
+    }
+
+    // MARK: - The dictation path
+
+    private func beginRecording() {
+        guard state == .ready else {
+            if case .loading = state {
+                indicator.show(message: "還在載入語音模型")
+                hideIndicator(after: 1.5)
+            }
+            return
+        }
+        do {
+            try recorder.start()
+        } catch {
+            state = .failed("\(error)")
+            indicator.show(message: "無法錄音")
+            hideIndicator(after: 2)
+            return
+        }
+        state = .recording
+        indicator.show(shortcut: shortcutDescription)
+        levelTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.indicator.update(peak: self.recorder.recentPeak())
+            }
+        }
+    }
+
+    private func endRecording() {
+        guard state == .recording else { return }
+        levelTimer?.invalidate()
+        levelTimer = nil
+
+        let samples = recorder.stop()
+        // Anything this short is a stray keypress rather than speech.
+        guard Double(samples.count) / AudioRecorder.sampleRate > 0.3 else {
+            indicator.hide()
+            state = .ready
+            return
+        }
+
+        state = .thinking
+        indicator.show(message: "辨識中…")
+
+        // The frontmost application is captured now, before any of our own windows could
+        // change it, both for the per-app profile later and so insertion goes to the right
+        // place.
+        let target = TextInserter.frontmostApplication
+
+        Task { await self.finish(samples: samples, target: target) }
+    }
+
+    private func finish(samples: [Float], target: String?) async {
+        defer {
+            indicator.hide()
+            if case .thinking = state { state = .ready }
+        }
+        guard let engine else { return }
+
+        do {
+            let pipeline = try currentPipeline()
+            let context = ContextEngine(dictionary: pipeline.resolver.dictionary)
+                .makeContext(profile: profile, appBundleID: target)
+            let transcript = try await engine.transcribe(audio: samples, context: context)
+            let result = try pipeline.run(transcript.text)
+            let text = result.rendered
+
+            guard !text.isEmpty else {
+                remember(recognised: transcript.text, result: result, outcome: .nothingHeard)
+                return
+            }
+            lastResult = text
+
+            do {
+                try TextInserter.insert(text)
+                remember(recognised: transcript.text, result: result, outcome: .inserted)
+            } catch {
+                // The sentence must not be lost. Insertion fails for reasons a person can act
+                // on, such as focus sitting on something that takes no text, so the result
+                // goes to the clipboard and the panel says where it went.
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+                // Shown whatever the panel setting is: a sentence that did not reach the
+                // cursor is exactly the case someone needs to see.
+                lastRecognised = transcript.text
+                lastAnnotated = result
+                lastOutcome = .copiedBecauseInsertionFailed("\(error)")
+                showLastResult()
+            }
+        } catch {
+            indicator.show(message: "辨識失敗")
+            hideIndicator(after: 3)
+        }
+    }
+
+    private func currentPipeline() throws -> Pipeline {
+        if let pipeline, pipeline.mode == mode { return pipeline }
+        let built = try Configuration.loadPipeline(mode: mode, profile: profile)
+        pipeline = built
+        return built
+    }
+
+    private func hideIndicator(after seconds: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            self?.indicator.hide()
+        }
+    }
+}

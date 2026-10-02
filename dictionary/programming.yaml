@@ -1,0 +1,87 @@
+programming:
+  - canonical: "SwiftUI"
+    aliases: ["Swift UI", "swift ui"]
+    match: exact
+  - canonical: "Swift"
+    aliases: ["swift"]
+    match: exact
+  - canonical: "Xcode"
+    aliases: ["xcode", "X code"]
+    match: exact
+  - canonical: "SwiftPM"
+    aliases: ["Swift PM", "swift pm"]
+    match: exact
+  - canonical: "CoreML"
+    aliases: ["Core ML", "core ml"]
+    match: exact
+  - canonical: "GitHub"
+    aliases: ["Github", "github"]
+    match: exact
+  - canonical: "macOS"
+    aliases: ["MacOS", "Mac OS", "macos"]
+    match: exact
+  - canonical: "TypeScript"
+    aliases: ["Typescript", "typescript"]
+    match: exact
+  - canonical: "JavaScript"
+    aliases: ["Javascript", "javascript"]
+    match: exact
+
+  # Taiwan computing vocabulary. Kept out of global.yaml because several of these words
+  # are legitimate ordinary Chinese outside a computing context: 程序 means "procedure",
+  # 對象 means "the person one is seeing". Load this file only in coding and writing
+  # profiles.
+  - canonical: "程式"
+    aliases: ["程序"]
+    match: exact
+  - canonical: "程式碼"
+    aliases: ["代碼"]
+    match: exact
+  - canonical: "資料夾"
+    aliases: ["文件夾"]
+    match: exact
+  - canonical: "伺服器"
+    aliases: ["服務器"]
+    match: exact
+  - canonical: "記憶體"
+    aliases: ["內存"]
+    match: exact
+  - canonical: "硬碟"
+    aliases: ["硬盤"]
+    match: exact
+  - canonical: "快取"
+    aliases: ["緩存"]
+    match: exact
+  - canonical: "預設"
+    aliases: ["默認"]
+    match: exact
+  - canonical: "陣列"
+    aliases: ["數組"]
+    match: exact
+  - canonical: "介面"
+    aliases: ["接口"]
+    match: exact
+  - canonical: "變數"
+    aliases: ["變量"]
+    match: exact
+  - canonical: "函式"
+    aliases: ["函數"]
+    match: exact
+  - canonical: "迴圈"
+    aliases: ["循環"]
+    match: exact
+  - canonical: "指標"
+    aliases: ["指針"]
+    match: exact
+  - canonical: "除錯"
+    aliases: ["調試"]
+    match: exact
+  - canonical: "連結"
+    aliases: ["鏈接"]
+    match: exact
+  - canonical: "使用者"
+    aliases: ["用戶"]
+    match: exact
+  - canonical: "專案"
+    aliases: ["項目"]
+    match: exact

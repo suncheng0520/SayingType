@@ -1,0 +1,34 @@
+name: asr-phonetic-errors
+mode: correct
+profile: writing
+dictionaries:
+  - global
+  - books
+  - people
+  - projects/camus
+requires: []
+input: |
+  我昨天獨奧的賽跟數義,我覺得卡妙對荒謬的處理,跟異鄉人有點不同。
+expected: |
+  我昨天獨《奧德賽》和《鼠疫》，我覺得卡繆對「荒謬」的處理，跟《異鄉人》有點不同。
+forbidden:
+  - "卡夫卡"
+notes: |
+  This is not an invented case. It is the literal output of openai_whisper-base on audio of
+  the sentence in case 001, synthesised with the Meijia voice. It is what the product
+  actually has to survive.
+
+  奧的賽, 數義 and 卡妙 are all recorded in the dictionaries as observed aliases, marked
+  as such, so exact matching reaches them. That is the intended path for an error we have
+  actually seen: record it, do not guess at it.
+
+  數義 is the interesting one. It is close to the common word 數億, which is why 《鼠疫》
+  declares match: exact and can never be reached by sound. Listing 數義 explicitly is safe
+  in a way that a phonetic rule for it would not be.
+
+  Note what the expected output does NOT do. 獨 stays 獨 even though the user said 讀. That
+  is an ASR error in an ordinary verb, no dictionary entry covers it, and inventing a
+  correction there would be rewriting the user. Fixing it is the language model's job in
+  Polish mode, not Correct mode's.
+
+  The half-width commas become full-width, which is a rule, not a dictionary substitution.

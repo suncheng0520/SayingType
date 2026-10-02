@@ -1,0 +1,200 @@
+# SayingType roadmap
+
+This file is the milestone view: what each milestone proves, how you know it is finished,
+and why it comes where it does. The numbered work items live in
+[`docs/backlog.md`](docs/backlog.md) and are not repeated here. The numbers quoted below
+come from [`docs/measurements.md`](docs/measurements.md), which records what was measured on
+this machine rather than what was assumed.
+
+## The governing rule
+
+Every milestone has to run and be testable on a real machine before the next one starts. A
+milestone whose only output is code that compiles is not done.
+
+Each milestone therefore ends with a command a person can type and watch work. This project
+spans audio capture, a machine learning model, and writing text into another application's
+window. Almost all of the risk sits in the joins between those, not inside any one of them.
+A green unit suite with nothing running end to end would hide exactly those failures.
+
+## M0, toolchain and skeleton. Complete.
+
+Proved that the project can be built at all on this machine.
+
+Xcode is not installed here, and the Command Line Tools ship stale Swift 5.10 interface
+files that break SwiftPM. `Scripts/bootstrap-toolchain.sh` and `Scripts/env.sh` work around
+that without sudo by mirroring only `ManifestAPI` and `PluginAPI`. The mirror has to stay
+that narrow: copying the whole `pm` directory breaks the Swift Testing macro plugin, and the
+build still succeeds in that state, so the damage shows up only in the test run.
+
+Exit criterion, met: `swift build`, `./Scripts/test.sh` and `swift run sayingtype` all work,
+and WhisperKit, from `argmax-oss-swift` pinned at exactly 1.1.0, builds, links and
+transcribes.
+
+## M1, Correct mode, text only. Mostly complete.
+
+Proves the product idea with none of the platform risk attached. No audio, no window server,
+no permissions. Everything runs under `./Scripts/test.sh`.
+
+Built and passing:
+
+- `AnnotatedText`, segments carrying provenance rather than a string plus offsets, so an
+  edit cannot invalidate another span's position.
+- `Layer.authority`, which encodes Dictionary > Rule Engine > LLM as data rather than as a
+  convention, so a later layer cannot quietly overwrite an earlier one.
+- `DictionaryLoader` and `DictionaryResolver`: exact longest match, left to right,
+  non-overlapping, idempotent. `《奧德賽》` never becomes `《《奧德賽》》`.
+- `ScriptNormalizer` over the ICU `Simplified-Traditional` transform, with a test asserting
+  that already-Traditional text comes back unchanged across 后/後, 干/乾/幹, 发/髮/發,
+  里/裡 and 面/麵.
+- `RuleEngine` with span-aware conditions, and the `default`, `writing`, `coding` and `chat`
+  profiles.
+- A fixture-driven acceptance runner over `Tests/Fixtures/acceptance/*.yaml`, checking the
+  expected text, the forbidden substrings, idempotence, and that the input is recoverable.
+- `sayingtype correct`, with `--explain` printing every change and the layer responsible.
+
+Exit criterion, met: acceptance case 001 passes. The full suite is 105 tests in 12 suites.
+
+What remains. There is no Chinese-to-Latin spacing rule yet, which is the one formatting gap
+left in the measured biased output. Filler handling and number formatting are named in
+`CLAUDE.md` as expected rule kinds and are not written. The suggestion channel is now wired
+end to end in the data model, `Certainty.suggested` and `AnnotatedText.suggestions`, and
+pronunciation matching produces suggestions whenever a candidate fails one of its guards.
+What is missing is somewhere for a person to see them, which is M4.
+
+## M2, recognition. Partly done.
+
+Proves that speech reaches corrected text with no interface in the way.
+
+Working today: the `TranscriptionEngine` protocol, the `WhisperKitEngine` actor, which is
+the only target that imports WhisperKit, vocabulary biasing through `promptTokens`, the
+`ContextEngine` that chooses which dictionary terms are worth the prompt budget, and
+`sayingtype transcribe` end to end from a file.
+
+Biasing is a feature, not a tuning knob. A 146 MB model with the user's vocabulary in the
+decoder prompt beat a 627 MB model without it. A full run on the acceptance audio recognised
+every proper noun intact, loaded the model in 22.5 seconds cold, and recognised 6.6 seconds
+of audio in 1.07 seconds with 19 terms biased.
+
+Remaining: model management, meaning download progress, cache location and a first run that
+does not look like a hang while Core ML specialises the model. And the default model
+decision, below.
+
+Acceptance case 002 now passes. Its errors, 奧的賽, 數義 and 卡妙, are recorded as exact
+aliases marked `# observed`, which is the intended treatment for a mistake that has actually
+been seen. Pronunciation matching is for the ones nobody has written down.
+
+## M3, the macOS app. Skeleton only.
+
+This is the largest remaining piece and the one that decides whether the MVP exists. What
+exists is a `SayingTypeApp` target holding an AppKit menu-bar shell: a status item, mode and
+profile submenus, and a Correct Clipboard command that runs the text pipeline over the
+pasteboard. None of the dictation path is built, and there is no `Scripts/make-app.sh` yet,
+although `CLAUDE.md` refers to one.
+
+It proves the parts the core suite structurally cannot: a push-to-talk key that delivers
+both key edges, audio capture into the async pipeline, permission grants that are explained
+rather than silently missing, and insertion at the cursor of another process.
+
+Constraints already known, so nobody rediscovers them. The app must be non-sandboxed,
+because Accessibility control of other apps does not work under App Sandbox. Local builds
+need a stable self-signed identity, because Accessibility and Microphone grants are keyed to
+the signing identity and ad-hoc signing loses them on every rebuild. Carbon
+`RegisterEventHotKey` gives both key edges for modifier-plus-key combinations with no
+permission; modifier-only keys need a CGEvent tap and Accessibility. The recording indicator
+must not take focus, because stealing focus breaks insertion into the app the user was
+typing in.
+
+Exit criterion: hold the key, speak, release, and corrected Traditional Chinese appears at
+the cursor in Cursor. Cursor is named on purpose. It is Electron, which is the least
+cooperative insertion target, and it is the editor this is being built to be used in.
+
+## M4, modes, profiles, and showing what changed
+
+Proves that the user stays in control of edits the system made.
+
+Mode and profile selection, per-app profile defaults, a view of what changed with the
+ability to revert one edit without undoing the rest, accepting or rejecting suggestions, and
+dictionary editing in the app. `Edit` already carries the layer, category, rule id and
+certainty for exactly this, so most of this milestone is surface, not new machinery.
+
+It comes after M3 because it has nowhere to appear before then. Accepting suggestions
+matters more than it sounds: an uncertain match is never written into the text, so without
+this surface those matches are simply discarded.
+
+Exit criterion: a user can see every change, revert one of them, and accept a suggestion
+that was never written into their text.
+
+## M5, Polish mode
+
+The only mode allowed to use a language model, local through Ollama, and opt-in.
+
+The guard is the point. The prompt forbids adding, removing or reordering content, and after
+the model returns, every dictionary span must still be present verbatim and the length must
+stay within a bounded ratio. Any violation discards the model output and returns the
+Correct-mode result. `Pipeline.run` already marks where this stage goes.
+
+Exit criterion: a test that feeds a deliberately misbehaving model and shows the
+Correct-mode result surviving unchanged.
+
+It is last because Correct mode is the product, and a model that can rewrite the user is the
+fastest way to violate the product invariant by accident.
+
+## Deliberately deferred, and the seam each one will use
+
+Each of these has a place to attach, kept because seams are cheap now and expensive to
+retrofit. None is built until dictation itself is reliable.
+
+- Per-app and per-project vocabulary: `ContextEngine.makeContext(profile:appBundleID:)`.
+  `RecognitionContext.appBundleID` already exists and is unused.
+- Context-aware dictionary retrieval: the same selection function in `ContextEngine`, which
+  today just takes the highest-precedence entries that fit the budget.
+- whisper.cpp, Qwen3-ASR, cloud engines: the `TranscriptionEngine` protocol.
+- Meeting transcription and realtime: WhisperKit already ships `EnergyVAD`,
+  `VADAudioChunker` and `AudioStreamTranscriber`, and the engine protocol takes raw samples
+  as well as a file.
+- Prompter, agents, retrieval: nothing, on purpose.
+
+## Open decisions that need a human
+
+Each has a recommended default, so that nothing is blocked while it waits.
+
+**Interface toolkit. Settled for the menu bar, open for the settings window.**
+`SwiftUIMacros` is not among the macro plugins the Command Line Tools ship, so `@State`,
+`#Preview` and `@Entry` are hard compile errors here,
+verified with a three-line file and `swiftc`. `@Observable` does compile. The three options
+and their costs are in section 15 of the measurements. Recommended default: build the menu
+bar item and the HUD in AppKit, since the HUD must not take focus anyway, and revisit for
+the settings window. The `SayingTypeApp` skeleton already follows it.
+
+**Settled: the product is called SayingType, and the interface will be SwiftUI once Xcode
+is installed.** The module, command and bundle names already reflect the first decision. The
+second is not yet actionable: this machine has only the Command Line Tools, so `@State` does
+not compile and the menu-bar shell is AppKit today. Once Xcode is in place, two things
+follow. The `SWIFTPM_CUSTOM_LIBS_DIR` workaround can be deleted, because Xcode ships an
+intact SwiftPM. And the app layer moves to SwiftUI before the hotkey and HUD are written,
+rather than after, so that work is not done twice.
+
+One thing still needs a human: the bundle identifier is `dev.sayingtype.SayingType`, which
+is a placeholder. Settle it before the first build anyone else runs, because macOS keys
+Accessibility and Microphone grants to it and changing it later silently resets them.
+
+**The default model.** The code already defaults to `openai_whisper-small` on measured
+grounds. The human question is whether a 477 MB download and a 23 second first load are
+acceptable out of the box, or whether `openai_whisper-base`, at 146 MB and 11 seconds,
+should ship first with small as an upgrade. Recommended default: keep small, and spend the
+effort on download progress instead. Quantised large-v3-turbo is not an option: it returned
+empty output whenever prompt tokens were supplied, reproducibly, on both fixtures.
+
+**How aggressive pronunciation matching should be.** It is built and on by default, but the
+real control is per entry: a term must declare `match: phonetic`, and a silent substitution
+must then clear four further guards. Everything else becomes a suggestion. The thresholds,
+0.86 to apply and 0.08 of margin over the runner-up, were set from a small set of measured
+pairs and deserve revisiting against real dictation. Recommended default: leave them, and
+revisit once M4 gives suggestions somewhere to appear, because a suggestion nobody can see
+is the same as no suggestion.
+
+## On dates
+
+There are none here, and none should be added speculatively. M3 contains at least one
+unknown that nobody has measured, which is how reliably text can be inserted into an
+Electron window. The order of the milestones is the commitment. The timing is not.

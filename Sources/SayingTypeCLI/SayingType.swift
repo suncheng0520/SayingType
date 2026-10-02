@@ -1,0 +1,355 @@
+import AVFoundation
+import ArgumentParser
+import Foundation
+import SayingTypeCore
+import SayingTypePlatform
+import WhisperKitEngine
+
+@main
+struct SayingType: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "sayingtype",
+        abstract: "SayingType for Traditional Chinese.",
+        discussion: """
+            The text pipeline runs without audio, so `correct` is the fastest way to see \
+            what the dictionary and rules do to a sentence.
+            """,
+        version: SayingTypeCore.version,
+        subcommands: [Correct.self, Transcribe.self, Listen.self, Permissions_.self]
+    )
+}
+
+/// Locates the repository's `dictionary/` and `rules/` directories.
+///
+/// They live at the top level as user-facing configuration rather than inside a SwiftPM
+/// target, so they are found by walking up from the executable or the working directory.
+/// A packaged app gets them from its bundle instead; see Scripts/make-app.sh.
+enum Configuration {
+    static func directory(named name: String, override: String?) throws -> URL {
+        if let override { return URL(fileURLWithPath: override) }
+        var candidate = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        for _ in 0..<6 {
+            let target = candidate.appendingPathComponent(name)
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: target.path, isDirectory: &isDirectory),
+                isDirectory.boolValue
+            {
+                return target
+            }
+            candidate = candidate.deletingLastPathComponent()
+        }
+        throw ValidationError(
+            "cannot find a \(name)/ directory above \(FileManager.default.currentDirectoryPath)")
+    }
+}
+
+struct PipelineOptions: ParsableArguments {
+    @Option(name: .long, help: "raw, correct or polish.")
+    var mode: String = "correct"
+
+    @Option(
+        name: .long, help: "Which rules profile to layer over default: writing, coding or chat.")
+    var profile: String = "writing"
+
+    // Comma separated rather than a repeated or space-separated list. With
+    // `.upToNextOption` the list swallowed the positional text argument, so
+    // `--dictionaries books "我昨天讀奧德賽"` loaded a dictionary named after the sentence
+    // and then complained there was no text.
+    @Option(
+        name: .long,
+        help: "Comma-separated dictionary names, in load order. Defaults to all of dictionary/."
+    )
+    var dictionaries: String = ""
+
+    @Option(name: .long, help: "Path to the dictionary directory.")
+    var dictionaryPath: String?
+
+    @Option(name: .long, help: "Path to the rules directory.")
+    var rulesPath: String?
+
+    @Flag(name: .long, help: "Turn off pronunciation matching, including its suggestions.")
+    var noPhonetic = false
+
+    /// Splits the comma-separated list, tolerating spaces after commas.
+    var dictionaryNames: [String] {
+        dictionaries
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
+    func makePipeline() throws -> Pipeline {
+        guard let parsedMode = Mode(rawValue: mode) else {
+            throw ValidationError(
+                "mode must be one of: \(Mode.allCases.map(\.rawValue).joined(separator: ", "))")
+        }
+        return try Pipeline.load(
+            mode: parsedMode,
+            profile: profile,
+            dictionaries: dictionaryNames,
+            dictionaryDirectory: Configuration.directory(
+                named: "dictionary", override: dictionaryPath),
+            ruleDirectory: Configuration.directory(named: "rules", override: rulesPath)
+        )
+    }
+}
+
+struct Correct: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Run the text pipeline on a sentence, with no audio involved."
+    )
+
+    @OptionGroup var options: PipelineOptions
+
+    @Flag(name: .long, help: "Show every change and the layer responsible.")
+    var explain = false
+
+    @Argument(help: "The text to correct. Reads standard input when omitted.")
+    var text: String?
+
+    func run() throws {
+        let input = try text ?? readStandardInput()
+        let pipeline = try options.makePipeline()
+        let result = try pipeline.run(input)
+        print(result.rendered)
+
+        guard explain else { return }
+        FileHandle.standardError.write("\n".data(using: .utf8)!)
+        var any = false
+        for segment in result.segments where segment.isChange {
+            guard let edit = segment.edit else { continue }
+            let source = edit.ruleID ?? edit.category ?? edit.layer.rawValue
+            let line =
+                "  \(edit.original) -> \(segment.text)   [\(edit.layer.rawValue): \(source)]\n"
+            FileHandle.standardError.write(line.data(using: .utf8)!)
+            any = true
+        }
+        if !any {
+            FileHandle.standardError.write("  nothing changed\n".data(using: .utf8)!)
+        }
+        for suggestion in result.suggestions {
+            let line = "  suggestion: \(suggestion.proposed)   [not applied]\n"
+            FileHandle.standardError.write(line.data(using: .utf8)!)
+        }
+    }
+
+    private func readStandardInput() throws -> String {
+        let data = FileHandle.standardInput.readDataToEndOfFile()
+        guard let text = String(data: data, encoding: .utf8), !text.isEmpty else {
+            throw ValidationError("no text given, and nothing on standard input")
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+struct Transcribe: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Transcribe an audio file and run it through the pipeline."
+    )
+
+    @OptionGroup var options: PipelineOptions
+
+    @Option(name: .long, help: "WhisperKit model name.")
+    var model = "openai_whisper-small"
+
+    @Flag(name: .long, help: "Do not bias the decoder with dictionary terms.")
+    var noVocabulary = false
+
+    @Option(
+        name: .long,
+        help: "Decoder tokens the vocabulary prompt may use. Whisper's whole context is 448."
+    )
+    var vocabularyTokens: Int = ContextEngine.tokenBudget
+
+    @Flag(
+        name: .long,
+        help: "Load the file into samples and use the array API, exactly as the app does."
+    )
+    var viaSamples = false
+
+    @Argument(help: "Path to a 16 kHz mono audio file.")
+    var audioPath: String
+
+    func run() async throws {
+        let audioURL = URL(fileURLWithPath: audioPath)
+        guard FileManager.default.fileExists(atPath: audioURL.path) else {
+            throw ValidationError("no such file: \(audioPath)")
+        }
+
+        let pipeline = try options.makePipeline()
+
+        // The Context Engine chooses which dictionary terms are worth decoder prompt tokens.
+        let context =
+            noVocabulary
+            ? RecognitionContext(language: "zh", profile: options.profile)
+            : ContextEngine(
+                dictionary: pipeline.resolver.dictionary,
+                tokenBudget: vocabularyTokens
+            ).makeContext(profile: options.profile)
+
+        let engine = WhisperKitEngine(model: model)
+        note("loading \(model)...")
+        let loadStarted = ProcessInfo.processInfo.systemUptime
+        try await engine.prepare { _ in }
+        note(String(format: "ready in %.1fs", ProcessInfo.processInfo.systemUptime - loadStarted))
+
+        if !context.vocabulary.isEmpty {
+            note("biasing with \(context.vocabulary.count) dictionary terms")
+        }
+
+        // The app records into memory and never writes a file, so it calls the array API.
+        // Being able to exercise that same path from here is what makes a report of
+        // "it works from a file but not when I speak" diagnosable.
+        let transcript =
+            viaSamples
+            ? try await engine.transcribe(
+                audio: try Transcribe.samples(from: audioURL), context: context)
+            : try await engine.transcribe(audioFile: audioURL, context: context)
+        note(String(format: "recognised in %.2fs", transcript.duration))
+        note("asr: \(transcript.text)")
+
+        let result = try pipeline.run(transcript.text)
+        print(result.rendered)
+
+        for segment in result.segments where segment.isChange {
+            guard let edit = segment.edit else { continue }
+            let source = edit.ruleID ?? edit.category ?? edit.layer.rawValue
+            note("  \(edit.original) -> \(segment.text)   [\(edit.layer.rawValue): \(source)]")
+        }
+    }
+
+    /// Reads a 16 kHz mono WAV into the sample array the engine's array API takes.
+    static func samples(from url: URL) throws -> [Float] {
+        let file = try AVAudioFile(forReading: url)
+        guard
+            let buffer = AVAudioPCMBuffer(
+                pcmFormat: file.processingFormat,
+                frameCapacity: AVAudioFrameCount(file.length)
+            )
+        else { throw ValidationError("cannot read \(url.lastPathComponent)") }
+        try file.read(into: buffer)
+        guard let channel = buffer.floatChannelData?[0] else {
+            throw ValidationError("\(url.lastPathComponent) has no float channel")
+        }
+        return Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+    }
+
+    private func note(_ message: String) {
+        FileHandle.standardError.write((message + "\n").data(using: .utf8)!)
+    }
+}
+
+struct Permissions_: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "permissions",
+        abstract: "Report which system permissions are granted, and what each one is for."
+    )
+
+    func run() throws {
+        print(Permissions.report())
+        let missing = Permissions.missing
+        guard !missing.isEmpty else {
+            print("\nEverything SayingType needs is granted.")
+            return
+        }
+        print("")
+        for permission in missing {
+            print("\(permission.title): \(permission.consequence)")
+            if let url = permission.settingsURL {
+                print("  \(url.absoluteString)")
+            }
+        }
+    }
+}
+
+struct Listen: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Record from the microphone, then transcribe and correct what was said.",
+        discussion: """
+            This is the dictation path without the hotkey or the cursor insertion: it \
+            records for a fixed number of seconds rather than while a key is held, and \
+            prints the result rather than typing it.
+            """
+    )
+
+    @OptionGroup var options: PipelineOptions
+
+    @Option(name: .long, help: "How long to record, in seconds.")
+    var seconds: Double = 5
+
+    @Option(name: .long, help: "WhisperKit model name.")
+    var model = "openai_whisper-small"
+
+    @Flag(name: .long, help: "Do not bias the decoder with dictionary terms.")
+    var noVocabulary = false
+
+    @Option(name: .long, help: "Also write the captured audio to this path, as 16 kHz WAV.")
+    var saveAudio: String?
+
+    func run() async throws {
+        if Permissions.state(of: .microphone) != .granted {
+            let granted = await Permissions.requestMicrophone()
+            guard granted else {
+                throw ValidationError(
+                    "microphone access was refused. Run `sayingtype permissions` for details.")
+            }
+        }
+
+        let pipeline = try options.makePipeline()
+        let context =
+            noVocabulary
+            ? RecognitionContext(language: "zh", profile: options.profile)
+            : ContextEngine(dictionary: pipeline.resolver.dictionary)
+                .makeContext(profile: options.profile)
+
+        // Load the model first. It takes tens of seconds cold, and making the user speak
+        // into a microphone that is not listening yet would be a poor way to find that out.
+        let engine = WhisperKitEngine(model: model)
+        note("loading \(model)...")
+        try await engine.prepare { _ in }
+
+        let recorder = AudioRecorder()
+        note("recording for \(seconds)s, speak now")
+        try recorder.start()
+
+        let deadline = ProcessInfo.processInfo.systemUptime + seconds
+        var lastReport = 0.0
+        while ProcessInfo.processInfo.systemUptime < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+            let elapsed = seconds - (deadline - ProcessInfo.processInfo.systemUptime)
+            if elapsed - lastReport >= 1 {
+                lastReport = elapsed
+                note(String(format: "  %.0fs  peak %.3f", elapsed, recorder.recentPeak()))
+            }
+        }
+
+        let samples = recorder.stop()
+        note(
+            String(
+                format: "captured %.2fs (%d samples), %d dropped",
+                Double(samples.count) / AudioRecorder.sampleRate,
+                samples.count, recorder.dropped))
+        guard !samples.isEmpty else {
+            throw ValidationError("no audio was captured")
+        }
+        if let path = saveAudio {
+            try AudioRecorder.writeWAV(samples, to: URL(fileURLWithPath: path))
+            note("wrote \(path)")
+        }
+
+        let transcript = try await engine.transcribe(audio: samples, context: context)
+        note("asr: \(transcript.text)")
+
+        let result = try pipeline.run(transcript.text)
+        print(result.rendered)
+        for segment in result.segments where segment.isChange {
+            guard let edit = segment.edit else { continue }
+            let source = edit.ruleID ?? edit.category ?? edit.layer.rawValue
+            note("  \(edit.original) -> \(segment.text)   [\(edit.layer.rawValue): \(source)]")
+        }
+    }
+
+    private func note(_ message: String) {
+        FileHandle.standardError.write((message + "\n").data(using: .utf8)!)
+    }
+}

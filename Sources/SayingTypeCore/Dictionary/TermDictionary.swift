@@ -1,0 +1,164 @@
+import Foundation
+
+/// How aggressively an entry may be matched.
+///
+/// This lives on the entry rather than in a global setting because the right answer differs
+/// per term. `杜斯妥也夫斯基` is distinctive enough to match by sound safely. `鼠疫` is two
+/// syllables and sits next to the common words `數億` and `樹葉`, so matching it by sound
+/// would silently change what the user said. See `docs/measurements.md`.
+public enum MatchPolicy: String, Sendable, Codable, Hashable {
+    /// Substitute only on a verbatim alias hit.
+    case exact
+    /// Also allow a pronunciation match, subject to the resolver's guards.
+    case phonetic
+}
+
+/// One term the user wants written a particular way.
+public struct DictionaryEntry: Sendable, Hashable, Codable {
+    /// What gets written.
+    public var canonical: String
+    /// What the user might say, or what recognition might hear.
+    public var aliases: [String]
+    public var match: MatchPolicy
+    /// Strings that must not immediately follow, or the entry does not apply.
+    ///
+    /// Needed because a term can be a prefix of an unrelated word. `荒謬` as Camus's named
+    /// concept takes corner brackets, but `荒謬感` is an ordinary noun and `這種「荒謬」感`
+    /// is wrong. The system's own Chinese segmenter does not help here: it splits `荒謬感`
+    /// into `荒謬` and `感`, so from its point of view the term really is there.
+    public var notFollowedBy: [String]
+    /// Strings that must not immediately precede.
+    public var notPrecededBy: [String]
+    /// Free text for humans. Never used for matching.
+    public var note: String?
+    /// The file's top-level key. Becomes the span category that rules match on.
+    public var category: String
+
+    public init(
+        canonical: String,
+        aliases: [String] = [],
+        match: MatchPolicy = .exact,
+        notFollowedBy: [String] = [],
+        notPrecededBy: [String] = [],
+        note: String? = nil,
+        category: String
+    ) {
+        self.canonical = canonical
+        self.aliases = aliases
+        self.match = match
+        self.notFollowedBy = notFollowedBy
+        self.notPrecededBy = notPrecededBy
+        self.note = note
+        self.category = category
+    }
+
+    /// Whether the entry may apply to a match at `range` within `characters`.
+    public func fits(range: Range<Int>, in characters: [Character]) -> Bool {
+        if !notFollowedBy.isEmpty {
+            let tail = String(characters[range.upperBound...])
+            if notFollowedBy.contains(where: { !$0.isEmpty && tail.hasPrefix($0) }) {
+                return false
+            }
+        }
+        if !notPrecededBy.isEmpty {
+            let head = String(characters[..<range.lowerBound])
+            if notPrecededBy.contains(where: { !$0.isEmpty && head.hasSuffix($0) }) {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// Enclosing marks a canonical form may carry, which nobody pronounces.
+    static let enclosingMarks: Set<Character> = [
+        "\u{300A}", "\u{300B}",  // 《 》
+        "\u{300C}", "\u{300D}",  // 「 」
+        "\u{300E}", "\u{300F}",  // 『 』
+        "\u{3010}", "\u{3011}",  // 【 】
+        "\u{3008}", "\u{3009}",  // 〈 〉
+        "\u{FF08}", "\u{FF09}",  // （ ）
+        "\"", "'",
+    ]
+
+    /// How the term is said out loud, which is what the decoder prompt should contain.
+    ///
+    /// The canonical form is a written form: `《奧德賽》` carries brackets that nobody
+    /// pronounces. Putting those into the prompt teaches the model to emit brackets, and it
+    /// emits them inconsistently. A measured run produced `跟「異鄉人」有點不同`, mixing
+    /// the concept brackets into a book title, and the dictionary then wrapped the result
+    /// again to give `「《異鄉人》」`. Sending the spoken form keeps recognition to words and
+    /// leaves every formatting decision with the layer that owns it.
+    public var spokenForm: String {
+        let stripped = String(canonical.filter { !Self.enclosingMarks.contains($0) })
+        if !stripped.isEmpty { return stripped }
+        return aliases.first ?? canonical
+    }
+
+    /// Everything that should resolve to `canonical`, including `canonical` itself.
+    ///
+    /// Including the canonical form is what makes resolution idempotent. `《奧德賽》`
+    /// contains `奧德賽`, so without it a second pass would produce `《《奧德賽》》`.
+    /// Because the resolver takes the longest match at each position, the canonical form is
+    /// consumed first and the alias nested inside it is never examined.
+    public var matchableForms: [String] {
+        aliases.contains(canonical) ? aliases : [canonical] + aliases
+    }
+}
+
+/// A merged set of dictionaries, ready for matching.
+public struct TermDictionary: Sendable {
+    public private(set) var entries: [DictionaryEntry]
+
+    /// Lowercased form to entry, so that Latin aliases match regardless of case.
+    private var index: [String: DictionaryEntry]
+    private var longestForm: Int
+
+    public init(entries: [DictionaryEntry] = []) {
+        self.entries = entries
+        index = [:]
+        longestForm = 0
+        rebuildIndex()
+    }
+
+    /// Merges another set on top of this one. Later entries win, which is what gives
+    /// `global.yaml` then topic files then `projects/` their precedence order.
+    public mutating func merge(_ other: TermDictionary) {
+        for entry in other.entries {
+            if let position = entries.firstIndex(where: {
+                $0.canonical == entry.canonical && $0.category == entry.category
+            }) {
+                entries[position] = entry
+            } else {
+                entries.append(entry)
+            }
+        }
+        rebuildIndex()
+    }
+
+    private mutating func rebuildIndex() {
+        index = [:]
+        longestForm = 0
+        for entry in entries {
+            for form in entry.matchableForms where !form.isEmpty {
+                index[Self.key(form)] = entry
+                longestForm = max(longestForm, form.count)
+            }
+        }
+    }
+
+    private static func key(_ form: String) -> String {
+        form.lowercased()
+    }
+
+    /// The longest matchable form, which bounds how far the resolver looks ahead.
+    public var maximumFormLength: Int { longestForm }
+
+    /// The entry a run of text resolves to, if any.
+    public func entry(for form: String) -> DictionaryEntry? {
+        index[Self.key(form)]
+    }
+
+    public var isEmpty: Bool { entries.isEmpty }
+
+    public var categories: Set<String> { Set(entries.map(\.category)) }
+}

@@ -1,0 +1,706 @@
+# Measurements
+
+Findings that were produced by running code on a real machine, not by reading documentation.
+They are the evidence behind several decisions in `ARCHITECTURE.md`, and they are recorded
+here so a later contributor can tell which claims were verified and which were assumed.
+
+Machine: macOS 27.2, Apple Silicon (arm64), Swift 6.4 from Command Line Tools, 2026-09-28.
+Reproduce anything here with the snippets in the sections below.
+
+## 1. Toolchain
+
+- Command Line Tools ship stale Swift 5.10 `*.private.swiftinterface` files in BOTH
+  `usr/lib/swift/pm/ManifestAPI/PackageDescription.swiftmodule/` and
+  `usr/lib/swift/pm/PluginAPI/PackagePlugin.swiftmodule/`.
+  The compiler prefers a private interface, so manifests and plugins compile against the
+  5.10 API and fail to link against the 6.4 dylib.
+- Workaround with no sudo: mirror `$(xcode-select -p)/usr/lib/swift/pm` to a writable
+  directory, delete all 4 `*.private.swiftinterface` files, and export
+  `SWIFTPM_CUSTOM_LIBS_DIR=<that directory>`. SwiftPM appends `ManifestAPI` / `PluginAPI` itself.
+  Implemented by `Scripts/bootstrap-toolchain.sh` + `Scripts/env.sh`.
+- With that set, `swift build` and `swift test` both work. Swift Testing is available
+  (Testing Library Version 2084, target arm64e-apple-macos14.0).
+
+## 2. Pinyin is free from ICU, with caveats
+
+`CFStringTransform(m, nil, kCFStringTransformMandarinLatin, false)` yields space-separated
+toned pinyin. Literal measured output:
+
+    奧德賽 -> ào dé sài        奧德塞 -> ào dé sāi
+    卡繆   -> kǎ móu           卡謬   -> kǎ miù
+    歐拉馬 -> ōu lā mǎ         奧拉馬 -> ào lā mǎ
+    鼠疫   -> shǔ yì           異鄉人 -> yì xiāng rén
+    荒謬   -> huāng miù
+
+Tones are encoded as combining diacritics, so NFD decomposition recovers the tone number
+(U+0304=1, U+0301=2, U+030C=3, U+0300=4, none=neutral).
+
+CAVEAT, measured: the transform is character-wise with a single default reading and gets
+polyphonic characters wrong in context.
+
+    音樂 -> yīn lè    (should be yuè)
+    重複 -> zhòng fù  (should be chóng)
+    長短 -> zhǎng duǎn (should be cháng)
+
+This is tolerable for our use because both sides of a comparison pass through the same
+transform, so the error is a consistent phonetic hash rather than correct pinyin. It is NOT
+usable for anything user-facing that must display real pinyin.
+
+## 3. Simplified-to-Traditional is free from ICU, but is script-only
+
+`CFStringTransform` with the identifier `Simplified-Traditional` (or `Hans-Hant`) works.
+Measured:
+
+    我昨天读奥德赛跟鼠疫，软件网络视频程序
+ -> 我昨天讀奧德賽跟鼠疫，軟件網絡視頻程序
+
+Note the tail: it converts glyphs but NOT vocabulary. 軟件/網絡/視頻/程序 are mainland usage;
+Taiwan expects 軟體/網路/影片/程式. ICU gives us the script layer for free and leaves the
+Taiwan vocabulary layer to us.
+
+KEY CONSEQUENCE: Taiwan vocabulary mapping is structurally identical to alias-to-canonical
+mapping. The dictionary layer can carry it as ordinary entries; no separate OpenCC phrase
+engine is required for the MVP.
+
+`CFStringTokenizerCopyBestStringLanguage` returns `zh-Hant` for Traditional input, which
+gives a cheap script detector so conversion can be skipped when input is already Traditional.
+
+## 4. THE IMPORTANT NEGATIVE RESULT: phonetic threshold matching does not work
+
+A prototype phonetic metric was built and measured: ICU pinyin, tone extraction, syllable
+split into initial/final, Taiwanese-Mandarin confusion sets (zh/z, ch/c, sh/s, n/l, an/ang,
+en/eng, in/ing, ...), and syllable-level DP alignment. Measured scores:
+
+    WANT MATCH                              WANT NO MATCH
+    0.967  奧德塞 ~ 奧德賽                   0.950  鼠疫 ~ 數億
+    0.875  卡謬   ~ 卡繆                     0.950  鼠疫 ~ 書意
+    0.783  歐拉馬 ~ 奧拉馬                   0.967  異鄉人 ~ 一箱人
+    0.963  卡爾維諾 ~ 卡爾維洛               0.675  鼠疫 ~ 樹葉
+    0.986  杜斯妥也夫斯基 ~ 杜思妥耶夫斯基   0.550  康德 ~ 看到
+
+    worst wanted match 0.783 < best unwanted match 0.967
+
+The classes are NOT linearly separable by any threshold on this metric. Tuning the weights
+does not fix it: 鼠疫/數億 differ only in the tone of one syllable, which is exactly the size
+of difference that 奧德塞/奧德賽 also has, and that one we must accept.
+
+This is a structural property of Mandarin, not a defect of the metric. Short terms are dense
+in homophone space.
+
+DESIGN CONSEQUENCES, which the architecture must reflect:
+
+a. Phonetic similarity cannot be the decision criterion on its own. It is a candidate
+   generator, never an authority.
+b. Precision comes from exact alias matching. That must be the primary mechanism and the
+   only one that silently rewrites text by default.
+c. Match aggressiveness belongs to the ENTRY, not to a global threshold. A dictionary entry
+   must be able to declare its own policy. Two-syllable entries that collide with common
+   words (鼠疫) should be `exact` only. Distinctive multi-syllable entries
+   (杜斯妥也夫斯基) can safely allow phonetic matching.
+d. Additional evidence must gate a fuzzy match: minimum syllable count, a margin over the
+   second-best candidate, and contextual support such as a governing verb (讀/看) or another
+   resolved entry of the same category nearby.
+e. Anything that does not clear the bar is a SUGGESTION surfaced in the UI, not a silent
+   substitution. Silently turning 數億 into 鼠疫 would violate "Don't rewrite me."
+
+The prototype source is at phon.swift in this scratchpad and should be carried into the
+project as the starting point for the phonetic index, with the guards above added.
+
+## 5. The built-in Chinese segmenter as a "is this already a real word" gate
+
+`CFStringTokenizer` with `kCFStringTokenizerUnitWord` and locale `zh_TW` performs
+dictionary-based Chinese word segmentation with no dependency. Measured:
+
+    數億   -> 1 token        樹葉   -> 1 token        鼠疫   -> 1 token
+    書意   -> 2 tokens       一箱人 -> 3 tokens       奧德塞 -> 3 tokens
+    卡謬   -> 1 token        卡繆   -> 1 token        異鄉人 -> 1 token
+    卡爾維諾 -> 3 tokens     杜斯妥也夫斯基 -> 1 token
+
+Acceptance sentence segments as:
+    我 / 昨天 / 讀 / 奧 / 德 / 賽 / 跟 / 鼠疫 / 我 / 覺得 / 卡繆 / 對 / 荒謬 / 的 /
+    處理 / 跟 / 異鄉人 / 有點 / 不同
+
+Useful as a prior, but NOT a sufficient gate on its own: 卡謬 is in the system lexicon,
+so a hard "only fuzzy-match non-words" rule would wrongly block the 卡謬 -> 卡繆 correction.
+It does correctly block the dangerous cases 數億 and 樹葉.
+
+## 6. Scoping conclusion for the MVP
+
+Every term in the first acceptance test appears VERBATIM as an alias:
+奧德賽, 鼠疫, 異鄉人, 卡繆, 荒謬. Therefore the acceptance test passes on exact alias
+matching plus rules alone. Fuzzy matching is not required for the MVP.
+
+Recommended policy, consistent with "Don't rewrite me. Understand me.":
+
+    exact alias match        -> silently applied, always on
+    phonetic / fuzzy match   -> produces a SUGGESTION, not a silent edit, by default
+
+Auto-applying a fuzzy match requires ALL of: the entry opts in with an explicit
+`match: phonetic` policy, at least 3 syllables, a score above threshold, and the matched
+span is not a single token under the ICU segmenter. Under those gates 奧德塞 is corrected
+and 數億 is left alone, which is the behaviour the product principle demands.
+
+Ship exact plus rules first. Fuzzy is a later, opt-in, suggestion-first feature.
+
+## 7. WhisperKit 0.18.0, read from the actual checkout
+
+License: MIT (Copyright 2024 argmax, inc.). No proprietary per-target notices found.
+
+Resolved transitive dependencies: swift-argument-parser 1.8.2, swift-asn1 1.7.3,
+swift-collections 1.7.1, swift-crypto 4.5.2, swift-jinja 2.5.1, swift-transformers 1.1.9,
+yyjson 0.12.0.
+
+Note: 0.18.0 is a much larger package than older 0.9.x. It also ships TTSKit (Qwen3 TTS),
+SpeakerKit (Pyannote diarization) and ArgmaxCore targets. Depending only on the `WhisperKit`
+product still resolves the whole tree. Pin the version and revisit if build time matters.
+
+Verified signatures:
+
+    open class WhisperKit {                       // a class, NOT an actor
+        public init(_ config: WhisperKitConfig = WhisperKitConfig()) async throws
+
+        open func transcribe(
+            audioArray: [Float],                  // 16 kHz raw float samples
+            decodeOptions: DecodingOptions? = nil,
+            callback: TranscriptionCallback = nil,
+            segmentCallback: SegmentDiscoveryCallback? = nil
+        ) async throws -> [TranscriptionResult]
+
+        open func transcribe(
+            audioPaths: [String],
+            decodeOptions: DecodingOptions? = nil,
+            callback: TranscriptionCallback = nil
+        ) async -> [[TranscriptionResult]?]
+    }
+
+    open class WhisperKitConfig {                 // open class with mutable vars
+        public init(model: String? = nil, downloadBase: URL? = nil, modelRepo: String? = nil,
+                    modelToken: String? = nil, modelEndpoint: String? = nil,
+                    modelFolder: String? = nil, computeOptions: ModelComputeOptions? = nil,
+                    verbose: Bool = true, prewarm: Bool? = nil, load: Bool? = nil,
+                    download: Bool = true, useBackgroundDownloadSession: Bool = false)
+        public var voiceActivityDetector: VoiceActivityDetector?
+        public var audioInputConfig: AudioInputConfig?
+    }
+
+    public struct DecodingOptions: Codable, Sendable {
+        var task, language, temperature, temperatureIncrementOnFallback,
+            temperatureFallbackCount, sampleLength, topK, usePrefillPrompt, usePrefillCache,
+            detectLanguage, skipSpecialTokens, withoutTimestamps, wordTimestamps,
+            maxInitialTimestamp, maxWindowSeek, clipTimestamps, windowClipTime,
+            promptTokens: [Int]?, prefixTokens: [Int]?, suppressBlank, supressTokens,
+            compressionRatioThreshold, logProbThreshold, firstTokenLogProbThreshold,
+            noSpeechThreshold, concurrentWorkerCount, chunkingStrategy
+    }
+
+Key consequences:
+- Vocabulary biasing goes through `promptTokens: [Int]?`, which is TOKEN IDS, not text.
+  The Context Engine must therefore reach the tokenizer to encode a vocabulary hint.
+  This is the concrete seam between Context Engine and ASR.
+- `language` is a plain String, so the zh / zh-TW question is ours to resolve.
+- VAD and chunking already exist in-package: `EnergyVAD`, `VADAudioChunker`,
+  `ChunkingStrategy.vad`, plus `AudioStreamTranscriber` for realtime.
+- `WhisperKit` is an `open class`, not an actor, so our engine wrapper owns the isolation
+  story under Swift 6 strict concurrency.
+
+## 8. Toolchain workaround gotcha, learned the hard way
+
+The mirror pointed to by SWIFTPM_CUSTOM_LIBS_DIR must contain ONLY `ManifestAPI` and
+`PluginAPI`. Mirroring the whole `usr/lib/swift/pm` directory also copies
+`SwiftBuild.framework`, `XCBuild.framework`, `llbuild` and the IndexStoreDB frameworks.
+Those resolve helper paths relative to their own bundle location, so once they are loaded
+from the mirror the build stops finding the Swift Testing macro plugin and every
+`swift test` fails with:
+
+    error: external macro implementation type 'TestingMacros.TestDeclarationMacro' could not
+    be found for macro 'Test'; plugin for module 'TestingMacros' not found
+
+Build still succeeds in that state, so the breakage only shows up in tests. Keep the mirror
+minimal.
+
+## 9. Verified baseline in the repo
+
+Package name is set explicitly to "Dictation" because the enclosing directory name contains
+spaces. With `source Scripts/env.sh`:
+
+    swift build   -> Build complete   (SayingTypeCore, WhisperKitEngine, SayingTypeCLI)
+    swift test    -> 1 test passed    (Swift Testing)
+    swift run sayingtype -> prints "dictation 0.0.1"
+
+Targets, with the dependency rule that keeps the core testable without audio or GUI:
+    SayingTypeCore      Yams only. No AppKit, no AVFoundation, no WhisperKit.
+    WhisperKitEngine   SayingTypeCore + WhisperKit. The ONLY target importing WhisperKit.
+    SayingTypeCLI       SayingTypeCore + WhisperKitEngine + ArgumentParser.
+    SayingTypeCoreTests SayingTypeCore only, so tests stay fast and hermetic.
+
+Root `dictionary/` and `rules/` stay OUTSIDE the SwiftPM targets, because SwiftPM resources
+must live inside a target directory and the user-facing layout puts them at the repo root.
+Tests locate them from #filePath; Scripts/make-app.sh copies them into the .app bundle.
+
+## 10. REAL end-to-end ASR output, measured
+
+Test audio was synthesised with the built-in Taiwanese Mandarin voice, which is reproducible
+and needs no recorded fixture:
+
+    say -v Meijia -o a.aiff "<sentence>"
+    afconvert -f WAVE -d LEI16@16000 -c 1 a.aiff a.wav     # WhisperKit wants 16 kHz mono
+
+Voice availability matters: `Meijia`, `Tingting` and `Li-mu` render correctly (~6.6 s for the
+acceptance sentence). `Eddy` and `Flo` silently produce a 0.01 s file, so always assert on
+duration after synthesising.
+
+### openai_whisper-base, language "zh"
+
+    truth  我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。
+    got    我昨天獨奧的賽跟數義,我覺得卡妙對荒謬的處理,跟異鄉人有點不同。
+
+    truth  我在用 Ollama 跑本地模型，也試過 WhisperKit 跟 ComfyUI。
+    got    我在用Alemma-Tao本地模型,也是过Wisper,Feddincom.fi
+
+Load 39.5 s cold (download plus Core ML specialisation). Inference 0.15-0.18 s for 6.6 s of
+audio, so decoding is not the latency problem; model load is.
+
+### What this proves
+
+a. `language: "zh-TW"` yields EMPTY output. It is not a valid Whisper language code.
+   Use `"zh"`. Traditional output must be achieved by other means.
+b. Simplified characters really do leak in: 也試過 came back as 也是过. Script normalisation
+   is required, confirmed empirically rather than assumed.
+c. Punctuation comes back MIXED: half-width "," next to full-width "。" in the same sentence.
+   Punctuation normalisation is a real rule-engine job, not a hypothetical one.
+d. The real error modes are exactly the hard ones predicted in section 4:
+       奧德賽 -> 奧的賽    three syllables, phonetically identical after tone stripping
+       鼠疫   -> 數義      the 數-collision, though the output is NOT the common word 數億
+       卡繆   -> 卡妙      one syllable differs
+       讀     -> 獨        a plain verb, not a dictionary term at all
+e. IMPORTANT CORRECTION to section 6. Exact alias matching is enough to pass the written
+   acceptance test, whose input is clean text, but it is NOT enough for real audio. None of
+   奧的賽, 數義 or 卡妙 is an alias. Phonetic matching is required for the product to work
+   on speech. It should still be suggestion-first for risky cases, but it cannot be deferred
+   out of the MVP the way section 6 suggested.
+f. Mixed Chinese-English technical vocabulary collapses completely on the base model:
+   Ollama -> "Alemma-Tao", ComfyUI -> "Feddincom.fi", WhisperKit -> "Wisper". These are the
+   project's core use case, which makes `DecodingOptions.promptTokens` vocabulary biasing
+   a first-class MVP feature rather than a nice-to-have, and makes model choice critical.
+g. `transcribe(audioPaths:decodeOptions:)` is NOT throwing; it returns
+   `[[TranscriptionResult]?]`, so failures surface as nil entries and must be checked.
+
+## 12. Model comparison with and without vocabulary biasing
+
+All three models, both fixtures, prompt on and off. Load time is cold, including Core ML
+specialisation for the Neural Engine.
+
+| model | size | cold load | biased accuracy |
+|---|---|---|---|
+| openai_whisper-base | 146 MB | 11 s | proper nouns all recovered, some ordinary words still wrong |
+| openai_whisper-small | 477 MB | 23 s | essentially correct; only 試 heard as 是 |
+| openai_whisper-large-v3-v20240930_turbo_632MB | 627 MB | 139 s | **empty output** |
+
+### openai_whisper-small, the recommended default
+
+    truth            我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。
+    no prompt        我昨天讀奥德塞跟蜀翼,我覺得卡妙對荒謬的處理,跟異鄉人有點不同。
+    with vocabulary  我昨天讀奧德賽跟鼠疫,我覺得卡繆對荒謬的處理,跟異鄉人有點不同。
+
+    truth            我在用 Ollama 跑本地模型，也試過 WhisperKit 跟 ComfyUI。
+    no prompt        我在用Alema跑本地模型,也是過Whisper, Fit跟Comfy UI。
+    with vocabulary  我在用Ollama跑本地模型,也是過WhisperKit跟ComfyUI。
+
+With biasing on, everything the pipeline still has to fix is formatting: half-width commas,
+the missing 《》 and 「」, and Chinese-Latin spacing. That is precisely the division of
+labour the architecture assumes, measured rather than assumed.
+
+Note 奥 in the unbiased line. That is the Simplified form, inside otherwise Traditional
+output, which is the script normalisation case again.
+
+### The turbo model fails on the feature the product depends on
+
+    no prompt        我昨天讀奥德塞跟鼠疫我觉得卡妙对荒谬的处理跟一厢人有点不同
+    with vocabulary  <empty>
+
+Three separate problems. Unbiased output is almost entirely Simplified. It carries no
+punctuation at all, so punctuation would have to be reconstructed rather than normalised.
+And supplying `promptTokens` makes it return nothing, for both fixtures, reproducibly.
+
+It also took 139 seconds to load, against 23 for small.
+
+**Decision: default to `openai_whisper-small`.** Quantised large-v3-turbo is not a safe
+default for this product, whatever its published benchmark numbers, because the benchmark
+does not exercise prompt biasing. Before offering any model in the interface, test it with
+biasing on; the useful ranking is not the published one. The empty-output behaviour is worth
+reporting upstream to WhisperKit.
+
+### Why this matters beyond model choice
+
+Bigger is not better here. A 146 MB model with the user's vocabulary injected beat a 627 MB
+model without it, by a wide margin, and beat it on latency by an order of magnitude at load.
+Effort spent on the Context Engine buys more than effort spent on model size.
+
+## 13. Simplified-to-Traditional conversion is safe on already-Traditional text
+
+The usual objection to a blanket script conversion is the one-to-many characters, where a
+single Simplified glyph corresponds to several Traditional ones and a naive converter picks
+the wrong sibling. Tested against ICU's `Simplified-Traditional` transform, every one of
+these already-correct Traditional words came back unchanged:
+
+    以後  乾淨  主幹  頭髮  發現  這裡  公里  麵包  面對  松樹  放鬆
+
+covering 后/後, 干/乾/幹, 发/髮/發, 里/裡, 面/麵 and 松/鬆.
+
+So conversion can be applied unconditionally without a script detector in front of it. Text
+that is already Traditional produces no edits at all, which also means the interface has
+nothing spurious to explain to the user. This is asserted by a test, so a future toolchain
+change that breaks the property will be caught rather than silently corrupting text.
+
+The property that does NOT hold is vocabulary. `软件网络视频程序` converts to
+`軟件網絡視頻程序`, not to the Taiwan wording `軟體網路影片程式`. That gap is filled by
+ordinary dictionary entries in `dictionary/global.yaml`, and is covered by its own test so
+the two layers cannot silently start disagreeing about whose job it is.
+
+## 14. End to end, from audio, through the whole pipeline
+
+`sayingtype transcribe` on the synthesised acceptance audio, `openai_whisper-small`, writing
+profile, dictionaries `global books people ai projects/camus`:
+
+    spoken       我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。
+    recognised   我昨天讀奧德賽跟鼠疫,我覺得卡繆對荒謬的處理,跟異鄉人有點不同。
+    written      我昨天讀《奧德賽》和《鼠疫》，我覺得卡繆對「荒謬」的處理，跟《異鄉人》有點不同。
+
+    model load 22.5 s cold, recognition 1.07 s for 6.6 s of audio, 19 terms biased.
+
+Every proper noun survived recognition intact, which is the vocabulary prompt doing its
+work. The dictionary then applied all five substitutions and the rules fixed two commas and
+the conjunction. The second 跟 was left alone, which is the case the whole span-aware rule
+design exists for.
+
+The only difference from the written acceptance sentence is a comma after 處理 that Whisper
+inserted and the user did not say. Converting it to full width is right; deleting it would
+be deciding the user did not pause, which is not the pipeline's call to make.
+
+### A layering bug this run found
+
+An earlier run of the same command produced `跟「《異鄉人》」有點不同`.
+
+The Context Engine had been sending canonical forms into the decoder prompt, brackets and
+all. The model learned to emit brackets, chose the wrong pair, returned `「異鄉人」`, and the
+dictionary then wrapped its contents again.
+
+The fix was not to teach the resolver about mismatched brackets. It was to stop sending
+written forms to a component whose job is to hear words. `DictionaryEntry.spokenForm`
+strips enclosing marks, so the prompt contains 異鄉人 and every formatting decision stays
+with the layer that owns it. The general lesson is worth keeping: when a bug appears at a
+boundary, check whether something crossed it that should not have.
+
+## 15. SwiftUI's `@State` does not compile on this machine
+
+Verified with a three-line file and `swiftc`, independently of the build system:
+
+    struct Probe: View { @State private var count = 0; var body: some View { Text("\(count)") } }
+
+    error: external macro implementation type 'SwiftUIMacros.StateMacro' could not be found
+    for macro 'State()'; plugin for module 'SwiftUIMacros' not found
+
+The macro plugins the Command Line Tools ship are:
+
+    libObservationMacros.dylib   libSwiftMacros.dylib   testing/
+
+`SwiftUIMacros` is not among them, so `@State`, `@Binding`'s macro forms, `#Preview` and
+`@Entry` are all hard compile errors. `@Observable` does compile, because its plugin is
+present.
+
+This constrains the app layer and needs a decision before M3 starts. The options, with what
+each costs:
+
+1. **Build the interface in AppKit.** No SwiftUI macros, so nothing is blocked. A menu-bar
+   item, a non-activating HUD panel and a settings window are all straightforward in AppKit,
+   and the HUD's must-not-take-focus requirement is easier to satisfy there. Costs the
+   declarative style the project brief asked for.
+2. **SwiftUI without `@State`.** Possible, but `@State` is the standard way a view owns an
+   `@Observable` model, so ownership has to come from a singleton or the environment
+   instead. Workable for a small interface; unusual enough to confuse a contributor.
+3. **Install Xcode.** Ships `SwiftUIMacros` and removes the whole problem, along with the
+   `SWIFTPM_CUSTOM_LIBS_DIR` workaround. Costs a large download and takes the project off
+   its current Command-Line-Tools-only footing.
+
+Recommended default if nobody decides: option 1 for the HUD and menu bar, because the
+focus behaviour argues for AppKit anyway, and revisit for the settings window.
+
+## 16. Dependency migration: WhisperKit 0.18.0 to argmax-oss-swift 1.1.0
+
+Measured by resolving and building both.
+
+| | pins resolved | clean build |
+|---|---|---|
+| WhisperKit 0.18.0 | 9 | 24 s |
+| argmax-oss-swift 1.1.0 | 3 | 8.6 s |
+
+The 0.18.0 tree pulled in swift-transformers, swift-jinja, swift-collections, swift-crypto,
+swift-asn1 and yyjson. Version 1.1.0 vendors the parts of swift-transformers it needs under
+`Sources/ArgmaxCore/External`, with per-file provenance headers and an Apache-2.0 NOTICES
+file, which removes all six. What remains is the package itself, swift-argument-parser and
+Yams, both of which this project depends on directly.
+
+For a tool whose central promise is that nothing leaves the machine, a supply chain of three
+is worth having over one of nine. Two of the removed packages were crypto libraries.
+
+The migration needed no code changes. `WhisperKitConfig(model:verbose:prewarm:load:download:)`,
+`DecodingOptions(verbose:task:language:)`, `promptTokens` and `usePrefillPrompt` all compile
+unchanged, and the end-to-end audio run produces byte-identical output. The package is pinned
+with `exact:` so that an upgrade is a deliberate act with a test run behind it.
+
+Licence: MIT (argmax, inc.), with Apache-2.0 for the vendored Hugging Face portions. Only the
+`WhisperKit` product is linked; `ArgmaxOSS` and `TTSKit` are not used. Recorded in
+`THIRD-PARTY-NOTICES.md`.
+
+## 17. What the phonetic layer actually does, and why it is built this way
+
+Section 4 showed that no threshold separates the pairs that must be corrected from the pairs
+that must be left alone. The implementation takes that seriously rather than picking a
+number and hoping.
+
+Similarity is computed the way the prototype did: ICU pinyin, tone read from the combining
+diacritic, each syllable split into initial and final, Taiwanese-Mandarin confusion sets, and
+a dynamic-programming alignment over syllables. That produces a score, and a score alone
+decides nothing.
+
+A silent substitution requires ALL of:
+
+| Guard | Why |
+|---|---|
+| the entry declares `match: phonetic` | `《鼠疫》` is `exact`, so no sound can ever reach it |
+| at least 3 syllables | two-syllable terms collide with too much ordinary vocabulary |
+| score at or above 0.86 | merely close is not close enough to act on |
+| at least 0.08 clear of the runner-up | a crowded corner of homophone space is a coin flip |
+| the text is not one word to the ICU segmenter | if the user said a real word, they said it |
+
+Anything that clears 0.78 but fails a guard becomes a suggestion carrying the reason it was
+not applied. Nothing below 0.78 is considered at all.
+
+Measured behaviour:
+
+    我昨天讀澳德賽    -> 我昨天讀《奧德賽》     applied; identical pronunciation, 3 syllables
+    我昨天讀奧德瑟    -> unchanged, suggested   third syllable differs by more than a tone
+    那裡有數億隻老鼠  -> unchanged              數億 is one word to the segmenter
+    我讀了蜀翼        -> unchanged              《鼠疫》 is exact-only and unreachable by sound
+
+The segmenter guard is a prior, not a proof. `卡謬` is in the system lexicon too, so a
+correction we would like to make is blocked and surfaces as a suggestion. That is the right
+direction to be wrong in: the cost of a missed correction is a suggestion the user clicks,
+and the cost of a wrong one is words they never said.
+
+### The alias path is preferred over the phonetic path
+
+An error we have actually observed is recorded as an exact alias and marked `# observed`,
+not left to sound-alike matching. `數義` came from a real recognition run and is now an alias
+of `《鼠疫》`, which is safe precisely because it is written down once rather than inferred
+every time. Acceptance case 002 passes on that path, with no phonetic matching involved.
+
+Pronunciation matching is for errors nobody has written down yet.
+
+## 18. Investigating a report of long dictation being truncated or lost
+
+A user reported that longer utterances were either cut off or produced nothing at all, and
+that the result had awkward spots such as 剪貼布 for 剪貼簿.
+
+### What the truncation was not
+
+Reproduced against a 42-second synthesised passage of 200 characters, the whole way through:
+
+| path | result |
+|---|---|
+| file API, `transcribe(audioPaths:)` | full text, 99.5% of characters correct |
+| array API, `transcribe(audio:)`, the one the app uses | identical |
+| text pipeline on the resulting transcript | full text, nothing dropped |
+
+So neither recognition nor the pipeline truncates long input, and the two API paths behave
+the same. One earlier measurement in this session that appeared to show empty output was a
+fault in the test harness: several `swift run` invocations in a loop collided on SwiftPM's
+build lock and returned nothing. Invoking the built binary directly is the way to measure.
+
+### What it probably is, and the change that makes it answerable
+
+The remaining candidate is insertion. The text reaches the cursor through the Accessibility
+API, falling back to a paste, and both can fail or partly fail in ways that look exactly like
+the recogniser having heard nothing. From the user's side, a refused write, a paste that
+landed elsewhere and an application that accepted only part of a long string are
+indistinguishable from silence, and the sentence is gone either way.
+
+That is now addressed directly rather than guessed at. Every utterance shows a result panel
+with the corrected text, the recognised text beside it when they differ, a count of
+corrections and suggestions, and a Copy button. Nothing a person says can vanish without
+trace, and a wrong word can be attributed to mishearing or to a correction that should not
+have fired, which is what makes the next report diagnosable.
+
+A related fault was found while reading that path. `insertViaAccessibility` verified its work
+by checking that the field afterwards contained the inserted text, and returned false when it
+did not, which fell through to the paste fallback. For an application that accepts only part
+of a long string, that meant inserting the sentence a second time. It now treats any change
+to the field as done, so a partial insertion stays partial and visible instead of becoming a
+duplicate the user has to untangle.
+
+### VAD chunking
+
+`DecodingOptions.chunkingStrategy` was never set, so long audio was split at Whisper's fixed
+30-second boundary. That cuts mid-phrase. It is now `.vad`, which splits on silence instead.
+Measured on the 42-second passage, against the ground truth and ignoring punctuation:
+
+| strategy | character errors |
+|---|---|
+| none | 1 of 183 |
+| `.vad` | 1 of 183 |
+
+No accuracy cost, and boundaries now fall where the speaker paused.
+
+### The awkward output
+
+`剪貼布` for `剪貼簿` is an exact homophone, and the system's own segmenter confirms why it
+is safe to rewrite: `剪貼簿` is one token, while `剪貼布` splits into `剪` and `貼布`, so it
+is not a word. It is now an alias, marked as observed, along with a few others of the same
+shape.
+
+Reading the long transcript turned up a second awkwardness that had not been reported:
+`這種荒謬感` came out as `這種「荒謬」感`. The concept entry for `荒謬` was firing inside the
+ordinary noun `荒謬感`. The segmenter cannot help here, since it splits `荒謬感` into `荒謬`
+and `感`, so from its point of view the term really is present.
+
+Dictionary entries can now declare `notFollowedBy` and `notPrecededBy`. The concept entry
+uses them to stay off `荒謬感` and off adjectival use such as `很荒謬` and `太荒謬`. A
+refused position falls through to a shorter candidate rather than ending the scan, so a term
+later in the sentence is still found. Measured:
+
+    我覺得卡繆對荒謬的處理      -> 我覺得卡繆對「荒謬」的處理
+    這種荒謬感到底是從哪裡來的  -> unchanged
+    這也太荒謬了                -> unchanged
+    那種荒謬感讓我想到奧德賽    -> 那種荒謬感讓我想到《奧德賽》
+
+### Model choice, re-measured with a long passage
+
+| model | size | cold load | character errors |
+|---|---|---|---|
+| openai_whisper-small | 477 MB | 22 s | 1 of 183 |
+| openai_whisper-large-v3_947MB | 947 MB | 82 s | 2 of 183 |
+| openai_whisper-large-v3-v20240930_626MB | 626 MB | 211 s | 3 of 183 |
+| openai_whisper-large-v3-v20240930_turbo_632MB | 632 MB | 139 s | empty output |
+
+Both unquantised and quantised `large-v3` accept a vocabulary prompt. Only the **turbo**
+variant returns nothing, so the fault is specific to that build rather than to quantisation.
+
+Neither is a better default. On this passage the ordering runs the opposite way to size: 1
+error for small, 2 for large-v3, 3 for the quantised v20240930, whose 211-second cold load
+makes it unusable for dictation whatever its accuracy. Size is not the axis that matters
+here; the vocabulary prompt is, and `small` already takes it.
+
+The caveat matters more than the numbers. This is synthesised speech, which is cleaner and
+more even than a real voice, so the ranking may well invert for any particular person. The
+model is therefore offered in the menu rather than fixed, with its size and load cost stated,
+so someone whose own recordings come out badly on `small` can try a larger one without
+rebuilding anything.
+
+---
+
+## 19. Whether a small local LLM can correct what the dictionary cannot
+
+The dictionary and the rule engine share a structural limit, and acceptance case 002 states
+it in its own notes: `獨` stays `獨` even though the speaker said `讀`, because that is an
+ASR error in an ordinary verb that no dictionary can reasonably enumerate. Proper nouns are a
+finite list. Ordinary Chinese homophones are not. The question measured here is whether a
+small local model can close that gap without becoming a rewriter.
+
+Everything below ran against Ollama 0.34.4 with the models already installed on this
+machine, with `temperature: 0`, the task framed as five numbered prohibitions plus two
+worked examples, and six inputs: four taken from real recognition output or real dictated
+bug reports, one already-correct control, and one 100-character passage.
+
+### Reasoning models are disqualified by latency, not by accuracy
+
+| model | resident | per utterance | usable |
+|---|---|---|---|
+| qwen3:1.7b | 6.4 GB | 0.2 s | no: corrected nothing at all |
+| qwen3:4b | 23 GB | 4–38 s | no: reasons instead of answering |
+| gemma4 (thinking on) | 9.5 GB | 7.2 s | no: spends the whole budget thinking |
+| **gemma4 (thinking off)** | **9.5 GB** | **0.74–1.56 s** | **yes** |
+
+`qwen3:4b` can identify the errors — its reasoning contains "在中文中，剪貼布 通常應該是
+剪貼簿" — but it will not stop explaining itself. Neither Ollama's `think: false`, nor the
+`/no_think` soft switch, nor raw ChatML with the `<think>` block pre-closed suppressed it;
+all three leave the reasoning in the `content` field, where it either overruns the token
+budget or has to be scraped out of prose. For a corrector that sits between the key release
+and the visible text, seconds of deliberation are disqualifying regardless of quality.
+
+`qwen3:1.7b` is fast enough at 0.2 s and fixed none of the six cases, changing only
+half-width commas to full-width, which is the rule engine's job. There is a capability floor
+for this task and 1.7B is below it.
+
+Note the resident figures are dominated by the KV cache, not the weights: `qwen3:4b` is a
+2.5 GB download that occupies 23 GB because its default context is 131072 tokens. A
+dictation corrector needs about 2048.
+
+### What the working configuration actually does
+
+`gemma4` with thinking off, `num_ctx: 2048`, sole resident model, 0.4 s to first call warm:
+
+| case | in | out | time |
+|---|---|---|---|
+| 002 raw ASR | 我昨天**獨**奧的賽跟數義… | 我昨天**讀**奧的賽跟數義… | 0.85 s |
+| dictated bug report | …複製到剪貼**布** | …複製到剪貼**簿** | 0.78 s |
+| already correct | (unchanged) | (unchanged) | 0.99 s |
+| rambling speech | 那個我就是想說…你覺得勒 | (unchanged) | 0.74 s |
+| technical | …**他**就會開始**辯**識… | …**它**就會開始**辨**識… | 0.77 s |
+| 100 characters | (unchanged) | (unchanged) | 1.56 s |
+
+Four results matter here. It fixed `獨`→`讀`, the case this repository had already recorded
+as uncoverable. It fixed `剪貼布`→`剪貼簿` and `辯識`→`辨識`, both real observed errors. It
+left the already-correct control alone, and — the one that decides whether this is shippable
+at all — it left the rambling colloquial sentence completely alone, including `那個`, `就是`
+and `你覺得勒`. A model that cannot resist tidying speech would be unusable here whatever its
+error rate.
+
+### The guard that bounds it, and the hole in that guard
+
+An ASR error is by definition a homophone error, so an LLM correction can be checked rather
+than trusted: diff its output against its input and reject every changed span whose
+`Pinyin.coarseKey` differs. `Pinyin` already exists for the phonetic matcher. Measured
+against the candidate edits:
+
+| from | to | verdict | |
+|---|---|---|---|
+| 獨 | 讀 | pass | `du` = `du` |
+| 剪貼布 | 剪貼簿 | pass | `jian-tie-bu` = `jian-tie-bu` |
+| 辯識 | 辨識 | pass | `bian-shi` = `bian-shi` |
+| 跟 | 和 | **blocked** | `gen` ≠ `he`, rule-engine territory |
+| 很荒謬 | 「荒謬」 | **blocked** | punctuation added |
+| 怪怪的 | 有些奇怪 | **blocked** | `guai-guai-de` ≠ `you-xie-qi-guai` |
+| 我覺得 | 我認為 | **blocked** | rewording |
+| 你覺得勒 | 你覺得呢 | **blocked** | `lei` ≠ `ne` |
+| 他 | 它 | **pass** | `ta` = `ta` — see below |
+
+The guard does what it was meant to do: every rewording, every added bracket and every
+content change fails it, because changing meaning in Chinese almost always changes sound.
+That converts a probabilistic layer into a bounded one. It cannot add content, cannot reword
+and cannot restyle, which is to say it cannot violate "Don't rewrite me."
+
+It has one measured blind spot, and `他`→`它` is it. Same sound, so the guard passes it, but
+it is a style preference rather than an error: `他` for inanimate subjects is ordinary in
+Taiwanese writing, and the model's view of correctness is not automatically the user's. The
+same applies to `的`/`得`/`地` and `在`/`再`, except that those are a genuine error class
+people do want fixed. So the pronunciation guard is necessary and not sufficient, and the
+remaining cases are a short list of pronouns and particles that are either left alone or
+routed to the suggestion channel rather than applied silently — the same posture the phonetic
+matcher already takes in section 17.
+
+The guard also has false negatives, visible in the table above: `卡妙`→`卡繆` is blocked
+because the ICU transform gives one default reading per character and returns `mou` for 繆.
+That direction of failure is the safe one, and the dictionary covers that case anyway.
+
+### What this costs, and what it earns back
+
+9.5 GB resident, held warm, for a tool whose entire proposition is that nothing leaves the
+machine. That is the real objection, not accuracy: 9.5 GB alongside a 477 MB speech model to
+fix homophones is a steep trade, and the next measurement needed is a small non-reasoning
+model in the 2–4 GB class, which is not currently installed here.
+
+What makes the trade defensible is that each surviving correction is a dictionary-entry
+candidate. `剪貼布`→`剪貼簿` only has to be discovered once; recorded as an observed alias it
+is then fixed deterministically, offline, in microseconds, forever. Used that way the model
+is a way of finding entries rather than a layer the product depends on, and it can be turned
+off without the dictation getting worse than it was.

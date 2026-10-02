@@ -1,0 +1,26 @@
+ai:
+  - canonical: "Ollama"
+    aliases:
+      - "歐拉馬"
+      - "奧拉馬"
+      - "歐拉瑪"
+    match: phonetic
+    note: "local LLM runtime"
+
+  - canonical: "WhisperKit"
+    aliases:
+      - "Whisper Kit"
+      - "whisper kit"
+      - "Wisper"       # observed: openai_whisper-base
+    match: exact
+
+  - canonical: "ComfyUI"
+    aliases:
+      - "Comfy UI"
+      - "comfy ui"
+    match: exact
+
+  - canonical: "Whisper"
+    aliases:
+      - "whisper"
+    match: exact

@@ -1,0 +1,7 @@
+people:
+  - canonical: "卡繆"
+    aliases:
+      - "卡謬"
+      - "卡妙"        # observed: openai_whisper-base
+    match: phonetic
+    note: "Albert Camus"

@@ -1,0 +1,13 @@
+# Writing code or commit messages. Punctuation must stay half-width, because full-width
+# characters are syntax errors in every language the user is likely to be dictating into.
+
+disable:
+  - punctuation.comma
+  - punctuation.comma-before-space
+  - punctuation.comma-before-han
+  - punctuation.period
+  - punctuation.question
+  - punctuation.exclamation
+  - punctuation.colon
+  - punctuation.semicolon
+  - whitespace.before-fullwidth-punctuation

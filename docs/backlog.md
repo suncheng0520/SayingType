@@ -1,0 +1,215 @@
+# Backlog
+
+Work items grouped by milestone. Each milestone has to run and be testable on a real
+machine before the next one starts, so there is no milestone whose only output is code that
+compiles.
+
+Nothing here has been filed on GitHub yet. `Scripts/create-issues.sh` turns this file into
+issues once a remote exists.
+
+Labels used: `area:core` `area:asr` `area:app` `area:dict` `area:rules` `area:docs`
+`area:ci` `kind:bug` `kind:spike` `blocked`.
+
+---
+
+## M0 — Toolchain and skeleton
+
+Done. Recorded here so the milestone history is complete.
+
+- [x] Work around the broken Command Line Tools SwiftPM install without sudo
+- [x] SwiftPM package with `SayingTypeCore`, `WhisperKitEngine`, `SayingTypeCLI`, tests
+- [x] Confirm WhisperKit 0.18.0 builds, links and transcribes on this machine
+- [x] Dictionary data files and the first two acceptance fixtures
+- [x] `CLAUDE.md`, `AGENTS.md`, measurements
+
+---
+
+## M1 — Correct mode, text only
+
+The milestone that proves the product idea. No audio, no GUI, no permissions. Everything
+runs under `swift test`.
+
+**1. Annotated text representation** `area:core` **done**
+Segments carrying provenance, rather than a string plus offset ranges, so edits cannot
+invalidate span positions. Neighbour queries by category, the continuation flag that keeps a
+split run from duplicating its origin, and the insertion-gravity rule for a point exactly on
+a span boundary are all covered by tests.
+
+**2. Dictionary loader** `area:dict` **done**
+Parse the YAML schema in `dictionary/README.md` with Yams. Load order `global`, topic files,
+then `projects/`, later entries winning. Report a useful error with file and line for a
+malformed entry rather than throwing a Yams error at the user.
+
+**3. Dictionary resolver, exact matching** `area:dict` **done**
+Longest match first, left to right, non-overlapping. Matching a canonical form is a no-op.
+Done when `resolve(resolve(x)) == resolve(x)` is proven by test, including that
+`《奧德賽》` never becomes `《《奧德賽》》`. That case is not hypothetical: the biased
+decoder already emits canonical brackets sometimes.
+
+**4. Rule engine** `area:rules` **done**
+YAML-defined rules applied in file order, with span-aware conditions. Must express "replace
+跟 with 和 only when it sits between two dictionary spans of the same category" without a
+global replacement. Convergence and idempotence are checked by the engine itself and by
+tests.
+
+**5. Punctuation and script rules for the default profile** `area:rules` **done**
+Half-width to full-width punctuation in Chinese context, Simplified to Traditional via the
+ICU transform, spacing between Chinese and Latin runs. Measured ASR output mixes all three,
+so each needs a fixture taken from real output rather than an invented one.
+
+**6. Fixture-driven acceptance runner** `area:core` **done**
+Load `Tests/Fixtures/acceptance/*.yaml`, run the declared mode and profile, assert the
+expected output, the forbidden substrings, idempotence, and that no content was invented.
+Skip a case whose `requires` is unmet rather than failing it.
+
+**7. Acceptance case 001 passes** `area:core` **done**
+The milestone's exit criterion. Case 002 passes too.
+
+**8. `sayingtype correct` CLI subcommand** `area:core` **done**
+Run the text pipeline from the shell with a chosen profile, and print what changed and why.
+This is how the pipeline gets debugged without audio.
+
+---
+
+## M2 — Recognition
+
+**9. `TranscriptionEngine` protocol and `WhisperKitEngine`** `area:asr` **done**
+Audio in, transcript out, plus the vocabulary bias. Nothing outside this target imports
+WhisperKit.
+
+**10. Vocabulary biasing through `promptTokens`** `area:asr` **done**
+Measured to fix nearly every proper-noun error at a cost of about 0.08 s, so it is a
+first-class feature and not an optimisation. Needs a token budget policy, because the
+prompt cannot hold an unbounded dictionary.
+
+**11. Context Engine, first version** `area:core` **done**
+Choose profile and dictionaries, and select which canonical forms are worth the prompt
+budget. Per-app and per-project selection land later; the seam belongs here now.
+
+**12. Model management** `area:asr`
+Download with progress, cache location, and a first-run experience that accounts for Core ML
+specialisation taking minutes on a large model. Silence during that wait reads as a hang.
+
+**13. Choose the default model** `area:asr` `kind:spike`
+Compare size, load time and accuracy with biasing enabled. Early evidence says biasing
+matters more than model size, so this must not be decided on unbiased numbers.
+
+**14. `sayingtype transcribe` CLI subcommand** `area:asr` **done**
+Transcribes a file end to end through the whole pipeline.
+
+**15. Acceptance case 002 passes from audio** `area:asr` **done from text**
+Passes from its recorded text. Running it from the audio fixture in CI would need a model
+download, so it stays out of the automated suite.
+
+---
+
+## M3 — The macOS app
+
+**16. Menu-bar app shell without Xcode** `area:app` **done**
+`LSUIElement`, hand-assembled bundle, `Scripts/make-app.sh`. AppKit rather than SwiftUI,
+because this toolchain has no `SwiftUIMacros` plugin and `@State` is a compile error.
+`Scripts/make-signing-cert.sh` prepares a stable identity; the keychain steps need a human
+because they prompt for a password.
+
+**17. Global push-to-talk** `area:app` **done, untested on hardware**
+Carbon `RegisterEventHotKey`, which delivers both edges, works under any frontmost
+application and needs no permission. Default shortcut is control-option-space. Key repeat is
+suppressed so a held key cannot start a second recording.
+
+**17a. Modifier-only push-to-talk** `area:app`
+Holding right Option alone would be nicer than a chord, and Carbon cannot register it. Needs
+a `CGEventTap`, which needs Input Monitoring and can be disabled by the system under load,
+so it is a second mechanism rather than a replacement.
+
+**18. Audio capture** `area:app` **done, untested on hardware**
+`AVAudioEngine` tap, resampled to 16 kHz mono float. The conversion is in `AudioResampler`,
+separately from the engine, so it can be tested with synthetic buffers on a machine with no
+working audio device; 8 tests cover it. The tap itself has never run against a real
+microphone, because Core Audio refuses to start for a non-interactive process on this
+machine. That is the first thing to check by hand.
+
+**19. Permissions** `area:app` **done**
+Microphone, Accessibility, Input Monitoring and posting events, each with the consequence of
+its absence in the user's terms and a deep link to the right System Settings pane.
+`sayingtype permissions` reports them, and the app asks for Accessibility at launch, because
+that one cannot be granted in place and the answer only arrives on a later launch.
+
+**20. Insert at the cursor** `area:app` **done, untested on hardware**
+Accessibility write first, verified by reading the value back rather than trusting the API's
+success return, because several applications accept the write and do nothing. Falls back to
+pasteboard plus command-V, restoring the previous clipboard across all its types after a
+delay, and skipping the restore if something else wrote to the clipboard meanwhile. Refuses
+password fields, and treats an element that will not report its role as secure rather than
+as safe.
+
+**21. Recording indicator** `area:app` **done, untested on hardware**
+A non-activating `NSPanel` that returns false from `canBecomeKey`, ignores mouse events and
+floats below the menu bar. All three together are what keep it from taking focus, which
+would move the insertion point away from the application the user was typing into.
+
+**22. End-to-end in Cursor** `area:app` **needs a human**
+Hold the key, speak, release, corrected Traditional Chinese appears at the cursor. Every
+piece is written and the app runs, but the path has never been exercised against real
+hardware. Build with `./Scripts/make-app.sh`, open it, and hold control-option-space.
+
+---
+
+## M4 — Modes, profiles, and what changed
+
+**23. Raw, Correct and Polish mode selection** `area:app`
+**24. Profile switching, including per-app defaults** `area:app` `area:rules`
+**25. Show what changed, and let the user revert one edit** `area:app` **partly done**
+A result panel now shows the corrected text, the recognised text when it differs, the number
+of corrections and suggestions, and a Copy button, after every utterance. It is a
+non-activating panel, so Copy works without moving the insertion point. What it does not yet
+do is let a single edit be reverted, or show which rule made each change.
+**26. Accept or reject suggestions** `area:app`
+The result panel counts them but cannot yet show or accept them.
+The counterpart to never applying an uncertain match silently. Without this surface, those
+matches are simply lost.
+**27. Dictionary editing in the app** `area:dict`
+
+---
+
+## M5 — Polish mode
+
+**28. Ollama client** `area:core`
+**29. Guarded prompt and output validation** `area:core`
+Dictionary spans must survive verbatim, length must stay within bounds, and any violation
+discards the model output and returns the Correct-mode result.
+
+---
+
+## Cross-cutting
+
+**30. CI on macOS** `area:ci` **done, unverified**
+`.github/workflows/ci.yml` builds, tests, lints and checks acceptance case 001 through the
+CLI. It has never run, because there is no remote yet.
+**31. `PRODUCT.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `README.md`** `area:docs` **done**
+**32. Decide the product name** `area:docs` **done**
+SayingType. Modules, command and bundle renamed. The bundle identifier
+`dev.sayingtype.SayingType` is still a placeholder and should be settled before anyone else
+builds the app, because TCC grants are keyed to it.
+
+**34. Move the interface to SwiftUI** `area:app` `blocked`
+Decided, and blocked on Xcode being installed: the Command Line Tools ship no
+`SwiftUIMacros` plugin, so `@State` is a compile error and the menu-bar shell is AppKit
+today. Do this before the hotkey and HUD are written, not after.
+
+**35. Retire the SwiftPM toolchain workaround** `area:ci` `blocked`
+Also waiting on Xcode. `Scripts/bootstrap-toolchain.sh`, `Scripts/env.sh` and the
+`SWIFTPM_CUSTOM_LIBS_DIR` export exist only because this Command Line Tools install is
+broken. Delete them once `swift build` works unaided, and simplify `Scripts/test.sh` if the
+macro plugin problem goes with them.
+**33. Phonetic matching** `area:dict` **done**
+Landed suggestion-first, behind per-entry opt-in and four further guards. The thresholds came
+from a small set of measured pairs and should be revisited against real dictation once M4
+gives suggestions somewhere to appear.
+
+---
+
+## Deliberately deferred
+
+Retrieval-augmented dictionary selection, meeting transcription, conversation context, the
+prompter, Qwen3-ASR and multi-model routing. Each has a seam in the design. None is built
+until dictation itself is reliable.

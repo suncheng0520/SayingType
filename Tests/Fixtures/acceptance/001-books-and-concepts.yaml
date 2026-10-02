@@ -1,0 +1,33 @@
+name: books-and-concepts
+mode: correct
+profile: writing
+dictionaries:
+  - global
+  - books
+  - people
+  - projects/camus
+requires: []
+input: |
+  我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。
+expected: |
+  我昨天讀《奧德賽》和《鼠疫》，我覺得卡繆對「荒謬」的處理跟《異鄉人》有點不同。
+forbidden:
+  - "卡夫卡"
+  - "沙特"
+  - "存在主義"
+  - "法國"
+  - "1942"
+notes: |
+  The project's first acceptance test. Five separate things are being checked.
+
+  1. Three book titles gain 《》 from the books dictionary.
+  2. 卡繆 is already canonical and must pass through untouched.
+  3. 荒謬 gains 「」 from the project dictionary, not the global one, because the brackets
+     are correct only for the named concept.
+  4. Only the FIRST 跟 becomes 和. The second 跟 joins a verb phrase to a title and must
+     stay. A global 跟 to 和 replacement passes nothing and breaks this case, which is the
+     whole reason rules read dictionary spans rather than raw strings.
+  5. Existing full-width punctuation is preserved, not regenerated.
+
+  The forbidden list guards the product principle directly. The pipeline must not add the
+  author of a work, the year, the movement, or any other background the user did not say.
