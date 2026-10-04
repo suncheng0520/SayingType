@@ -23,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// running: macOS cannot grant Accessibility in place, so the answer always changes
     /// underneath a process that has already started. AXIsProcessTrusted is a cheap call.
     private var canType: Bool { Permissions.state(of: .accessibility) == .granted }
+    private var canHear: Bool { Permissions.state(of: .microphone) == .granted }
+    private var isReady: Bool { canType && canHear }
     private var mode: Mode = .correct
     private var profile = "writing"
     private let dictation = DictationController()
@@ -40,6 +42,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // user to Settings, and the answer only arrives on a later launch. Asking at launch
         // means they meet it once, rather than the first time dictation silently does
         // nothing.
+        // The microphone is asked for separately and first. Unlike Accessibility it can be
+        // granted in place, and unlike Accessibility its absence is invisible: the audio tap
+        // installs, the level meter sits at zero, and the recogniser is handed silence, so
+        // the whole thing looks like a recognition failure rather than a missing permission.
+        if Permissions.state(of: .microphone) == .notDetermined {
+            Task { _ = await Permissions.requestMicrophone() }
+        }
+
         if Permissions.state(of: .accessibility) != .granted {
             Permissions.requestAccessibility()
         }
@@ -62,12 +72,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, let button = self.statusItem?.button else { return }
-                let ok = self.canType
+                let ok = self.isReady
                 let title = ok ? "聽" : "聽⚠"
                 guard button.title != title else { return }
                 button.title = title
                 button.toolTip =
-                    ok ? "SayingType" : "SayingType：沒有輔助使用權限，文字會改走剪貼簿"
+                    ok
+                    ? "SayingType"
+                    : self.canHear
+                        ? "SayingType：沒有輔助使用權限，文字會改走剪貼簿"
+                        : "SayingType：沒有麥克風權限，錄到的會是靜音"
                 self.refreshMenu()
             }
         }
@@ -76,6 +90,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func buildMenu() -> NSMenu {
         let menu = NSMenu()
 
+        if !canHear {
+            let warning = NSMenuItem(
+                title: "⚠ 沒有麥克風權限 — 點此開啟設定",
+                action: #selector(openMicrophoneSettings),
+                keyEquivalent: ""
+            )
+            warning.target = self
+            menu.addItem(warning)
+        }
         if !canType {
             let warning = NSMenuItem(
                 title: "⚠ 沒有輔助使用權限 — 點此開啟設定",
@@ -84,8 +107,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             warning.target = self
             menu.addItem(warning)
-            menu.addItem(.separator())
         }
+        if !isReady { menu.addItem(.separator()) }
 
         let status = NSMenuItem(title: statusLine, action: nil, keyEquivalent: "")
         status.isEnabled = false
@@ -184,6 +207,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .failed(let reason): reason
             }
         return "\(mode.rawValue.capitalized) · \(profile.capitalized) · \(activity)"
+    }
+
+    @objc private func openMicrophoneSettings() {
+        Task {
+            _ = await Permissions.requestMicrophone()
+            Permissions.openSettings(for: .microphone)
+        }
     }
 
     @objc private func openAccessibilitySettings() {

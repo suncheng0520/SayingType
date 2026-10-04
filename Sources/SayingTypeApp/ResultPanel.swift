@@ -82,7 +82,7 @@ final class ResultPanel {
     enum Outcome {
         case inserted
         case copiedBecauseInsertionFailed(reason: String, needsPermission: Bool)
-        case nothingHeard
+        case nothingHeard(reason: String)
 
         var headline: String {
             switch self {
@@ -113,7 +113,7 @@ final class ResultPanel {
             switch self {
             case .inserted: ""
             case .copiedBecauseInsertionFailed(let why, _): why
-            case .nothingHeard: "按住按鍵、講完再放開。太短的按壓會被當成誤觸。"
+            case .nothingHeard(let why): why
             }
         }
     }
