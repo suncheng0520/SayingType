@@ -62,19 +62,68 @@ public enum TextInserter {
 
     // MARK: - Finding the target
 
-    /// The element with keyboard focus, system wide.
+    /// The element with keyboard focus.
+    ///
+    /// Asking the system-wide element is the direct route and it is not reliable on its own.
+    /// It returns nothing for applications that answer slowly, and for several that never
+    /// answer that query at all while answering the same question perfectly well when it is
+    /// put to the application rather than to the system. Asking only the system-wide element
+    /// is why dictating into a perfectly ordinary text field sometimes reported that nothing
+    /// had focus.
+    ///
+    /// So there are three routes, cheapest first, and a single retry around the lot. The
+    /// retry is for the timing rather than the route: this runs a second or more after the
+    /// key was released, and an application busy enough to miss the first query is usually
+    /// ready by the second.
     public static func focusedElement() throws -> AXUIElement {
+        // The default messaging timeout is long enough that one unresponsive application
+        // would stall dictation. Half a second is past any healthy answer.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
+
+        if let element = lookUpFocus() { return element }
+        Thread.sleep(forTimeInterval: 0.12)
+        if let element = lookUpFocus() { return element }
+        throw InsertionError.noFocusedElement
+    }
+
+    private static func lookUpFocus() -> AXUIElement? {
         let system = AXUIElementCreateSystemWide()
-        var focused: CFTypeRef?
-        let status = AXUIElementCopyAttributeValue(
-            system,
-            kAXFocusedUIElementAttribute as CFString,
-            &focused
-        )
-        guard status == .success, let element = focused else {
-            throw InsertionError.noFocusedElement
+
+        // 1. What the system believes has focus.
+        if let element = copyElement(from: system, kAXFocusedUIElementAttribute) {
+            return element
         }
-        return element as! AXUIElement
+        // 2. Ask the focused application itself. Several applications answer this and not
+        //    the one above.
+        if let app = copyElement(from: system, kAXFocusedApplicationAttribute),
+            let element = copyElement(from: app, kAXFocusedUIElementAttribute)
+        {
+            return element
+        }
+        // 3. Build the application element from the frontmost process. This reaches an
+        //    application that will not report itself as focused, which happens while a panel
+        //    or a sheet is on screen.
+        if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier {
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.5)
+            if let element = copyElement(from: app, kAXFocusedUIElementAttribute) {
+                return element
+            }
+        }
+        return nil
+    }
+
+    private static func copyElement(
+        from element: AXUIElement,
+        _ attribute: String
+    ) -> AXUIElement? {
+        var value: CFTypeRef?
+        guard
+            AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
+            let value
+        else { return nil }
+        guard CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return (value as! AXUIElement)
     }
 
     /// Whether the element is a password field.
