@@ -704,3 +704,95 @@ candidate. `剪貼布`→`剪貼簿` only has to be discovered once; recorded as
 is then fixed deterministically, offline, in microseconds, forever. Used that way the model
 is a way of finding entries rather than a layer the product depends on, and it can be turned
 off without the dictation getting worse than it was.
+
+---
+
+## 20. Six months of the user's own corrections, and what they overturn
+
+Section 19 proposed gating an LLM corrector by requiring every changed span to preserve
+pronunciation: accept the edit only when `Pinyin.coarseKey` matches. The user then pointed at
+`~/project/voice-to-note/dictionary.yaml` and `rules.yaml`, a hand-maintained correction set
+built between 2026-04 and 2026-09 against five or more ASR engines. It is 263 dictionary
+entries, 122 of which carry the observed misrecognition in a comment with its date and the
+engine that produced it, plus 84 unconditional replacements and 13 context-scoped ones.
+
+That is real labelled data for exactly the question section 19 was guessing at, and it says
+the proposed guard is wrong.
+
+### The strict pronunciation guard rejects 70% of real corrections
+
+Running all 84 verified pairs through `Pinyin` and `PhoneticMatcher.similarity`:
+
+| gate | admits | |
+|---|---|---|
+| `coarseKey` equality (what section 19 proposed) | 26 / 84 | **30%** |
+| similarity ≥ 0.86 (the matcher's current apply threshold) | 46 / 84 | 54% |
+| similarity ≥ 0.78 (its candidate threshold) | 56 / 84 | 66% |
+| similarity ≥ 0.70 | 68 / 84 | 80% |
+| similarity ≥ 0.60 | 78 / 84 | 92% |
+
+Real ASR errors are not strict homophones. They drift in initial, final and tone at once,
+and sometimes garble a whole phrase:
+
+| from | to | similarity |
+|---|---|---|
+| 省懷 | 深思 | 0.38 |
+| 頭疼了嗎 | 頭腦媽媽 | 0.47 |
+| 蓬蘇 | 紅書 | 0.51 |
+| 幸運無首 | 心靈捕手 | 0.53 |
+| 俊統 | 鈞泓 | 0.62 |
+| 螺旋鋼 | 螺紋鋼 | 0.69 |
+
+So the guard would have to sit near 0.60 to admit what this user actually wants fixed, and a
+threshold that low admits very nearly anything. This is section 17's conclusion arriving a
+second time from the other direction: phonetic similarity does not separate must-fix from
+must-not-touch in Mandarin. It could not be made to do so for the dictionary, and it cannot
+be made to do so as an LLM gate either.
+
+### Two entries that settle the automation question
+
+`省懷` → `深思` scores 0.38 and is not a phonetic correction at all. It is right only because
+the speaker remembered what they had said. No model proposed it, no guard can validate it,
+and a model that produced it unprompted would be making exactly the kind of semantic guess
+this product forbids.
+
+`半調子` → `半吊子`, annotated `統一寫法`, is not an error correction either. 半調子 is a
+real word; the user chose to normalise it. A model cannot know that, and would be wrong to
+assume it.
+
+Both say the same thing. The judgement cannot be automated, and the reason is not that models
+are weak. It is that the information needed to make the call — what the speaker meant, and
+which of two valid forms they prefer — exists only in the speaker.
+
+### What the data does support
+
+The split between unconditional and context-scoped replacements is 84 to 13, so **87% of six
+months of corrections are lexical**: whole wrong words that a dictionary can own permanently
+and fix offline in microseconds. Only 13 needed a regex and a surrounding context. Section
+19's recommendation to take the lexical class first was a guess from synthesised speech; this
+confirms it from real use.
+
+It also confirms the architecture by independent convergence. The maintenance rules written
+at the top of the user's own `rules.yaml` before this project existed —
+
+- 寧可少加 simple_replacements,不要因為一次錯誤就無腦加
+- 加 context_replacements 時 regex 要寫得保守,寧可漏抓不要錯抓
+- 每條規則最好附一行註解說明來源
+
+— are the suggestion-first posture, the conservative-matching rule and the observed-alias
+provenance note that this repository arrived at separately. `dictionary.yaml`'s own header
+states the prompt-length constraint that section 10 measured. Two people solving this
+independently produced the same three rules, which is the best evidence available that they
+are not arbitrary.
+
+### Consequence for the LLM layer
+
+The runtime corrector of section 19 loses most of its justification. What remains defensible
+is the model as a labour-saving device over data the user has already judged: extracting the
+122 evidence-bearing comments into machine-readable aliases, clustering new misrecognitions
+across transcripts, and drafting entries in the schema for review. Proposing, never deciding.
+
+One migration conflict to settle first: this user writes 加繆, 薩特 and 弗洛伊德, the mainland
+translations, because the courses and authors they follow use them. `dictionary/people.yaml`
+here declares 卡繆 canonical, from the project brief. Loading both would have the dictionary
+fighting the speaker's own vocabulary, which is the one thing it must never do.
