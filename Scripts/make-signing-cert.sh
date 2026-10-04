@@ -30,8 +30,11 @@ if security find-identity -v -p codesigning | grep -q "$NAME"; then
     exit 0
 fi
 
-WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+# Deliberately not a temporary directory. The last two steps have to be run by hand because
+# they prompt for a keychain password, and a trap that deleted these files on exit would
+# destroy them before the person had a chance to run those commands. `build/` is git-ignored.
+WORK="build/signing"
+mkdir -p "$WORK"
 
 cat > "$WORK/ext.cnf" <<CNF
 [ req ]
@@ -69,10 +72,12 @@ yourself rather than having a script do it silently:
     security add-trusted-cert -d -r trustRoot \\
         -k ~/Library/Keychains/login.keychain-db "$WORK/cert.pem"
 
-The temporary directory is removed when this script exits, so copy the files out first if
-you want to run the commands later:
+These files are kept at $WORK, so the two commands above can be run whenever you like.
+Delete the directory once the identity is in your keychain; it holds a private key.
 
-    cp "$WORK/identity.p12" "$WORK/cert.pem" ~/Desktop/
+Then rebuild, and the grant will survive every later build:
+
+    CODESIGN_IDENTITY="$NAME" ./Scripts/make-app.sh
 
 Then check it took:
 

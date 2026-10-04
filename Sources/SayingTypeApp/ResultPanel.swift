@@ -29,6 +29,7 @@ final class ResultPanel {
 
     private var panel: Panel?
     private let headline = NSTextField(labelWithString: "")
+    private let reason = NSTextField(wrappingLabelWithString: "")
     private let corrected = NSTextField(wrappingLabelWithString: "")
     private let heard = NSTextField(wrappingLabelWithString: "")
     private let changes = NSTextField(labelWithString: "")
@@ -48,6 +49,10 @@ final class ResultPanel {
 
         headline.stringValue = outcome.headline
         headline.textColor = outcome.isProblem ? .systemOrange : .secondaryLabelColor
+        // Why it failed, not just that it failed. Without this the three insertion
+        // failures look identical on screen, and they need completely different fixes.
+        reason.stringValue = outcome.detail
+        reason.isHidden = outcome.detail.isEmpty
         corrected.stringValue = result.rendered
 
         // Only worth showing when it differs; otherwise it is noise.
@@ -86,6 +91,17 @@ final class ResultPanel {
             switch self {
             case .inserted: false
             case .copiedBecauseInsertionFailed, .nothingHeard: true
+            }
+        }
+
+        /// The actionable half. `headline` says what happened; this says why, because the
+        /// three ways insertion can fail are indistinguishable on screen otherwise and each
+        /// one needs a different thing done about it.
+        var detail: String {
+            switch self {
+            case .inserted: ""
+            case .copiedBecauseInsertionFailed(let why): why
+            case .nothingHeard: "按住按鍵、講完再放開。太短的按壓會被當成誤觸。"
             }
         }
     }
@@ -148,6 +164,9 @@ final class ResultPanel {
         background.layer?.masksToBounds = true
 
         headline.font = .systemFont(ofSize: 11, weight: .semibold)
+        reason.font = .systemFont(ofSize: 11)
+        reason.textColor = .secondaryLabelColor
+        reason.isSelectable = true
         corrected.font = .systemFont(ofSize: 14)
         corrected.textColor = .labelColor
         corrected.isSelectable = true
@@ -176,7 +195,7 @@ final class ResultPanel {
         buttons.orientation = .horizontal
         buttons.spacing = 8
 
-        let stack = NSStackView(views: [headline, corrected, heard, changes, buttons])
+        let stack = NSStackView(views: [headline, reason, corrected, heard, changes, buttons])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 6
@@ -192,6 +211,7 @@ final class ResultPanel {
                 lessThanOrEqualTo: background.bottomAnchor, constant: -12),
             corrected.widthAnchor.constraint(equalToConstant: 392),
             heard.widthAnchor.constraint(equalToConstant: 392),
+            reason.widthAnchor.constraint(equalToConstant: 392),
         ])
 
         panel.contentView = background
