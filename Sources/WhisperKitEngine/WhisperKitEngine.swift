@@ -96,7 +96,11 @@ public actor WhisperKitEngine: TranscriptionEngine {
     public func transcribe(audio: [Float], context: RecognitionContext) async throws -> Transcript {
         let engine = try readyEngine()
         let started = ProcessInfo.processInfo.systemUptime
-        let options = decodeOptions(for: context, engine: engine.value)
+        var options = decodeOptions(for: context, engine: engine.value)
+        options.chunkingStrategy = Self.chunking(
+            forSeconds: Double(audio.count) / 16000,
+            allowed: usesVoiceActivityChunking
+        )
         let results = try await engine.value.transcribe(
             audioArray: audio,
             decodeOptions: options
@@ -139,6 +143,19 @@ public actor WhisperKitEngine: TranscriptionEngine {
     /// `promptTokens` takes token identifiers rather than text, which is why the Context
     /// Engine's output has to pass through the engine's own tokenizer. Special tokens are
     /// filtered out, because letting one into the prompt derails decoding.
+    /// Whether to split this particular recording on detected silence.
+    ///
+    /// Only when it cannot fit in one window. Whisper's window is 30 seconds, so a normal
+    /// dictation needs no chunking at all, and chunking it is not free: the splitter is an
+    /// energy-based voice activity detector, and quiet speech, a distant microphone or a low
+    /// input gain can read as silence, in which case real words are dropped before the
+    /// recogniser ever sees them. That is a plausible cause of speech going undetected now
+    /// and then, and it buys nothing under half a minute.
+    static func chunking(forSeconds seconds: Double, allowed: Bool) -> ChunkingStrategy {
+        guard allowed, seconds > 30 else { return .none }
+        return .vad
+    }
+
     private func decodeOptions(
         for context: RecognitionContext,
         engine: WhisperKit
