@@ -38,10 +38,34 @@ public actor WhisperKitEngine: TranscriptionEngine {
 
     public nonisolated let identifier: String
     private let modelName: String
+    /// Whether to let WhisperKit split long audio on detected silence. Configurable because
+    /// it changes what comes back on audio longer than one 30-second window, and the right
+    /// setting had to be measured rather than assumed.
+    public let usesVoiceActivityChunking: Bool
+    /// How many times a window that fails the quality thresholds is retried at a higher
+    /// sampling temperature.
+    ///
+    /// Zero here, against WhisperKit's default of 5, because the retries sample randomly.
+    /// That is the mechanism behind both symptoms users report: start a sentence unclearly
+    /// and `firstTokenLogProbThreshold` rejects the window, the retry samples at temperature
+    /// 0.2 and upward, and what comes back is invented rather than misheard — the
+    /// "(記者：…)" boilerplate Whisper learned from subtitles. It also made the same audio
+    /// produce different text on every run, which Correct mode promises it will not.
+    ///
+    /// Measured on 118 seconds of speech, three runs each: with fallbacks the output varied
+    /// run to run and recovered 16, 16 and 10 of 18 phrases; with none it was byte-identical
+    /// every time and recovered 17. Determinism cost nothing here, and bought accuracy.
+    public let temperatureFallbackCount: Int
     private var boxed: UncheckedBox<WhisperKit>?
     private var currentState: EngineState = .notReady
 
-    public init(model: String = WhisperKitEngine.defaultModel) {
+    public init(
+        model: String = WhisperKitEngine.defaultModel,
+        usesVoiceActivityChunking: Bool = true,
+        temperatureFallbackCount: Int = 0
+    ) {
+        self.usesVoiceActivityChunking = usesVoiceActivityChunking
+        self.temperatureFallbackCount = temperatureFallbackCount
         modelName = model
         identifier = "whisperkit:\(model)"
     }
@@ -128,7 +152,8 @@ public actor WhisperKitEngine: TranscriptionEngine {
         // Dictation is where this matters: a sentence that happens to straddle the boundary
         // gets cut mid-phrase, and the user sees a truncated result with no explanation.
         // WhisperKit falls back to its own energy detector when no VAD is configured.
-        options.chunkingStrategy = .vad
+        options.chunkingStrategy = usesVoiceActivityChunking ? .vad : .none
+        options.temperatureFallbackCount = temperatureFallbackCount
         guard !context.vocabulary.isEmpty, let tokenizer = engine.tokenizer else {
             return options
         }
