@@ -236,7 +236,8 @@ final class DictationController {
 
         let samples = recorder.stop()
         // Anything this short is a stray keypress rather than speech.
-        guard Double(samples.count) / AudioRecorder.sampleRate > 0.3 else {
+        let seconds = Double(samples.count) / AudioRecorder.sampleRate
+        guard seconds > 0.3 else {
             indicator.hide()
             state = .ready
             return
@@ -269,7 +270,11 @@ final class DictationController {
             let text = result.rendered
 
             guard !text.isEmpty else {
-                remember(recognised: transcript.text, result: result, outcome: .nothingHeard)
+                remember(
+                    recognised: transcript.text,
+                    result: result,
+                    outcome: .nothingHeard(reason: Self.silenceReason(samples: samples))
+                )
                 return
             }
             lastResult = text
@@ -307,6 +312,32 @@ final class DictationController {
     /// identity, an ad-hoc signed build gets a new identity every time it is rebuilt, and so
     /// a grant given yesterday silently stops applying today with nothing on screen to say
     /// why.
+    /// Separates the two unrelated faults that both look like "nothing was heard".
+    ///
+    /// Either the microphone delivered no signal, in which case the loudest sample in the
+    /// whole recording is near zero and the problem is a permission, a muted input or the
+    /// wrong device; or it delivered sound the recogniser made nothing of, which is a
+    /// different problem entirely. Without the level there is no way to tell them apart, and
+    /// they have no fix in common.
+    static func silenceReason(samples: [Float]) -> String {
+        let seconds = Double(samples.count) / AudioRecorder.sampleRate
+        let peak = samples.reduce(Float(0)) { max($0, abs($1)) }
+        let duration = String(format: "%.1f", seconds)
+        if peak < 0.004 {
+            return
+                "錄到 \(duration) 秒，但幾乎沒有聲音訊號（峰值 \(String(format: "%.4f", peak))）。"
+                + "可能是沒有麥克風權限、輸入裝置選錯，或該裝置靜音。"
+        }
+        if peak < 0.03 {
+            return
+                "錄到 \(duration) 秒，訊號很微弱（峰值 \(String(format: "%.3f", peak))）。"
+                + "可能離麥克風太遠，或輸入音量太低。"
+        }
+        return
+            "錄到 \(duration) 秒、音量正常（峰值 \(String(format: "%.2f", peak))），"
+            + "但辨識結果是空的。"
+    }
+
     /// Whether opening a System Settings pane would fix this.
     static func isPermissionProblem(_ error: Error) -> Bool {
         if case TextInserter.InsertionError.notTrusted = error { return true }
