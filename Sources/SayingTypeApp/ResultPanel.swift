@@ -34,10 +34,12 @@ final class ResultPanel {
     private let heard = NSTextField(wrappingLabelWithString: "")
     private let changes = NSTextField(labelWithString: "")
     private let copyButton = NSButton()
+    private let settingsButton = NSButton()
     private var dismissWork: DispatchWorkItem?
 
     private var text = ""
     var onInsertAgain: ((String) -> Void)?
+    var onOpenSettings: (() -> Void)?
 
     /// - Parameters:
     ///   - recognised: what the engine returned, before the dictionary and the rules.
@@ -53,6 +55,9 @@ final class ResultPanel {
         // failures look identical on screen, and they need completely different fixes.
         reason.stringValue = outcome.detail
         reason.isHidden = outcome.detail.isEmpty
+        // Telling someone which System Settings pane to open is worse than opening it. This
+        // appears only for the failure a setting can actually fix.
+        settingsButton.isHidden = !outcome.needsPermission
         corrected.stringValue = result.rendered
 
         // Only worth showing when it differs; otherwise it is noise.
@@ -76,7 +81,7 @@ final class ResultPanel {
 
     enum Outcome {
         case inserted
-        case copiedBecauseInsertionFailed(String)
+        case copiedBecauseInsertionFailed(reason: String, needsPermission: Bool)
         case nothingHeard
 
         var headline: String {
@@ -85,6 +90,13 @@ final class ResultPanel {
             case .copiedBecauseInsertionFailed: "無法輸入到游標，已複製到剪貼簿"
             case .nothingHeard: "沒有聽到內容"
             }
+        }
+
+        /// Whether a System Settings pane would fix this, which is the only case worth
+        /// offering a shortcut to.
+        var needsPermission: Bool {
+            if case .copiedBecauseInsertionFailed(_, let needs) = self { return needs }
+            return false
         }
 
         var isProblem: Bool {
@@ -100,7 +112,7 @@ final class ResultPanel {
         var detail: String {
             switch self {
             case .inserted: ""
-            case .copiedBecauseInsertionFailed(let why): why
+            case .copiedBecauseInsertionFailed(let why, _): why
             case .nothingHeard: "按住按鍵、講完再放開。太短的按壓會被當成誤觸。"
             }
         }
@@ -128,6 +140,11 @@ final class ResultPanel {
             self?.copyButton.title = "複製"
         }
         scheduleDismiss(after: 6)
+    }
+
+    @objc private func openSettings() {
+        onOpenSettings?()
+        scheduleDismiss(after: 2)
     }
 
     @objc private func insertAgain() {
@@ -182,6 +199,12 @@ final class ResultPanel {
         copyButton.target = self
         copyButton.action = #selector(copyToClipboard)
 
+        settingsButton.title = "開啟輔助使用設定"
+        settingsButton.bezelStyle = .rounded
+        settingsButton.controlSize = .small
+        settingsButton.target = self
+        settingsButton.action = #selector(openSettings)
+
         let insertButton = NSButton(
             title: "再輸入一次", target: self, action: #selector(insertAgain))
         insertButton.bezelStyle = .rounded
@@ -191,7 +214,7 @@ final class ResultPanel {
         closeButton.bezelStyle = .rounded
         closeButton.controlSize = .small
 
-        let buttons = NSStackView(views: [copyButton, insertButton, closeButton])
+        let buttons = NSStackView(views: [copyButton, settingsButton, insertButton, closeButton])
         buttons.orientation = .horizontal
         buttons.spacing = 8
 
