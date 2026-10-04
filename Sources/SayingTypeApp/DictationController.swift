@@ -66,6 +66,14 @@ final class DictationController {
     private var engine: WhisperKitEngine?
     private var pipeline: Pipeline?
     private var levelTimer: Timer?
+    private var policy = PushToTalkPolicy()
+    private var recordingStartedAt: TimeInterval = 0
+    private var runawayTimer: Timer?
+
+    /// A latched recording has nothing holding it open, so a forgotten one would record until
+    /// the disk filled. Two minutes is past any plausible single dictation and well short of
+    /// anything alarming.
+    private static let maximumRecording: TimeInterval = 120
 
     /// The last thing written, so the menu can offer to copy it if insertion went astray.
     private(set) var lastResult: String?
@@ -107,8 +115,8 @@ final class DictationController {
         do {
             try hotkey.register(
                 .default,
-                onPress: { [weak self] in self?.beginRecording() },
-                onRelease: { [weak self] in self?.endRecording() }
+                onPress: { [weak self] in self?.keyWentDown() },
+                onRelease: { [weak self] in self?.keyCameUp() }
             )
         } catch {
             state = .failed("\(error)")
@@ -125,6 +133,8 @@ final class DictationController {
 
     func stop() {
         hotkey.unregister()
+        policy.reset()
+        runawayTimer?.invalidate()
         levelTimer?.invalidate()
         recorder.stop()
         indicator.hide()
@@ -145,13 +155,39 @@ final class DictationController {
 
     // MARK: - The dictation path
 
-    private func beginRecording() {
+    private func keyWentDown() {
+        switch policy.press(at: ProcessInfo.processInfo.systemUptime) {
+        case .start:
+            // The policy has already moved to recording, so a refusal here has to put it
+            // back or the next press would be read as the one that ends a recording that
+            // never began.
+            if !beginRecording() { policy.reset() }
+        case .stop:
+            endRecording()
+        case .latch, .ignore:
+            break
+        }
+    }
+
+    private func keyCameUp() {
+        switch policy.release(at: ProcessInfo.processInfo.systemUptime) {
+        case .stop:
+            endRecording()
+        case .latch:
+            indicator.show(message: "聽寫中・再按一次結束")
+        case .start, .ignore:
+            break
+        }
+    }
+
+    @discardableResult
+    private func beginRecording() -> Bool {
         guard state == .ready else {
             if case .loading = state {
                 indicator.show(message: "還在載入語音模型")
                 hideIndicator(after: 1.5)
             }
-            return
+            return false
         }
         do {
             try recorder.start()
@@ -159,22 +195,44 @@ final class DictationController {
             state = .failed("\(error)")
             indicator.show(message: "無法錄音")
             hideIndicator(after: 2)
-            return
+            return false
         }
         state = .recording
+        recordingStartedAt = ProcessInfo.processInfo.systemUptime
         indicator.show(shortcut: shortcutDescription)
         levelTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.indicator.update(peak: self.recorder.recentPeak())
+                // Elapsed time only once latched. While the key is held the hand already
+                // knows how long it has been; with the key released it does not.
+                if self.policy.phase == .latched {
+                    let seconds = Int(
+                        ProcessInfo.processInfo.systemUptime - self.recordingStartedAt)
+                    self.indicator.show(
+                        message: "聽寫中 \(seconds / 60):\(String(format: "%02d", seconds % 60))"
+                            + "・再按一次結束")
+                }
             }
         }
+        runawayTimer = Timer.scheduledTimer(
+            withTimeInterval: Self.maximumRecording, repeats: false
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.state == .recording else { return }
+                self.endRecording()
+            }
+        }
+        return true
     }
 
     private func endRecording() {
         guard state == .recording else { return }
+        policy.reset()
         levelTimer?.invalidate()
         levelTimer = nil
+        runawayTimer?.invalidate()
+        runawayTimer = nil
 
         let samples = recorder.stop()
         // Anything this short is a stray keypress rather than speech.
