@@ -167,6 +167,12 @@ struct Transcribe: AsyncParsableCommand {
     )
     var viaSamples = false
 
+    @Flag(name: .long, help: "Do not split long audio on detected silence.")
+    var noChunking = false
+
+    @Option(name: .long, help: "Retries at a higher sampling temperature. 0 is deterministic.")
+    var fallbacks: Int = 0
+
     @Argument(help: "Path to a 16 kHz mono audio file.")
     var audioPath: String
 
@@ -187,7 +193,11 @@ struct Transcribe: AsyncParsableCommand {
                 tokenBudget: vocabularyTokens
             ).makeContext(profile: options.profile)
 
-        let engine = WhisperKitEngine(model: model)
+        let engine = WhisperKitEngine(
+            model: model,
+            usesVoiceActivityChunking: !noChunking,
+            temperatureFallbackCount: fallbacks
+        )
         note("loading \(model)...")
         let loadStarted = ProcessInfo.processInfo.systemUptime
         try await engine.prepare { _ in }

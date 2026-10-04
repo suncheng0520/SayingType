@@ -796,3 +796,63 @@ One migration conflict to settle first: this user writes 加繆, 薩特 and 弗�
 translations, because the courses and authors they follow use them. `dictionary/people.yaml`
 here declares 卡繆 canonical, from the project brief. Loading both would have the dictionary
 fighting the speaker's own vocabulary, which is the one thing it must never do.
+
+---
+
+## 21. Invented text, and output that changed on every run
+
+Two user reports that turned out to be one fault. Long or hesitant dictation sometimes came
+back mangled at the front, and once came back carrying a sentence nobody had said:
+
+```
+(記者：這段是自屋的講)
+```
+
+That is not a mishearing. It is subtitle boilerplate from Whisper's training data, emitted
+when the decoder has nothing confident to say.
+
+### What was actually happening
+
+WhisperKit already sets the quality guards this repository had assumed were missing:
+`compressionRatioThreshold` 2.4, `logProbThreshold` -1.0, `firstTokenLogProbThreshold` -1.5,
+`noSpeechThreshold` 0.6. They were never the problem. The line after them was:
+
+```swift
+temperatureFallbackCount: Int = 5
+temperatureIncrementOnFallback: Float = 0.2
+```
+
+Begin a sentence unclearly and `firstTokenLogProbThreshold` rejects that window, exactly as
+designed. The retry then runs at temperature 0.2, then 0.4, and so on: **sampling**, where
+the first attempt was greedy. So the guard that detects a bad start hands the audio to a
+procedure that invents, and what arrives is not what was misheard but what the model was
+willing to make up. The user's symptom, that an unclear start produces wrong text rather than
+approximate text, is this mechanism exactly.
+
+It also means identical input produced different output, which Correct mode promises it will
+not.
+
+### Measured, 118 seconds of speech, three identical runs each
+
+| `temperatureFallbackCount` | run 1 | run 2 | run 3 | stable? |
+|---|---|---|---|---|
+| 5 (WhisperKit's default) | 16/18 | 16/18 | 10/18 | no, all three differ |
+| **0** | **17/18** | **17/18** | **17/18** | **byte-identical** |
+
+Determinism cost nothing and bought accuracy, so zero is now the default. The option remains
+exposed as `--fallbacks` because that is how this was measured and how it would be
+re-measured against a real voice.
+
+### A measurement that was wrong, and why
+
+The first pass at this reported that sentences ten through eighteen were being dropped
+entirely. They were not. The detection counted occurrences of `第十句`, and Whisper had
+rendered the later ones `第10句`. The transcription was complete; the harness was broken.
+
+The lesson is the one from the `swift run` build-lock artifact in section 18, arriving again:
+when a measurement of a probabilistic system shows a clean, suspiciously structured boundary,
+suspect the instrument before the subject. A real truncation does not usually begin exactly
+at the tenth of eighteen items. Both times the tell was the same — the result was too tidy.
+
+A phrase that recurs identically in every sentence, counted, is a better instrument than a
+per-sentence marker the model is free to spell two ways.
