@@ -114,6 +114,7 @@ final class DictationController {
             state = .failed("\(error)")
             return
         }
+        results.onOpenSettings = { Permissions.openSettings(for: .accessibility) }
         results.onInsertAgain = { text in
             // The panel never takes focus, so the insertion point is still wherever the
             // person was typing when they pressed the button.
@@ -228,7 +229,10 @@ final class DictationController {
                 // cursor is exactly the case someone needs to see.
                 lastRecognised = transcript.text
                 lastAnnotated = result
-                lastOutcome = .copiedBecauseInsertionFailed(Self.reason(for: error))
+                lastOutcome = .copiedBecauseInsertionFailed(
+                    reason: Self.reason(for: error),
+                    needsPermission: Self.isPermissionProblem(error)
+                )
                 showLastResult()
             }
         } catch {
@@ -245,6 +249,12 @@ final class DictationController {
     /// identity, an ad-hoc signed build gets a new identity every time it is rebuilt, and so
     /// a grant given yesterday silently stops applying today with nothing on screen to say
     /// why.
+    /// Whether opening a System Settings pane would fix this.
+    static func isPermissionProblem(_ error: Error) -> Bool {
+        if case TextInserter.InsertionError.notTrusted = error { return true }
+        return false
+    }
+
     static func reason(for error: Error) -> String {
         guard let insertion = error as? TextInserter.InsertionError else {
             return "\(error)"
