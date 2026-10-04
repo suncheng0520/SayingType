@@ -25,6 +25,34 @@ BUNDLE_ID="dev.sayingtype.SayingType"
 VERSION="0.1.0"
 OUT="build/$APP_NAME.app"
 
+# Checked before anything is built. Signing is the last step, so a missing identity used to
+# fail after the bundle had already been assembled: the error scrolled past in build output,
+# the half-signed bundle stayed on disk, and `open build/SayingType.app` still launched it
+# under whatever identity the linker had given it. The app then could not type at the cursor
+# and said only that it lacked Accessibility, which was true and did not explain itself.
+IDENTITY="${CODESIGN_IDENTITY:-}"
+if [ -n "$IDENTITY" ] && ! security find-identity -v -p codesigning | grep -qF "$IDENTITY"; then
+    cat >&2 <<ERR
+error: no code-signing identity named "$IDENTITY" is in your keychain.
+
+  Nothing was built, because a build signed with an identity that does not exist would be
+  worse than no build: it would run, and it would silently lose its permissions.
+
+  Create the identity:
+      ./Scripts/make-signing-cert.sh
+
+  Then import it, which asks for your password:
+      security import build/signing/identity.p12 \\
+          -k ~/Library/Keychains/login.keychain-db -P "" -T /usr/bin/codesign
+      security add-trusted-cert -d -r trustRoot \\
+          -k ~/Library/Keychains/login.keychain-db build/signing/cert.pem
+
+  Confirm it took, and run this again:
+      ./Scripts/make-signing-cert.sh --check
+ERR
+    exit 1
+fi
+
 echo "building ($CONFIG)"
 swift build -c "$CONFIG" --product "${APP_NAME}App"
 BIN="$(swift build -c "$CONFIG" --product "${APP_NAME}App" --show-bin-path)/${APP_NAME}App"
@@ -78,7 +106,11 @@ cat > build/SayingType.entitlements <<'ENT'
 </plist>
 ENT
 
-IDENTITY="${CODESIGN_IDENTITY:-}"
+# If signing fails the bundle is deleted. An unsigned or part-signed bundle left on disk is
+# the one outcome worse than no bundle, because it launches and then misbehaves in a way that
+# looks like a bug in the app rather than a failed build.
+trap '[ -d "$OUT" ] && rm -rf "$OUT"; echo "error: signing failed; $OUT removed" >&2' ERR
+
 if [ -n "$IDENTITY" ]; then
     echo "signing with \"$IDENTITY\""
     codesign --force --deep --options runtime \
@@ -101,6 +133,8 @@ WARN
 fi
 
 codesign --verify --verbose=1 "$OUT" 2>&1 | sed 's/^/  /'
+trap - ERR
+
 echo
 echo "built $OUT"
 echo "run it with: open $OUT"

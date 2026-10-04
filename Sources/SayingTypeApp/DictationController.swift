@@ -251,15 +251,11 @@ final class DictationController {
         }
         switch insertion {
         case .notTrusted:
-            return """
-                沒有輔助使用權限。重新建置過的 app 在 macOS 眼中是新的程式，                之前授權過的不算，要到「系統設定 → 隱私權與安全性 → 輔助使用」重新勾選。
-                """
+            return "沒有輔助使用權限。重新建置過的 app 在 macOS 眼中是新的程式，之前授權過的不算，要到「系統設定 → 隱私權與安全性 → 輔助使用」重新勾選。"
         case .noFocusedElement:
             return "前景 app 沒有任何欄位有鍵盤焦點。先點一下要輸入的地方再講。"
         case .secureField:
-            return """
-                焦點在密碼欄，或那個欄位不願說明自己是什麼，                SayingType 不會往可能是密碼欄的地方打字。
-                """
+            return "焦點在密碼欄，或那個欄位不願說明自己是什麼，SayingType 不會往可能是密碼欄的地方打字。"
         case .everyMethodFailed:
             return "前景 app 既不接受直接寫入也不接受貼上。文字在剪貼簿裡，手動貼上即可。"
         }
