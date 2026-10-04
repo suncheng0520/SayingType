@@ -45,8 +45,8 @@ let package = Package(
                 "SayingTypeCore",
                 "SayingTypePlatform",
                 "WhisperKitEngine",
-                .product(name: "ArgumentParser", package: "swift-argument-parser"),
-            ]
+                .product(name: "ArgumentParser", package: "swift-argument-parser"), "AppleSpeechEngine",
+        ]
         ),
         // Microphone, hotkey, permissions and cursor insertion. Separate from the app so
         // that the platform pieces can be exercised from the CLI, where they are far easier

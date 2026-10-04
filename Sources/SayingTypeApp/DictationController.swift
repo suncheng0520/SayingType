@@ -158,11 +158,42 @@ final class DictationController {
             ? AppleSpeechEngine(language: "zh-TW")
             : WhisperKitEngine(model: model)
         do {
-            try await engine.prepare { _ in }
+            // Bounded, because preparation can hang rather than fail. Authorising speech
+            // recognition waits on a system prompt that may never be answered, and a large
+            // Whisper model compiling for the Neural Engine can take minutes; without a
+            // limit either leaves the app in .loading forever, where every key press says
+            // "still loading" and nothing ever changes.
+            try await Self.withTimeout(seconds: model == Self.appleSpeech ? 25 : 300) {
+                try await engine.prepare { _ in }
+            }
             self.engine = engine
             state = .ready
+        } catch is TimedOut {
+            state = .failed(
+                model == Self.appleSpeech
+                    ? "系統語音辨識沒有回應。可能是尚未允許「語音辨識」權限，"
+                        + "或繁體中文的離線語音資料還沒下載完成。"
+                    : "模型載入逾時。"
+            )
         } catch {
-            state = .failed("could not load the speech model: \(error)")
+            state = .failed("\(error)")
+        }
+    }
+
+    private struct TimedOut: Error {}
+
+    private static func withTimeout(
+        seconds: Double,
+        _ body: @escaping @Sendable () async throws -> Void
+    ) async throws {
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask { try await body() }
+            group.addTask {
+                try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                throw TimedOut()
+            }
+            defer { group.cancelAll() }
+            try await group.next()
         }
     }
 
@@ -196,9 +227,22 @@ final class DictationController {
     @discardableResult
     private func beginRecording() -> Bool {
         guard state == .ready else {
-            if case .loading = state {
-                indicator.show(message: "還在載入語音模型")
-                hideIndicator(after: 1.5)
+            // Every state that is not ready says so. A key press that produces nothing at
+            // all is the worst available outcome: it reads as the shortcut being broken, so
+            // the natural response is to press it again, and again, which is exactly what
+            // happened. A failed engine in particular used to be completely silent.
+            switch state {
+            case .loading:
+                indicator.show(message: "還在載入語音模型…")
+                hideIndicator(after: 2)
+            case .thinking:
+                indicator.show(message: "還在辨識上一句")
+                hideIndicator(after: 2)
+            case .failed(let reason):
+                indicator.show(message: "引擎無法使用：\(reason.prefix(60))")
+                hideIndicator(after: 6)
+            case .ready, .recording:
+                break
             }
             return false
         }

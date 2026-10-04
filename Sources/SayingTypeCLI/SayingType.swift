@@ -1,4 +1,5 @@
 import AVFoundation
+import AppleSpeechEngine
 import ArgumentParser
 import Foundation
 import SayingTypeCore
@@ -193,11 +194,14 @@ struct Transcribe: AsyncParsableCommand {
                 tokenBudget: vocabularyTokens
             ).makeContext(profile: options.profile)
 
-        let engine = WhisperKitEngine(
-            model: model,
-            usesVoiceActivityChunking: !noChunking,
-            temperatureFallbackCount: fallbacks
-        )
+        let engine: any TranscriptionEngine =
+            model == "apple-speech"
+            ? AppleSpeechEngine(language: "zh-TW")
+            : WhisperKitEngine(
+                model: model,
+                usesVoiceActivityChunking: !noChunking,
+                temperatureFallbackCount: fallbacks
+            )
         note("loading \(model)...")
         let loadStarted = ProcessInfo.processInfo.systemUptime
         try await engine.prepare { _ in }
