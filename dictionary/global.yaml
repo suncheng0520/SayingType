@@ -47,8 +47,9 @@ general:
     match: exact
     note: "observed: 剪貼布"
   - canonical: "游標"
-    aliases: ["游標", "遊標"]
+    aliases: ["游標", "遊標", "郵標"]
     match: exact
+    note: "observed: 郵標, 2026-10-02, dictated by the user"
   - canonical: "辨識"
     aliases: ["辯識", "辨試"]
     match: exact
