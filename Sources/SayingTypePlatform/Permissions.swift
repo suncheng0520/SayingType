@@ -50,7 +50,16 @@ public enum Permission: String, Sendable, CaseIterable {
             case .accessibility, .postEvents: "Privacy_Accessibility"
             case .inputMonitoring: "Privacy_ListenEvent"
             }
-        return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")
+        // The pane identifier, not the anchor, is the part that rots. `com.apple.preference
+        // .security` is the System Preferences era name; this macOS serves the pane from
+        // `com.apple.settings.PrivacySecurity.extension`, and given the old one it opens the
+        // privacy list at the top and ignores the anchor, which looks like the setting is
+        // missing rather than like a bad link. The anchors themselves are unchanged:
+        // Privacy_Accessibility is still live in this build's search terms.
+        return URL(
+            string:
+                "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?\(anchor)"
+        )
     }
 }
 
