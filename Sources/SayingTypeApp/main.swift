@@ -15,6 +15,14 @@ import SayingTypePlatform
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
+    private var permissionTimer: Timer?
+
+    /// Whether the app can actually put text at the cursor.
+    ///
+    /// Polled rather than read once, because the grant arrives while the app is already
+    /// running: macOS cannot grant Accessibility in place, so the answer always changes
+    /// underneath a process that has already started. AXIsProcessTrusted is a cheap call.
+    private var canType: Bool { Permissions.state(of: .accessibility) == .granted }
     private var mode: Mode = .correct
     private var profile = "writing"
     private let dictation = DictationController()
@@ -47,10 +55,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.toolTip = "SayingType"
         item.menu = buildMenu()
         statusItem = item
+        // The one piece of state worth showing without a click. Without Accessibility the
+        // app looks like it is working right up until the text goes to the clipboard
+        // instead of the cursor, so the menu bar says so continuously.
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) {
+            [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let button = self.statusItem?.button else { return }
+                let ok = self.canType
+                let title = ok ? "聽" : "聽⚠"
+                guard button.title != title else { return }
+                button.title = title
+                button.toolTip =
+                    ok ? "SayingType" : "SayingType：沒有輔助使用權限，文字會改走剪貼簿"
+                self.refreshMenu()
+            }
+        }
     }
 
     private func buildMenu() -> NSMenu {
         let menu = NSMenu()
+
+        if !canType {
+            let warning = NSMenuItem(
+                title: "⚠ 沒有輔助使用權限 — 點此開啟設定",
+                action: #selector(openAccessibilitySettings),
+                keyEquivalent: ""
+            )
+            warning.target = self
+            menu.addItem(warning)
+            menu.addItem(.separator())
+        }
 
         let status = NSMenuItem(title: statusLine, action: nil, keyEquivalent: "")
         status.isEnabled = false
@@ -149,6 +184,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .failed(let reason): reason
             }
         return "\(mode.rawValue.capitalized) · \(profile.capitalized) · \(activity)"
+    }
+
+    @objc private func openAccessibilitySettings() {
+        // Asking first matters: a process that has never requested Accessibility does not
+        // appear in the System Settings list at all, so opening the pane would show the
+        // person a list that does not contain the app they are looking for.
+        Permissions.requestAccessibility()
+        Permissions.openSettings(for: .accessibility)
     }
 
     private func refreshMenu() {
