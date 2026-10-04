@@ -143,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let activity =
             switch dictation.state {
             case .loading: "loading the model"
-            case .ready: "hold \(dictation.shortcutDescription) to talk"
+            case .ready: "hold \(dictation.shortcutDescription), or tap it to latch"
             case .recording: "listening"
             case .thinking: "transcribing"
             case .failed(let reason): reason
