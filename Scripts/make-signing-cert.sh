@@ -18,6 +18,9 @@
 set -euo pipefail
 
 NAME="${SIGNING_IDENTITY_NAME:-Dictation Dev}"
+# Not a secret. It protects a throwaway local development key for the few minutes between
+# export and import, and it exists only because macOS rejects a PKCS#12 with no password.
+P12_PASSWORD="sayingtype"
 
 if [ "${1:-}" = "--check" ]; then
     echo "code-signing identities visible to codesign:"
@@ -56,8 +59,13 @@ openssl req -x509 -newkey rsa:2048 -nodes \
     -keyout "$WORK/key.pem" -out "$WORK/cert.pem" \
     -days 3650 -config "$WORK/ext.cnf" 2>/dev/null
 
-openssl pkcs12 -export -inkey "$WORK/key.pem" -in "$WORK/cert.pem" \
-    -out "$WORK/identity.p12" -passout pass: -name "$NAME" 2>/dev/null
+# Both flags here are load-bearing, and the obvious form of this command does not work.
+# OpenSSL 3 defaults to a MAC algorithm that Apple's Security framework will not verify, so
+# without -legacy the import fails with "MAC verification failed during PKCS12 import (wrong
+# password?)" — which names the wrong cause and sends you looking at the password. An empty
+# password fails the same way even with -legacy, so the password has to be a real one.
+openssl pkcs12 -export -legacy -inkey "$WORK/key.pem" -in "$WORK/cert.pem" \
+    -out "$WORK/identity.p12" -passout "pass:$P12_PASSWORD" -name "$NAME" 2>/dev/null
 
 cat <<NOTE
 
@@ -68,7 +76,7 @@ The remaining two steps touch your keychain, so macOS will ask for your password
 yourself rather than having a script do it silently:
 
     security import "$WORK/identity.p12" -k ~/Library/Keychains/login.keychain-db \\
-        -P "" -T /usr/bin/codesign
+        -P "$P12_PASSWORD" -T /usr/bin/codesign
     security add-trusted-cert -d -r trustRoot \\
         -k ~/Library/Keychains/login.keychain-db "$WORK/cert.pem"
 
