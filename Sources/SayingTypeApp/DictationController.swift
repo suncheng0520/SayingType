@@ -1,4 +1,5 @@
 import AppKit
+import AppleSpeechEngine
 import Foundation
 import SayingTypeCore
 import SayingTypePlatform
@@ -39,10 +40,19 @@ final class DictationController {
     /// rather than fixed. Quantised large-v3-turbo is deliberately absent: it returns empty
     /// output whenever a vocabulary prompt is supplied, reproducibly.
     static let offeredModels: [(name: String, title: String)] = [
+        (appleSpeech, "Apple 內建 · 繁體中文 · 不下載模型"),
         ("openai_whisper-base", "Base · 146 MB · fastest"),
         ("openai_whisper-small", "Small · 477 MB · recommended"),
         ("openai_whisper-large-v3_947MB", "Large v3 · 947 MB · slow to load"),
     ]
+
+    /// Selects the system recogniser rather than a Whisper model.
+    ///
+    /// Offered because Whisper is not right for everyone: it is trained on a hundred
+    /// languages at once and invents fluent text when unsure, where the system recogniser is
+    /// trained on this variety and returns less, or nothing. For a tool that promises to
+    /// write what was said, returning nothing is the better failure.
+    static let appleSpeech = "apple-speech"
 
     var model = WhisperKitEngine.defaultModel {
         didSet {
@@ -63,7 +73,7 @@ final class DictationController {
     private let recorder = AudioRecorder()
     private let indicator = RecordingIndicator()
     private let results = ResultPanel()
-    private var engine: WhisperKitEngine?
+    private var engine: (any TranscriptionEngine)?
     private var pipeline: Pipeline?
     private var levelTimer: Timer?
     private var policy = PushToTalkPolicy()
@@ -143,7 +153,10 @@ final class DictationController {
 
     private func loadModel() async {
         state = .loading
-        let engine = WhisperKitEngine(model: model)
+        let engine: any TranscriptionEngine =
+            model == Self.appleSpeech
+            ? AppleSpeechEngine(language: "zh-TW")
+            : WhisperKitEngine(model: model)
         do {
             try await engine.prepare { _ in }
             self.engine = engine

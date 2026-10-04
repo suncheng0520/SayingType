@@ -29,6 +29,10 @@ let package = Package(
         ),
         // The only target allowed to import WhisperKit.
         .target(
+            name: "AppleSpeechEngine",
+            dependencies: ["SayingTypeCore"]
+        ),
+        .target(
             name: "WhisperKitEngine",
             dependencies: [
                 "SayingTypeCore",
@@ -61,7 +65,8 @@ let package = Package(
         // take focus, which AppKit expresses directly. See docs/measurements.md.
         .executableTarget(
             name: "SayingTypeApp",
-            dependencies: ["SayingTypeCore", "SayingTypePlatform", "WhisperKitEngine"],
+            dependencies: ["SayingTypeCore", "SayingTypePlatform", "WhisperKitEngine", "AppleSpeechEngine",
+        ],
             linkerSettings: [.linkedFramework("AppKit")]
         ),
         .testTarget(

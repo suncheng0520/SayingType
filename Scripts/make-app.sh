@@ -87,6 +87,8 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
     <!-- Shown verbatim in the system permission prompt, so it explains rather than asks. -->
     <key>NSMicrophoneUsageDescription</key>
     <string>Dictation transcribes your speech on this device. Audio never leaves your Mac.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Used only for on-device recognition when you choose the built-in engine. SayingType requires on-device recognition, so audio is never sent to Apple.</string>
 </dict>
 </plist>
 PLIST
