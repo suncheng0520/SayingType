@@ -28,12 +28,33 @@ public final class PushToTalkHotkey {
             self.modifiers = modifiers
         }
 
-        /// Control-Option-Space. Chosen because it is held comfortably with one hand, is not
-        /// taken by macOS, and does not collide with the input-source switcher.
+        /// Right Option plus Space. Two keys, both reachable by the right hand without the
+        /// hand leaving the keyboard, and not taken by macOS.
+        ///
+        /// The three-key chord this replaced was chosen for push-to-talk, where the hand
+        /// stays down for the whole sentence and the awkwardness is paid once per press.
+        /// With a toggle it is paid twice per sentence for no benefit, and a chord that is
+        /// "not quite comfortable" is a tax on the thing the product exists to do.
         public static let `default` = Shortcut(
             keyCode: UInt32(kVK_Space),
-            modifiers: UInt32(controlKey | optionKey)
+            modifiers: UInt32(optionKey)
         )
+
+        /// The alternatives offered in the menu, easiest first.
+        ///
+        /// Bare function keys are included because they are the only genuinely one-key
+        /// options Carbon can register. F13 upward are safest, having no system meaning, but
+        /// they are missing from most laptop keyboards; F5 is present on every keyboard and
+        /// may need "Use F1, F2, etc. as standard function keys" turned on.
+        public static let offered: [(shortcut: Shortcut, title: String)] = [
+            (Shortcut(keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey)), "⌥Space"),
+            (
+                Shortcut(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey)),
+                "⌃⌥Space"
+            ),
+            (Shortcut(keyCode: UInt32(kVK_F5), modifiers: 0), "F5"),
+            (Shortcut(keyCode: UInt32(kVK_F13), modifiers: 0), "F13"),
+        ]
 
         public var description: String {
             var parts: [String] = []
@@ -41,7 +62,12 @@ public final class PushToTalkHotkey {
             if modifiers & UInt32(optionKey) != 0 { parts.append("⌥") }
             if modifiers & UInt32(shiftKey) != 0 { parts.append("⇧") }
             if modifiers & UInt32(cmdKey) != 0 { parts.append("⌘") }
-            parts.append(keyCode == UInt32(kVK_Space) ? "Space" : "key \(keyCode)")
+            switch Int(keyCode) {
+            case kVK_Space: parts.append("Space")
+            case kVK_F5: parts.append("F5")
+            case kVK_F13: parts.append("F13")
+            default: parts.append("key \(keyCode)")
+            }
             return parts.joined()
         }
     }

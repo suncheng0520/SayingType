@@ -35,13 +35,26 @@ public struct PushToTalkPolicy: Equatable, Sendable {
         case latched
     }
 
+    /// How a press and a release are read.
+    public enum Style: Sendable, Equatable {
+        /// Press starts, press stops. How long the key is held makes no difference.
+        case toggle
+        /// Hold to talk; a quick tap latches and the next press ends it.
+        case holdOrLatch
+    }
+
     public static let defaultLatchThreshold: TimeInterval = 0.4
 
     public private(set) var phase: Phase = .idle
     private var pressedAt: TimeInterval = 0
     private let latchThreshold: TimeInterval
+    private let style: Style
 
-    public init(latchThreshold: TimeInterval = PushToTalkPolicy.defaultLatchThreshold) {
+    public init(
+        style: Style = .toggle,
+        latchThreshold: TimeInterval = PushToTalkPolicy.defaultLatchThreshold
+    ) {
+        self.style = style
         self.latchThreshold = latchThreshold
     }
 
@@ -67,6 +80,13 @@ public struct PushToTalkPolicy: Equatable, Sendable {
     public mutating func release(at now: TimeInterval) -> Decision {
         switch phase {
         case .holding:
+            // In toggle style the key is never "held": the first press has already latched,
+            // and only another press ends it. How long a finger rests on a key is not a
+            // thing anyone should have to think about while speaking.
+            if style == .toggle {
+                phase = .latched
+                return .latch
+            }
             if now - pressedAt < latchThreshold {
                 phase = .latched
                 return .latch

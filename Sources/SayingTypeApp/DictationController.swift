@@ -76,7 +76,27 @@ final class DictationController {
     private var engine: (any TranscriptionEngine)?
     private var pipeline: Pipeline?
     private var levelTimer: Timer?
-    private var policy = PushToTalkPolicy()
+    private var policy = PushToTalkPolicy(style: .toggle)
+
+    /// The chord, changeable from the menu. Stored so it survives a relaunch, because a
+    /// shortcut someone had to pick again after every build is not a setting.
+    var shortcut: PushToTalkHotkey.Shortcut = .default {
+        didSet {
+            guard shortcut != oldValue else { return }
+            UserDefaults.standard.set(Int(shortcut.keyCode), forKey: "shortcut.keyCode")
+            UserDefaults.standard.set(Int(shortcut.modifiers), forKey: "shortcut.modifiers")
+            registerHotkey()
+        }
+    }
+
+    static func storedShortcut() -> PushToTalkHotkey.Shortcut {
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: "shortcut.keyCode") != nil else { return .default }
+        return PushToTalkHotkey.Shortcut(
+            keyCode: UInt32(defaults.integer(forKey: "shortcut.keyCode")),
+            modifiers: UInt32(defaults.integer(forKey: "shortcut.modifiers"))
+        )
+    }
     private var recordingStartedAt: TimeInterval = 0
     private var runawayTimer: Timer?
 
@@ -122,16 +142,9 @@ final class DictationController {
     // MARK: - Lifecycle
 
     func start() {
-        do {
-            try hotkey.register(
-                .default,
-                onPress: { [weak self] in self?.keyWentDown() },
-                onRelease: { [weak self] in self?.keyCameUp() }
-            )
-        } catch {
-            state = .failed("\(error)")
-            return
-        }
+        shortcut = Self.storedShortcut()
+        registerHotkey()
+        guard !isFailed else { return }
         results.onOpenSettings = { Permissions.openSettings(for: .accessibility) }
         results.onInsertAgain = { text in
             // The panel never takes focus, so the insertion point is still wherever the
@@ -198,6 +211,27 @@ final class DictationController {
     }
 
     // MARK: - The dictation path
+
+    private var isFailed: Bool {
+        if case .failed = state { return true }
+        return false
+    }
+
+    private func registerHotkey() {
+        hotkey.unregister()
+        do {
+            try hotkey.register(
+                shortcut,
+                onPress: { [weak self] in self?.keyWentDown() },
+                onRelease: { [weak self] in self?.keyCameUp() }
+            )
+        } catch {
+            // Almost always because something else owns the chord already. Naming it is the
+            // difference between a user changing the shortcut and concluding the app is
+            // broken.
+            state = .failed("無法註冊快捷鍵 \(shortcut.description)，可能已被其他程式佔用。")
+        }
+    }
 
     private func keyWentDown() {
         switch policy.press(at: ProcessInfo.processInfo.systemUptime) {
