@@ -113,6 +113,12 @@ public final class PushToTalkHotkey {
 
     public private(set) var shortcut: Shortcut?
     public private(set) var isHeld = false
+    private var lastPressAt: TimeInterval = 0
+
+    /// Presses closer together than this are the keyboard repeating, not a person pressing
+    /// twice. Carbon repeats at roughly 30 ms; the fastest deliberate double press is well
+    /// over 100.
+    private static let repeatWindow: TimeInterval = 0.12
 
     deinit {
         if let hotKeyRef { UnregisterEventHotKey(hotKeyRef) }
@@ -216,11 +222,17 @@ public final class PushToTalkHotkey {
         }
         shortcut = nil
         isHeld = false
+        lastPressAt = 0
     }
 
     private func handlePress() {
-        // Key repeat would otherwise start a second recording while the first is running.
-        guard !isHeld else { return }
+        // Timed rather than latched. Suppressing on `isHeld` alone meant that one missing
+        // key-up — and key-up is not guaranteed to arrive — wedged the flag true and
+        // silently swallowed every press after it, which presents as the shortcut having
+        // died. A time window cannot wedge: it reopens on its own.
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastPressAt > Self.repeatWindow else { return }
+        lastPressAt = now
         isHeld = true
         onPress?()
     }
