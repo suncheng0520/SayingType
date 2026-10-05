@@ -40,6 +40,13 @@ public final class PushToTalkHotkey {
             modifiers: UInt32(optionKey)
         )
 
+        /// Escape, with no modifiers, used to abandon a recording in progress.
+        ///
+        /// Registered only while recording. A global Escape would be intolerable, since
+        /// Escape means "get me out of this" in every application on the machine; held for
+        /// the seconds a dictation lasts it means exactly that and nothing else.
+        public static let escape = Shortcut(keyCode: UInt32(kVK_Escape), modifiers: 0)
+
         /// The alternatives offered in the menu, easiest first.
         ///
         /// Bare function keys are included because they are the only genuinely one-key
@@ -66,6 +73,7 @@ public final class PushToTalkHotkey {
             case kVK_Space: parts.append("Space")
             case kVK_F5: parts.append("F5")
             case kVK_F13: parts.append("F13")
+            case kVK_Escape: parts.append("Esc")
             default: parts.append("key \(keyCode)")
             }
             return parts.joined()
@@ -92,14 +100,19 @@ public final class PushToTalkHotkey {
     private nonisolated(unsafe) var hotKeyRef: EventHotKeyRef?
     private nonisolated(unsafe) var handlerRef: EventHandlerRef?
     private let signature: OSType = 0x5354_5950  // 'STYP'
+    /// Distinguishes this registration from any other the app holds. Carbon identifies a
+    /// hot key by signature and id together, so two instances sharing both would collide.
+    private let identifierNumber: UInt32
+
+    public init(id: UInt32 = 1) {
+        self.identifierNumber = id
+    }
 
     private var onPress: (@MainActor () -> Void)?
     private var onRelease: (@MainActor () -> Void)?
 
     public private(set) var shortcut: Shortcut?
     public private(set) var isHeld = false
-
-    public init() {}
 
     deinit {
         if let hotKeyRef { UnregisterEventHotKey(hotKeyRef) }
@@ -151,7 +164,7 @@ public final class PushToTalkHotkey {
         handlerRef = handler
 
         var reference: EventHotKeyRef?
-        let identifier = EventHotKeyID(signature: signature, id: 1)
+        let identifier = EventHotKeyID(signature: signature, id: identifierNumber)
         let registered = RegisterEventHotKey(
             shortcut.keyCode,
             shortcut.modifiers,

@@ -69,7 +69,12 @@ final class DictationController {
     /// without that they also cannot get back a sentence that went nowhere.
     var showsResults = true
 
-    private let hotkey = PushToTalkHotkey()
+    private let hotkey = PushToTalkHotkey(id: 1)
+    /// Registered only while recording, so Escape keeps its ordinary meaning the rest of the
+    /// time. A dictation that has gone wrong — the wrong words, the wrong moment, a sentence
+    /// abandoned halfway — should be droppable without putting anything on screen or on the
+    /// clipboard, and without waiting for a recogniser to finish work nobody wants.
+    private let cancelKey = PushToTalkHotkey(id: 2)
     private let recorder = AudioRecorder()
     private let indicator = RecordingIndicator()
     private let results = ResultPanel()
@@ -156,6 +161,7 @@ final class DictationController {
 
     func stop() {
         hotkey.unregister()
+        cancelKey.unregister()
         policy.reset()
         runawayTimer?.invalidate()
         levelTimer?.invalidate()
@@ -290,6 +296,11 @@ final class DictationController {
         }
         state = .recording
         recordingStartedAt = ProcessInfo.processInfo.systemUptime
+        try? cancelKey.register(
+            .escape,
+            onPress: { [weak self] in self?.cancelRecording() },
+            onRelease: {}
+        )
         indicator.show(shortcut: shortcutDescription)
         levelTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -302,7 +313,7 @@ final class DictationController {
                         ProcessInfo.processInfo.systemUptime - self.recordingStartedAt)
                     self.indicator.show(
                         message: "聽寫中 \(seconds / 60):\(String(format: "%02d", seconds % 60))"
-                            + "・再按一次結束")
+                            + "・再按一次結束・Esc 取消")
                 }
             }
         }
@@ -317,13 +328,29 @@ final class DictationController {
         return true
     }
 
-    private func endRecording() {
+    /// Throws away the recording in progress. Nothing is transcribed, nothing is inserted,
+    /// nothing reaches the clipboard and no panel appears.
+    private func cancelRecording() {
         guard state == .recording else { return }
+        stopCapture()
+        _ = recorder.stop()
+        state = .ready
+        indicator.show(message: "已取消")
+        hideIndicator(after: 1.2)
+    }
+
+    private func stopCapture() {
         policy.reset()
+        cancelKey.unregister()
         levelTimer?.invalidate()
         levelTimer = nil
         runawayTimer?.invalidate()
         runawayTimer = nil
+    }
+
+    private func endRecording() {
+        guard state == .recording else { return }
+        stopCapture()
 
         let samples = recorder.stop()
         // Anything this short is a stray keypress rather than speech.

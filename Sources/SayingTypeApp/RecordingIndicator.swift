@@ -25,7 +25,7 @@ final class RecordingIndicator {
 
     func show(shortcut: String) {
         if panel == nil { build() }
-        label.stringValue = "聽寫中・再按一次結束  \(shortcut)"
+        label.stringValue = "聽寫中・\(shortcut) 結束・Esc 取消"
         level.doubleValue = 0
         position()
         panel?.orderFrontRegardless()
