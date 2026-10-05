@@ -160,6 +160,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         profileItem.submenu = profileMenu
         menu.addItem(profileItem)
 
+        // The model submenu had a handler and no menu to call it, so the engine could not in
+        // fact be changed from the interface.
+        let modelItem = NSMenuItem(title: "Model", action: nil, keyEquivalent: "")
+        let modelMenu = NSMenu()
+        for option in DictationController.offeredModels {
+            let entry = NSMenuItem(
+                title: option.title,
+                action: #selector(selectModel(_:)),
+                keyEquivalent: ""
+            )
+            entry.target = self
+            entry.representedObject = option.name
+            entry.state = option.name == dictation.model ? .on : .off
+            modelMenu.addItem(entry)
+        }
+        modelItem.submenu = modelMenu
+        menu.addItem(modelItem)
+
+        let shortcutItem = NSMenuItem(title: "快捷鍵", action: nil, keyEquivalent: "")
+        let shortcutMenu = NSMenu()
+        for option in PushToTalkHotkey.Shortcut.offered {
+            let entry = NSMenuItem(
+                title: option.title,
+                action: #selector(selectShortcut(_:)),
+                keyEquivalent: ""
+            )
+            entry.target = self
+            entry.representedObject = option.shortcut
+            entry.state = dictation.shortcut == option.shortcut ? .on : .off
+            shortcutMenu.addItem(entry)
+        }
+        shortcutItem.submenu = shortcutMenu
+        menu.addItem(shortcutItem)
+
         let lastResult = NSMenuItem(
             title: "Show Last Result",
             action: #selector(showLastResult),
@@ -201,7 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let activity =
             switch dictation.state {
             case .loading: "loading the model"
-            case .ready: "hold \(dictation.shortcutDescription), or tap it to latch"
+            case .ready: "press \(dictation.shortcutDescription) to start, again to stop"
             case .recording: "listening"
             case .thinking: "transcribing"
             case .failed(let reason): reason
@@ -241,6 +275,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let chosen = sender.representedObject as? String else { return }
         profile = chosen
         dictation.profile = chosen
+        refreshMenu()
+    }
+
+    @objc private func selectShortcut(_ sender: NSMenuItem) {
+        guard let chosen = sender.representedObject as? PushToTalkHotkey.Shortcut else { return }
+        dictation.shortcut = chosen
         refreshMenu()
     }
 
