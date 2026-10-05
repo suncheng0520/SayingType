@@ -62,8 +62,13 @@ public struct PushToTalkPolicy: Equatable, Sendable {
     public mutating func press(at now: TimeInterval) -> Decision {
         switch phase {
         case .idle:
-            phase = .holding
             pressedAt = now
+            // Toggle latches on the press itself. Waiting for the release to latch would
+            // make the whole interaction depend on an event that is not guaranteed to
+            // arrive: a missed key-up left the recording in .holding, where the next press
+            // reads as key repeat and is ignored, so the dictation could never be stopped.
+            // Nothing about a toggle needs the key-up, so it does not wait for one.
+            phase = style == .toggle ? .latched : .holding
             return .start
         case .latched:
             // The press that ends a latched recording. Deliberately acts on the press rather
@@ -80,13 +85,6 @@ public struct PushToTalkPolicy: Equatable, Sendable {
     public mutating func release(at now: TimeInterval) -> Decision {
         switch phase {
         case .holding:
-            // In toggle style the key is never "held": the first press has already latched,
-            // and only another press ends it. How long a finger rests on a key is not a
-            // thing anyone should have to think about while speaking.
-            if style == .toggle {
-                phase = .latched
-                return .latch
-            }
             if now - pressedAt < latchThreshold {
                 phase = .latched
                 return .latch
@@ -94,7 +92,8 @@ public struct PushToTalkPolicy: Equatable, Sendable {
             phase = .idle
             return .stop
         case .latched:
-            // The release of the press that stopped it.
+            // Either the release of the press that started a toggle, or the release of the
+            // press that stopped one. Neither means anything.
             return .ignore
         case .idle:
             return .ignore

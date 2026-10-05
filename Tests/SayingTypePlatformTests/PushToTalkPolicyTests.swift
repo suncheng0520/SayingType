@@ -85,35 +85,44 @@ struct PushToTalkPolicyTests {
         #expect(!policy.isRecording)
     }
 
-    @Test("Toggle style: a press starts, a press stops, holding is irrelevant")
-    func toggleIgnoresHoldLength() {
+    @Test("Toggle: the press alone starts and latches, with no key-up needed")
+    func togglePressLatchesImmediately() {
         var policy = PushToTalkPolicy(style: .toggle)
         #expect(policy.press(at: 0) == .start)
-        // Held for four seconds. In hold style this would stop; in toggle it latches.
-        #expect(policy.release(at: 4.0) == .latch)
+        // Latched on the press, not on a later release.
         #expect(policy.phase == .latched)
         #expect(policy.isRecording)
-        #expect(policy.press(at: 9.0) == .stop)
+    }
+
+    @Test("Toggle: a dictation can be stopped when no key-up ever arrives")
+    func toggleSurvivesAMissingKeyUp() {
+        // The regression this exists for: key-up is not guaranteed to be delivered, and
+        // when one went missing the recording could be started and never stopped.
+        var policy = PushToTalkPolicy(style: .toggle)
+        #expect(policy.press(at: 0) == .start)
+        #expect(policy.press(at: 3.0) == .stop)
         #expect(policy.phase == .idle)
     }
 
-    @Test("Toggle style: a very quick tap behaves the same as a long one")
-    func toggleIgnoresTapLength() {
-        var policy = PushToTalkPolicy(style: .toggle)
-        _ = policy.press(at: 0)
-        #expect(policy.release(at: 0.01) == .latch)
-        #expect(policy.isRecording)
-        #expect(policy.press(at: 1.0) == .stop)
-        #expect(policy.release(at: 1.05) == .ignore)
-        #expect(!policy.isRecording)
+    @Test("Toggle: releases are inert however long the key was down")
+    func toggleIgnoresReleases() {
+        for held in [0.01, 0.4, 4.0] {
+            var policy = PushToTalkPolicy(style: .toggle)
+            #expect(policy.press(at: 0) == .start)
+            #expect(policy.release(at: held) == .ignore)
+            #expect(policy.isRecording, "held \(held)s should still be recording")
+            #expect(policy.press(at: held + 1) == .stop)
+            #expect(!policy.isRecording)
+        }
     }
 
-    @Test("Toggle style: key repeat while the finger rests on the key is ignored")
-    func toggleIgnoresKeyRepeat() {
+    @Test("Toggle: press, stop, press again starts a fresh recording")
+    func toggleRepeats() {
         var policy = PushToTalkPolicy(style: .toggle)
         #expect(policy.press(at: 0) == .start)
-        #expect(policy.press(at: 0.5) == .ignore)
-        #expect(policy.press(at: 1.0) == .ignore)
-        #expect(policy.phase == .holding)
+        #expect(policy.press(at: 2) == .stop)
+        #expect(policy.press(at: 4) == .start)
+        #expect(policy.phase == .latched)
+        #expect(policy.press(at: 6) == .stop)
     }
 }
