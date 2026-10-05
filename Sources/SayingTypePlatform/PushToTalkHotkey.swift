@@ -99,10 +99,10 @@ public final class PushToTalkHotkey {
     // when nothing else holds a reference.
     private nonisolated(unsafe) var hotKeyRef: EventHotKeyRef?
     private nonisolated(unsafe) var handlerRef: EventHandlerRef?
-    private let signature: OSType = 0x5354_5950  // 'STYP'
+    fileprivate let signature: OSType = 0x5354_5950  // 'STYP'
     /// Distinguishes this registration from any other the app holds. Carbon identifies a
     /// hot key by signature and id together, so two instances sharing both would collide.
-    private let identifierNumber: UInt32
+    fileprivate let identifierNumber: UInt32
 
     public init(id: UInt32 = 1) {
         self.identifierNumber = id
@@ -144,6 +144,29 @@ public final class PushToTalkHotkey {
                 guard let event, let userData else { return noErr }
                 let owner = Unmanaged<PushToTalkHotkey>.fromOpaque(userData).takeUnretainedValue()
                 let kind = GetEventKind(event)
+
+                // Which hot key fired. This handler is installed on the application-wide
+                // dispatcher target, so it receives every hot-key event the process has
+                // registered, not only this instance's. Without this check a second
+                // registration runs the first one's callbacks as well: pressing the
+                // dictation key also ran the cancel key's handler, so a dictation could not
+                // be stopped, only cancelled.
+                var firing = EventHotKeyID()
+                let read = GetEventParameter(
+                    event,
+                    EventParamName(kEventParamDirectObject),
+                    EventParamType(typeEventHotKeyID),
+                    nil,
+                    MemoryLayout<EventHotKeyID>.size,
+                    nil,
+                    &firing
+                )
+                guard read == noErr else { return noErr }
+                guard
+                    firing.signature == owner.signature,
+                    firing.id == owner.identifierNumber
+                else { return noErr }
+
                 // The Carbon handler runs on the main run loop, but the compiler cannot know
                 // that from a C callback, so the hop is made explicit.
                 MainActor.assumeIsolated {
