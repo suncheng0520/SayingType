@@ -12,7 +12,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-if ! command -v swift-format >/dev/null 2>&1 && [ ! -x "$(xcode-select -p)/usr/bin/swift-format" ]; then
+# Asks `swift format` itself rather than looking for the binary, because where it lives
+# differs: the Command Line Tools put it in usr/bin, Xcode (as on the CI runner) inside
+# Toolchains/XcodeDefault.xctoolchain, where the old path check could not see it.
+if ! swift format --version >/dev/null 2>&1; then
     echo "swift-format not found in the active toolchain" >&2
     exit 1
 fi

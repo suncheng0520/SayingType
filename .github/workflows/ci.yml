@@ -42,7 +42,7 @@ jobs:
           source Scripts/env.sh
           output=$(swift run sayingtype correct \
             --profile writing \
-            --dictionaries global books people ai projects/camus \
+            --dictionaries global,books,people,ai,projects/camus \
             "我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。")
           expected="我昨天讀《奧德賽》和《鼠疫》，我覺得卡繆對「荒謬」的處理跟《異鄉人》有點不同。"
           echo "got:      $output"
