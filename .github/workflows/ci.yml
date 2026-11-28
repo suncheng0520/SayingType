@@ -5,15 +5,24 @@ on:
     branches: [main]
   pull_request:
 
+# The Xcode 27 image, with 27.2 selected, because that is the Swift 6.4 the project is
+# developed on. macos-15 ships Swift 6.1, whose concurrency checker rejects code 6.4
+# accepts and whose swift-format cannot read this repository's .swift-format, so lint
+# there would be checking against a different formatter than the one contributors run.
 jobs:
   test:
     name: Build and test
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
 
+      - name: Select Xcode 27.2
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+
       - name: Show toolchain
-        run: swift --version
+        run: |
+          swift --version
+          swift format --version
 
       # The SWIFTPM_CUSTOM_LIBS_DIR workaround is for a specific broken Command Line Tools
       # install and is not needed here. Scripts/env.sh only exports it when the patched
@@ -34,13 +43,24 @@ jobs:
 
   acceptance-cli:
     name: Acceptance case through the CLI
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
-      - name: Correct the acceptance sentence
+
+      - name: Select Xcode 27.2
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+
+      # Built in its own step and run directly rather than through `swift run`, so a
+      # failure says whether it was the build or the binary.
+      - name: Build the CLI
         run: |
           source Scripts/env.sh
-          output=$(swift run sayingtype correct \
+          swift build --product sayingtype
+          echo "SAYINGTYPE=$(swift build --show-bin-path)/sayingtype" >> "$GITHUB_ENV"
+
+      - name: Correct the acceptance sentence
+        run: |
+          output=$("$SAYINGTYPE" correct \
             --profile writing \
             --dictionaries global,books,people,ai,projects/camus \
             "我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。")
@@ -48,3 +68,12 @@ jobs:
           echo "got:      $output"
           echo "expected: $expected"
           [ "$output" = "$expected" ]
+
+      - name: Show crash reports
+        if: failure()
+        run: |
+          ls -la ~/Library/Logs/DiagnosticReports/ || true
+          for report in ~/Library/Logs/DiagnosticReports/sayingtype*; do
+            [ -e "$report" ] && head -c 6000 "$report"
+          done
+          true
