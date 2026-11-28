@@ -119,7 +119,7 @@ public actor AppleSpeechEngine: TranscriptionEngine {
         let result = try await Self.run(
             UncheckedBox(value: request as SFSpeechRecognitionRequest),
             on: UncheckedBox(value: recogniser)
-        )
+        ).value
         return try Self.transcript(
             from: result,
             language: language,
@@ -139,7 +139,7 @@ public actor AppleSpeechEngine: TranscriptionEngine {
         let result = try await Self.run(
             UncheckedBox(value: request as SFSpeechRecognitionRequest),
             on: UncheckedBox(value: recogniser)
-        )
+        ).value
         return try Self.transcript(
             from: result,
             language: language,
@@ -163,10 +163,14 @@ public actor AppleSpeechEngine: TranscriptionEngine {
     }
 
     /// Bridges the callback API to async, resuming exactly once.
+    ///
+    /// The result comes back boxed because it crosses from this nonisolated function into
+    /// the actor. Swift 6.4 accepts the bare `SFSpeechRecognitionResult`; 6.1, which the CI
+    /// runner ships, rejects it as non-Sendable.
     private static func run(
         _ request: UncheckedBox<SFSpeechRecognitionRequest>,
         on recogniser: UncheckedBox<SFSpeechRecognizer>
-    ) async throws -> SFSpeechRecognitionResult {
+    ) async throws -> UncheckedBox<SFSpeechRecognitionResult> {
         let box = ResumeOnce()
         return try await withCheckedThrowingContinuation { continuation in
             recogniser.value.recognitionTask(with: request.value) { result, error in
@@ -176,7 +180,7 @@ public actor AppleSpeechEngine: TranscriptionEngine {
                 }
                 guard let result, result.isFinal else { return }
                 let carried = UncheckedBox(value: result)
-                box.finish { continuation.resume(returning: carried.value) }
+                box.finish { continuation.resume(returning: carried) }
             }
         }
     }
