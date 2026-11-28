@@ -84,7 +84,7 @@ public actor WhisperKitEngine: TranscriptionEngine {
                 load: true,
                 download: true
             )
-            boxed = UncheckedBox(value: try await WhisperKit(configuration))
+            boxed = try await Self.load(configuration)
             currentState = .ready
             progress(1)
         } catch {
@@ -132,6 +132,17 @@ public actor WhisperKitEngine: TranscriptionEngine {
     }
 
     // MARK: - Private
+
+    /// Boxes the engine before it leaves the nonisolated initialiser.
+    ///
+    /// Swift 6.4 accepts `UncheckedBox(value: try await WhisperKit(configuration))` written
+    /// inside the actor; 6.1, which the CI runner ships, rejects the unboxed `WhisperKit`
+    /// crossing into it.
+    private static func load(_ configuration: WhisperKitConfig) async throws
+        -> UncheckedBox<WhisperKit>
+    {
+        UncheckedBox(value: try await WhisperKit(configuration))
+    }
 
     private func readyEngine() throws -> UncheckedBox<WhisperKit> {
         guard let boxed else { throw TranscriptionError.notPrepared }
