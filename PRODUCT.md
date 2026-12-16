@@ -185,7 +185,7 @@ Working today:
   file.wav` runs an audio file through the whole pipeline.
 - Phonetic matching for entries marked `phonetic`, on by default, with matches that do not
   clear its guards offered as suggestions rather than written.
-- 205 tests in 24 suites pass. Acceptance cases 001 and 002 both pass.
+- 211 tests in 25 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

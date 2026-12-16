@@ -135,9 +135,19 @@ public actor WhisperKitEngine: TranscriptionEngine {
         }
     }
 
+    /// The shortest recording handed to WhisperKit, in seconds.
+    ///
+    /// WhisperKit does not decode the last second of a clip (`windowClipTime`), which keeps
+    /// a long recording from ending in an invented sentence, and so a clip under a second
+    /// is never decoded at all. Synthesised "一二三", "測試", "你好" and "喂喂", each between
+    /// 0.7 and 0.9 s, all came back empty; "測試一二三" at 1.4 s did not. A person testing
+    /// the app says exactly that kind of thing first. See `AudioPadding`.
+    static let minimumSeconds = 2.0
+
     public func transcribe(audio: [Float], context: RecognitionContext) async throws -> Transcript {
         let engine = try readyEngine()
         let started = ProcessInfo.processInfo.systemUptime
+        let audio = AudioPadding.padded(audio, toAtLeast: Self.minimumSeconds)
         let chunking = Self.chunking(
             forSeconds: Double(audio.count) / 16000,
             allowed: usesVoiceActivityChunking
@@ -154,26 +164,17 @@ public actor WhisperKitEngine: TranscriptionEngine {
         )
     }
 
+    /// A file goes through the same path as a recording made in memory, so that a short
+    /// one is lengthened and a long one chunked by the same rules.
     public func transcribe(audioFile: URL, context: RecognitionContext) async throws -> Transcript {
-        let engine = try readyEngine()
-        let started = ProcessInfo.processInfo.systemUptime
-        let results = try await decodeTwiceIfSilenced(context: context, engine: engine.value) {
-            // This overload does not throw; a failure arrives as a nil entry.
-            let results = await engine.value.transcribe(
-                audioPaths: [audioFile.path],
-                decodeOptions: $0
-            )
-            guard let first = results.first, let unwrapped = first else {
-                throw TranscriptionError.underlying(
-                    "could not read \(audioFile.lastPathComponent)")
-            }
-            return unwrapped
+        let samples: [Float]
+        do {
+            samples = try AudioProcessor.loadAudioAsFloatArray(fromPath: audioFile.path)
+        } catch {
+            throw TranscriptionError.underlying(
+                "could not read \(audioFile.lastPathComponent): \(error)")
         }
-        return try transcript(
-            from: results,
-            context: context,
-            elapsed: ProcessInfo.processInfo.systemUptime - started
-        )
+        return try await transcribe(audio: samples, context: context)
     }
 
     // MARK: - Private

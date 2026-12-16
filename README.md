@@ -52,7 +52,7 @@ Built and working today:
   engines and models tried.
 - `sayingtype bench-record` and `sayingtype bench`, which record you reading sentences and
   score every engine on your own voice.
-- 205 tests in 24 suites pass. Acceptance cases 001 and 002 both pass.
+- 211 tests in 25 suites pass. Acceptance cases 001 and 002 both pass.
 
 Not built yet:
 

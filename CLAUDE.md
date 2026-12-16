@@ -25,7 +25,7 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-16)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end. The menu-bar app exists and dictates. 167 core tests in 20 suites and 38
+run end to end. The menu-bar app exists and dictates. 173 core tests in 21 suites and 38
 platform tests in 4 pass.
 
 Built and covered by tests:

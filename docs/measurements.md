@@ -1099,6 +1099,32 @@ recordings.
 Not measured: a cough, a keyboard, a second voice across the room, another microphone or
 another speaker. The gate was set on one voice and may sit in the wrong place for the next.
 
+### A recording under a second came back as nothing
+
+Reported by the first person to try the app, who said "一二三" into it and got no text.
+WhisperKit leaves the last second of a clip undecoded (`windowClipTime`), so that a long
+recording does not end in an invented sentence. A clip shorter than that margin is therefore
+never decoded at all, and the result is empty with nothing to say why.
+
+Synthesised with the system voice, default model:
+
+| said | length | before | after padding to 2 s |
+|---|---|---|---|
+| 一二三 | 0.94 s | nothing | `123。` |
+| 測試 | 0.77 s | nothing | `測試。` |
+| 喂喂 | 0.72 s | nothing | `喂喂，。` |
+| 你好 | 0.69 s | nothing | `你好。` |
+| 測試一二三 | 1.40 s | `測試123。` | `測試123。` |
+
+The engine now lengthens anything under two seconds with trailing silence. Whisper pads
+every clip to thirty seconds with silence before it listens, so the model is shown the same
+thing as before; only WhisperKit's bookkeeping changes. All six recordings with nothing said
+in them, and a 0.3 s burst of noise, still return nothing afterwards, for both models.
+
+A test phrase is the first thing anybody says to a dictation tool, and short answers such as
+好 and 對 are ordinary dictation. None of the fixtures was shorter than six seconds, which
+is why this was never seen.
+
 ### Where the model runs, and where it is kept
 
 Default model, median seconds a sentence, with the first-token threshold as it was:
