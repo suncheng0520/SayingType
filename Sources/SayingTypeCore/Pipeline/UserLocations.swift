@@ -31,4 +31,17 @@ public enum UserLocations {
     public static var benchmarkDirectory: URL {
         root.appendingPathComponent("bench", isDirectory: true)
     }
+
+    /// Recognition models, downloaded the first time each is used.
+    ///
+    /// Not personal, but several gigabytes, and the library that downloads them would
+    /// otherwise put them in `~/Documents/huggingface`. That is the wrong place twice over.
+    /// Reading the Documents folder is something macOS asks permission for, per program, so
+    /// a model one program downloaded there can be unreadable to the next: on this machine a
+    /// model fetched earlier could no longer be opened, with an error about a metadata file
+    /// that could be neither read nor removed. And a person's Documents folder is theirs,
+    /// not somewhere a tool should leave two gigabytes without saying so.
+    public static var modelsDirectory: URL {
+        root.appendingPathComponent("models", isDirectory: true)
+    }
 }
