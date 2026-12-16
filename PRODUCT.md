@@ -53,8 +53,8 @@ Look at the two `跟` in that sentence. The first becomes `和`. The second stay
 that replaces `跟` with `和` everywhere looks like tidying and is actually an opinion about
 your sentence, because the second `跟` joins a verb phrase to a title rather than two items
 in a list. The rule that fires here is structural: it applies only when `跟` sits between
-two dictionary terms of the same category. This is why the system carries text with its
-provenance attached rather than a plain string.
+two book titles. This is why the system carries text with its provenance attached rather
+than a plain string.
 
 A second case, `002-asr-phonetic-errors.yaml`, is taken verbatim from a real recognition
 run. Its expected output leaves `獨` as `獨` even though the speaker said `讀`: no
@@ -136,7 +136,7 @@ A profile decides which rules apply on top of the always-on defaults. There are 
 
 The concrete difference between writing and coding is punctuation width. In writing,
 half-width punctuation between Chinese characters becomes full-width, and `跟` between two
-same-category dictionary terms becomes `和`. In coding, the punctuation rules are switched
+book titles becomes `和`. In coding, the punctuation rules are switched
 off, because `，` and `。` are syntax errors in every language you are likely to dictate
 into. Chat sits close to the default but leaves sentence-final periods alone, since a
 trailing full stop reads as curt in Chinese chat.

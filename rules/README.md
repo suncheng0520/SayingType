@@ -34,8 +34,8 @@ A rule that replaces 跟 with 和 wherever it appears looks like tidying and is 
 opinion about the user's sentence. It breaks the second clause, where 跟 joins a verb phrase
 to a title rather than joining two items in a list.
 
-The distinguishing feature is structural. The first 跟 sits between two dictionary spans of
-the same category, two book titles. The second does not. This is the reason the pipeline
+The distinguishing feature is structural. The first 跟 sits between two dictionary spans
+that are both book titles. The second does not. This is the reason the pipeline
 carries annotated text with spans rather than a plain string, and the reason rules can match
 on the category of a neighbouring span.
 

@@ -64,12 +64,14 @@ public struct NeighbourCondition: Sendable, Codable, Hashable {
 public struct RuleConditions: Sendable, Codable, Hashable {
     public var left: NeighbourCondition?
     public var right: NeighbourCondition?
-    /// The match must sit between two dictionary spans that share a category.
+    /// The match must sit between two dictionary spans that share a category, whichever
+    /// category that is.
     ///
-    /// This is the general form of the constraint the project's first acceptance case is
-    /// built around: `跟` joining two book titles becomes `和`, while `跟` joining a verb
-    /// phrase to a title stays as it is. Expressing it as "same category" rather than
-    /// "category books" keeps the rule from having to be rewritten for every category.
+    /// No shipped rule uses this any more. The conjunction rule the first acceptance case is
+    /// built around did, and it rewrote `跟` between any two places, people or tools once a
+    /// person's own dictionary supplied hundreds of same-category terms, so that rule now
+    /// names `books` on both sides with `left` and `right` instead. The condition stays for
+    /// rule files that want the general form, and because the schema only grows.
     public var betweenSameCategorySpans: Bool?
 
     public init(

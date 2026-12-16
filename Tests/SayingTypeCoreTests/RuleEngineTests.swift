@@ -192,10 +192,8 @@ struct RuleApplicationTests {
         #expect(result.rendered.contains("《奧德賽》跟《鼠疫》"))
     }
 
-    @Test("the rule generalises past books to any shared category")
-    func conjunctionGeneralises() throws {
-        // Written as "same category" rather than "category books" so it does not have to be
-        // rewritten for every category that gains entries later.
+    /// Two tools, which share a category exactly as two titles do.
+    private func twoToolsJoinedByGen() throws -> AnnotatedText {
         let dictionary = try DictionaryLoader.load(
             yaml: """
                 ai:
@@ -206,8 +204,43 @@ struct RuleApplicationTests {
                 """,
             from: URL(fileURLWithPath: "ai.yaml")
         )
-        let resolved = try DictionaryResolver(dictionary: dictionary).resolve("我用歐拉馬跟Comfy UI")
+        return try DictionaryResolver(dictionary: dictionary).resolve("我用歐拉馬跟Comfy UI")
+    }
+
+    @Test("跟 between two terms that are not book titles is left alone")
+    func conjunctionIsLimitedToBookTitles() throws {
+        // The rule used to fire here. With a person's own dictionary of several hundred
+        // terms that stopped being the rare case, and in speech 跟 and 和 are the same word.
+        let result = try engine(profile: "writing").apply(twoToolsJoinedByGen())
+        #expect(result.rendered == "我用Ollama跟ComfyUI")
+    }
+
+    @Test("a title next to a term of another category is not a list of titles")
+    func conjunctionNeedsATitleOnBothSides() throws {
+        let dictionary = try DictionaryLoader.load(
+            names: ["books", "people"],
+            in: dictionaryDirectory
+        )
+        let resolved = try DictionaryResolver(dictionary: dictionary).resolve("我把鼠疫跟卡繆放在一起讀")
         let result = try engine(profile: "writing").apply(resolved)
+        #expect(result.rendered == "我把《鼠疫》跟卡繆放在一起讀")
+    }
+
+    @Test("the same-category condition still works for a rule file that asks for it")
+    func sameCategoryConditionStillWorks() throws {
+        // No shipped rule uses it now, and the schema only grows, so it keeps its own test.
+        let rules = try RuleLoader.load(
+            yaml: """
+                rules:
+                  - id: test.same-category
+                    match: { literal: "跟" }
+                    replace: "和"
+                    when:
+                      betweenSameCategorySpans: true
+                """,
+            from: URL(fileURLWithPath: "test.yaml")
+        )
+        let result = try RuleEngine(ruleSet: rules).apply(twoToolsJoinedByGen())
         #expect(result.rendered == "我用Ollama和ComfyUI")
     }
 }

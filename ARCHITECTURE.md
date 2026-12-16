@@ -364,7 +364,7 @@ Han detection uses `scalar.properties.isIdeographic` rather than a hand-written 
 range. The obvious `U+4E00...U+9FFF` misses `〇`, all of Extension A, and the whole
 supplementary plane, and the symptom would be rules quietly not firing.
 
-### Why betweenSameCategorySpans exists
+### The conjunction rule, and why rules read spans
 
 The first acceptance case is built around a trap. The user says:
 
@@ -376,11 +376,19 @@ and the expected output turns the first `跟` into `和` while leaving the secon
 A global replacement of `跟` with `和` looks like tidying and is actually an opinion about the
 user's sentence: the second `跟` joins a verb phrase to a title, not two items in a list.
 
-The distinguishing feature is structural. The first `跟` sits between two dictionary spans of
-the same category. The condition is written as "same category" rather than "category books"
-so that it does not have to be rewritten for every category that gains entries later, and
-there is a test proving it generalises to `ai` entries. This single condition is the reason
-the pipeline carries annotated text at all.
+The distinguishing feature is structural. The first `跟` sits between two dictionary spans
+that are both book titles, and the second does not. This single condition is the reason the
+pipeline carries annotated text at all.
+
+The rule was first written as "same category" rather than "category books", so that it would
+not have to be rewritten for every category that gained entries, with a test proving it
+generalised to `ai` entries. That was the wrong generalisation, and it took a real dictionary
+to show it. With fifty shipped entries the rule almost never fired outside the acceptance
+case. Once a person's own dictionary supplied several hundred terms, any two places, people
+or tools joined by `跟` had it rewritten, in sentences where nothing was being listed and
+where the two words are interchangeable in speech. The user's decision (2026-12-16) was that
+only book titles get this treatment, so the shipped rule names `books` on both sides.
+`betweenSameCategorySpans` stays in the schema, tested, and no shipped rule uses it.
 
 ### Idempotence
 

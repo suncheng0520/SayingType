@@ -1,9 +1,15 @@
 # Prose. Layers on top of default.yaml.
 
 rules:
-  - id: conjunction.between-same-category-titles
-    description: "跟 joining two terms of the same category reads as 和 in writing"
+  # Book titles only, and on purpose. This used to fire between any two dictionary terms that
+  # shared a category, which was harmless with fifty shipped entries and wrong with a
+  # person's own dictionary of several hundred: every pair of places, people or tools they
+  # named had its 跟 rewritten, and in speech the two words are interchangeable. Between two
+  # titles 和 is the list being written down; anywhere else it is the speaker's word.
+  - id: conjunction.between-book-titles
+    description: "跟 joining two book titles reads as 和 in writing"
     match: { literal: "跟" }
     replace: "和"
     when:
-      betweenSameCategorySpans: true
+      left: { category: books }
+      right: { category: books }

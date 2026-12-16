@@ -229,7 +229,7 @@ Nothing else may change: no author names, no background on the works, no rewordi
 
 1. Three title substitutions from the `books` dictionary. 卡繆 is already canonical and stays untouched.
 2. 荒謬 → 「荒謬」 needs an entry that is **not** in the example dictionary (for example a `concepts` category in a project dictionary). The test fixture must ship it.
-3. Only the first 跟 becomes 和. A global 跟→和 replacement fails the test because the second 跟 (跟《異鄉人》有點不同) must stay. The rule is structural: normalize 跟 to 和 only when it joins two dictionary spans of the same category. This is why rules see spans, not strings.
+3. Only the first 跟 becomes 和. A global 跟→和 replacement fails the test because the second 跟 (跟《異鄉人》有點不同) must stay. The rule is structural: normalize 跟 to 和 only when it joins two book titles, meaning two dictionary spans whose category is `books`. It was "any shared category" until a personal dictionary of several hundred terms made it fire between any two places, people or tools. This is why rules see spans, not strings.
 4. Existing punctuation (，。) is preserved, not regenerated.
 5. Running the pipeline on its own output must be a no-op (idempotence).
 

@@ -100,7 +100,7 @@ $ swift run sayingtype correct --profile writing --explain "我昨天讀奧德�
 我昨天讀《奧德賽》和《鼠疫》，我覺得卡繆對「荒謬」的處理跟《異鄉人》有點不同。
 
   奧德賽 -> 《奧德賽》   [dictionary: books]
-  跟 -> 和   [rule: conjunction.between-same-category-titles]
+  跟 -> 和   [rule: conjunction.between-book-titles]
   鼠疫 -> 《鼠疫》   [dictionary: books]
   荒謬 -> 「荒謬」   [dictionary: concepts]
   異鄉人 -> 《異鄉人》   [dictionary: books]
