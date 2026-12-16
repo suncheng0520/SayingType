@@ -16,7 +16,10 @@ struct SayingType: AsyncParsableCommand {
             what the dictionary and rules do to a sentence.
             """,
         version: SayingTypeCore.version,
-        subcommands: [Correct.self, Transcribe.self, Listen.self, Permissions_.self]
+        subcommands: [
+            Correct.self, Transcribe.self, Listen.self, Permissions_.self,
+            ImportVocabulary.self, BenchRecord.self, Bench.self,
+        ]
     )
 }
 
@@ -71,6 +74,31 @@ struct PipelineOptions: ParsableArguments {
     @Flag(name: .long, help: "Turn off pronunciation matching, including its suggestions.")
     var noPhonetic = false
 
+    @Option(
+        name: .long,
+        help: """
+            Path to your own dictionary directory, loaded last so it wins. Defaults to \
+            ~/Library/Application Support/SayingType/dictionary.
+            """
+    )
+    var userDictionaryPath: String?
+
+    @Flag(name: .long, help: "Use only the shipped dictionaries, ignoring your own.")
+    var noUserDictionary = false
+
+    /// The personal dictionary to merge last, if any.
+    ///
+    /// An explicit `--dictionaries` list asks for exactly those files, which is how an
+    /// acceptance case is reproduced from the command line; adding whatever the person
+    /// running it has collected would make the same command print different text on
+    /// different machines. So the personal directory joins only the default, load-everything
+    /// case, unless it is named outright.
+    var userDictionaryDirectory: URL? {
+        if noUserDictionary { return nil }
+        if let userDictionaryPath { return URL(fileURLWithPath: userDictionaryPath) }
+        return dictionaryNames.isEmpty ? UserLocations.dictionaryDirectory : nil
+    }
+
     /// Splits the comma-separated list, tolerating spaces after commas.
     var dictionaryNames: [String] {
         dictionaries
@@ -90,7 +118,9 @@ struct PipelineOptions: ParsableArguments {
             dictionaries: dictionaryNames,
             dictionaryDirectory: Configuration.directory(
                 named: "dictionary", override: dictionaryPath),
-            ruleDirectory: Configuration.directory(named: "rules", override: rulesPath)
+            ruleDirectory: Configuration.directory(named: "rules", override: rulesPath),
+            userDictionaryDirectory: userDictionaryDirectory,
+            phonetics: !noPhonetic
         )
     }
 }

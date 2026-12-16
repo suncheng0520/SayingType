@@ -357,7 +357,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 ///
 /// Inside a packaged app they live in the bundle's Resources. During development the
 /// executable runs straight out of `.build`, so the repository copies are used instead.
-/// User-level overrides in Application Support come later, with the settings interface.
+/// A person's own dictionaries in Application Support are merged on top of either.
 enum Configuration {
     static func loadPipeline(mode: Mode, profile: String) throws -> Pipeline {
         try Pipeline.load(
@@ -365,7 +365,8 @@ enum Configuration {
             profile: profile,
             dictionaries: [],
             dictionaryDirectory: directory(named: "dictionary"),
-            ruleDirectory: directory(named: "rules")
+            ruleDirectory: directory(named: "rules"),
+            userDictionaryDirectory: UserLocations.dictionaryDirectory
         )
     }
 

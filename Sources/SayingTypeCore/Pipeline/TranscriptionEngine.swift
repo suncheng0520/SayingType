@@ -113,9 +113,15 @@ public enum TranscriptionError: Error, CustomStringConvertible {
 ///
 /// The prompt is bounded, so a dictionary of any size cannot simply be poured into it. That
 /// constraint is what turns per-app and per-project vocabulary from a nicety into a real
-/// feature: something has to decide what matters right now. This first version takes the
-/// highest-precedence entries, which means `projects/` wins over the topic files and those
-/// win over `global.yaml`, exactly as the load order intends.
+/// feature: something has to decide what matters right now.
+///
+/// While everything fits, everything goes in, highest precedence first: `projects/` before
+/// the topic files and those before `global.yaml`, as the load order intends. Once it does
+/// not fit, the terms recognition is known to get wrong go first, most often misheard at the
+/// top. An alias is a record of exactly that: somebody said the term and something else was
+/// written. A term with no aliases has never been seen to fail, so it is the one to leave
+/// out. A personal dictionary of several hundred names made this necessary; by precedence
+/// alone the prompt would hold whichever thirty happened to be listed last.
 public struct ContextEngine: Sendable {
     /// Roughly how many decoder tokens one term costs. Measured at 37 tokens for seven
     /// mixed Chinese and Latin terms plus separators.
@@ -147,17 +153,39 @@ public struct ContextEngine: Sendable {
         // The spoken form, not the canonical one: the prompt models what the user will say,
         // and people do not pronounce 《》 or 「」. See DictionaryEntry.spokenForm.
         var seen = Set<String>()
-        let chosen = dictionary.entries
+        let candidates = dictionary.entries
             .reversed()
-            .map(\.spokenForm)
-            .filter { seen.insert($0).inserted }
-            .prefix(termLimit)
+            .filter { seen.insert($0.spokenForm).inserted }
+        let chosen: [String]
+        if candidates.count <= termLimit {
+            chosen = candidates.map(\.spokenForm)
+        } else {
+            chosen = candidates.enumerated()
+                .sorted { left, right in
+                    let leftCount = Self.timesMisheard(left.element)
+                    let rightCount = Self.timesMisheard(right.element)
+                    // The position breaks ties, which keeps precedence order among equals
+                    // and makes the choice the same on every run.
+                    return leftCount != rightCount
+                        ? leftCount > rightCount : left.offset < right.offset
+                }
+                .prefix(termLimit)
+                .map(\.element.spokenForm)
+        }
         return RecognitionContext(
-            vocabulary: Array(chosen),
+            vocabulary: chosen,
             language: language,
             profile: profile,
             appBundleID: appBundleID
         )
+    }
+
+    /// How many distinct wrong forms are on record for a term.
+    ///
+    /// The spoken form does not count. `奧德賽` is an alias of `《奧德賽》` because that is
+    /// how the title is said, not because recognition got it wrong.
+    static func timesMisheard(_ entry: DictionaryEntry) -> Int {
+        Set(entry.aliases).subtracting([entry.canonical, entry.spokenForm]).count
     }
 
     /// The prompt string handed to the engine. Separated by the Chinese enumeration comma,

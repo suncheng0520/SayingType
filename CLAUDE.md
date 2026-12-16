@@ -32,8 +32,10 @@ Built and covered by tests:
   `replace` throwing rather than by convention
 - `DictionaryResolver`, exact longest-match, idempotent, annotating canonical terms so rules
   see the same structure however the user phrased something
-- `ScriptNormalizer`, ICU Simplified to Traditional, verified not to damage text that is
-  already Traditional
+- `ScriptNormalizer`, ICU Simplified to Traditional. It does rewrite some text that is
+  already Traditional (沉默 to 沈默, 干擾 to 乾擾; `docs/measurements.md` section 22). Dictionary
+  terms are protected from that; ordinary words are not yet, and the fix waits on real
+  recordings
 - `RuleEngine`, YAML rules with span-aware conditions, profiles default/writing/coding/chat
 - `Pipeline`, script then dictionary then rules, with modes raw/correct/polish
 - `TranscriptionEngine` and `WhisperKitEngine`, including vocabulary prompt biasing
@@ -90,6 +92,9 @@ swift build                                       # all targets
 ./Scripts/make-fixture-audio.sh                   # regenerate the synthesised audio fixtures
 swift run sayingtype correct --profile writing "raw text"   # text pipeline, no audio
 swift run sayingtype transcribe path/to/audio.wav           # full pipeline from a file
+swift run sayingtype import-vocabulary --terms a.yaml --corrections b.yaml   # personal dictionary
+swift run sayingtype bench-record                           # record yourself reading sentences
+swift run sayingtype bench --details                        # compare engines on those recordings
 ```
 
 Use `./Scripts/test.sh`, not `swift test` directly. An incremental `swift test` on this
@@ -131,6 +136,13 @@ docs/                         # measurements.md (the evidence base), backlog.md
 Hard rule: everything between ASR output and cursor insertion lives in `SayingTypeCore` and
 runs under `./Scripts/test.sh` with no audio, no GUI, no permissions and no network. The app
 and the CLI are thin shells around it.
+
+**Personal data never goes in this repository, which is public.** One person's own
+dictionary lives in `~/Library/Application Support/SayingType/dictionary/` and their bench
+recordings in `.../SayingType/bench/` (`UserLocations`). The personal dictionary is merged
+after the shipped ones, so it wins; the app and the CLI pass it in, and tests never do. Do
+not copy terms, names or corrections from those files into code, tests, fixtures or docs:
+invent neutral examples instead.
 
 `dictionary/` and `rules/` stay at the repository root as user-facing configuration rather
 than becoming SwiftPM resources, because SwiftPM resources must live inside a target

@@ -860,3 +860,71 @@ at the tenth of eighteen items. Both times the tell was the same — the result 
 
 A phrase that recurs identically in every sentence, counted, is a better instrument than a
 per-sentence marker the model is free to spell two ways.
+
+---
+
+## 22. Script conversion rewrites text that was already Traditional
+
+Found on 2026-12-16 while checking an import of real corrections, not by looking for it. One
+of 84 imported aliases never applied, and one canonical term came out differently on a second
+pass. Both traced to the stage before the dictionary.
+
+Section 13 concluded that conversion is safe on already-Traditional text. It tested eleven
+words built on the classic one-to-many pairs, and ICU does handle those. It is not true in
+general. 313 words that are already correct Taiwan Traditional, each built on a character
+that is also the Simplified form of something else, were put through `Simplified-Traditional`.
+39 came back changed.
+
+| what was said | what conversion wrote | |
+|---|---|---|
+| 沉默, 沉重, 沉思, 沉澱 | 沈默, 沈重, 沈思, 沈澱 | wrong in Taiwan usage: 沈 is the surname |
+| 干擾 | 乾擾 | not a word |
+| 寒舍, 農舍, 舍監 | 寒捨, 農捨, 捨監 | not words; 宿舍 and 校舍 survive |
+| 老么 | 老麼 | not a word |
+| 了解, 公布, 宣布, 欲望, 借口, 厘清 | 瞭解, 公佈, 宣佈, 慾望, 藉口, 釐清 | a valid variant, but not what was said |
+| 内, 户, 税, 脱, 温 | 內, 戶, 稅, 脫, 溫 | correct: these are not Taiwan forms |
+
+Through the whole pipeline, `他很沉默也不想干擾別人` comes out `他很沈默也不想乾擾別人`.
+Every engine is affected equally, because this happens after recognition.
+
+### Why it is not simply fixed here
+
+The obvious repair is to convert a character only when it is not a standard Traditional
+character, taking Big5 as the standard. That fails the other way. The characters ICU gets
+wrong are valid in both scripts, and so are many of the commonest Simplified ones: 么, 后, 里,
+几, 干, 面, 只, 万 and 与 are all in Big5. Gating on "the sentence contains at least one
+unmistakably Simplified character" was tried against eighteen short Simplified sentences and
+left six of them unconverted, among them `什么`, `怎么了`, `那么好` and `里面有什么`.
+
+So there are two error classes pulling against each other, and which is commoner depends on
+how often this user's engine emits Simplified text at all. That is a question for real
+recordings, which is what `sayingtype bench` is for: its starter sentences include 沉默,
+干擾, 了解 and 公布 on purpose. No rule was changed on a guess.
+
+### What was changed
+
+Dictionary terms no longer depend on the answer. `TermDictionary` now indexes each form both
+as written and as conversion would leave it, so a term or alias is found either way, and a
+form somebody wrote always outranks a derived one. After that: 84 of 84 imported corrections
+apply, the result is stable on a second pass, and 382 of 382 listed terms come through
+exactly as written.
+
+What remains is ordinary words that are in no dictionary, which is most of them.
+
+### The instrument
+
+`sayingtype bench-record` records a person reading a list of sentences and keeps each
+sentence beside its recording. `sayingtype bench` runs every recording through each engine by
+the same array API the app uses, after one unmeasured call so that load-time costs are not
+charged to the first sentence, and reports character error rate before and after the
+dictionary, exact sentences, median and slowest latency, and speed. Punctuation, spacing and
+case are not counted; numerals are, so sentences with numbers are best left out, for the
+reason section 21 gives.
+
+Checked against the synthesised fixtures with `openai_whisper-base`: 21.9% recognised, 15.6%
+corrected, 0.48 s median, reproducing the errors section 10 records for that model. The
+built-in recogniser cannot be scored this way. A bare executable has no
+`NSSpeechRecognitionUsageDescription`, and macOS answers a request without one by killing the
+process, which is how the first bench run ended. The engine now refuses to ask in that case,
+so the other engines are still compared.
+

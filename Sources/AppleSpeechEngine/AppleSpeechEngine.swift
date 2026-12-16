@@ -38,6 +38,7 @@ public actor AppleSpeechEngine: TranscriptionEngine {
 
     public enum EngineError: Error, CustomStringConvertible {
         case notAuthorised(SFSpeechRecognizerAuthorizationStatus)
+        case cannotAskFromHere
         case unsupportedLanguage(String)
         case onDeviceUnavailable(String)
         case recognitionFailed(String)
@@ -47,6 +48,12 @@ public actor AppleSpeechEngine: TranscriptionEngine {
             switch self {
             case .notAuthorised(let status):
                 "speech recognition is not authorised (status \(status.rawValue))"
+            case .cannotAskFromHere:
+                """
+                macOS has not been asked whether this program may use speech recognition, \
+                and a command-line program cannot ask. The built-in engine works from \
+                SayingType.app only
+                """
             case .unsupportedLanguage(let language):
                 "macOS has no speech recogniser for \(language)"
             case .onDeviceUnavailable(let language):
@@ -78,7 +85,7 @@ public actor AppleSpeechEngine: TranscriptionEngine {
 
     public func prepare(progress: @Sendable @escaping (Double) -> Void) async throws {
         progress(0)
-        let status = await Self.authorise()
+        let status = try await Self.authorise()
         guard status == .authorized else { throw EngineError.notAuthorised(status) }
 
         progress(0.5)
@@ -95,9 +102,16 @@ public actor AppleSpeechEngine: TranscriptionEngine {
         progress(1)
     }
 
-    private static func authorise() async -> SFSpeechRecognizerAuthorizationStatus {
+    private static func authorise() async throws -> SFSpeechRecognizerAuthorizationStatus {
         let current = SFSpeechRecognizer.authorizationStatus()
         guard current == .notDetermined else { return current }
+        // Asking without a usage description is not refused, it is fatal: macOS kills the
+        // process with SIGABRT inside `requestAuthorization`, and nothing here can catch
+        // that. The app's Info.plist carries the description. A bare executable such as the
+        // command-line tool has none, so there the question must not be put at all. Measured:
+        // `sayingtype bench` died on its first engine and never reached the others.
+        guard Bundle.main.object(forInfoDictionaryKey: "NSSpeechRecognitionUsageDescription") != nil
+        else { throw EngineError.cannotAskFromHere }
         return await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }

@@ -29,3 +29,11 @@ its own output must not produce `《《奧德賽》》`.
 
 Aliases marked `# observed` were produced by a real WhisperKit run on synthesised Taiwanese
 Mandarin audio, not guessed.
+
+## Your own terms
+
+These files ship to everyone, so they hold only what is right for everyone. Your own terms go
+in `~/Library/Application Support/SayingType/dictionary/`, in exactly this format. That
+directory is loaded last, files in name order, so your entry wins over a shipped one and a
+later file of yours wins over an earlier one. `sayingtype correct --no-user-dictionary` shows
+what the shipped dictionaries do on their own.

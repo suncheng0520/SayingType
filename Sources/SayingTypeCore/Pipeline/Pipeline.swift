@@ -69,18 +69,28 @@ public struct Pipeline: Sendable {
     ///   has to clear every guard in `PhoneticMatcher.decide`. Anything that does not clear
     ///   them becomes a suggestion rather than an edit. Turning this off removes the
     ///   suggestions too, which is why it is not the default.
+    /// - Parameter userDictionaryDirectory: one person's own dictionaries, merged last so
+    ///   that they win over the shipped ones. Nil, the default, loads none, which is what
+    ///   keeps tests and fixtures independent of whoever happens to run them. A directory
+    ///   that does not exist is not an error: most people will not have one.
     public static func load(
         mode: Mode,
         profile: String,
         dictionaries: [String],
         dictionaryDirectory: URL,
         ruleDirectory: URL,
+        userDictionaryDirectory: URL? = nil,
         phonetics: Bool = true
     ) throws -> Pipeline {
-        let dictionary =
+        var dictionary =
             dictionaries.isEmpty
             ? try DictionaryLoader.loadDirectory(dictionaryDirectory)
             : try DictionaryLoader.load(names: dictionaries, in: dictionaryDirectory)
+        if let userDictionaryDirectory,
+            FileManager.default.fileExists(atPath: userDictionaryDirectory.path)
+        {
+            dictionary.merge(try DictionaryLoader.loadDirectory(userDictionaryDirectory))
+        }
         let rules = try RuleLoader.load(profile: profile, in: ruleDirectory)
         return Pipeline(
             mode: mode,

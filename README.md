@@ -118,6 +118,13 @@ books:
   - canonical: "《鼠疫》"
     aliases:
       - "鼠疫"
+Your own vocabulary does not belong in a public repository: it names the people you know.
+It lives in `~/Library/Application Support/SayingType/dictionary/`, in the same format, and
+is loaded after everything above, so on a conflict your spelling wins. If you already keep a
+list of terms and a list of corrections somewhere else, `sayingtype import-vocabulary --terms
+terms.yaml --corrections corrections.yaml` converts them, and can be run again whenever they
+change.
+
     match: exact      # 鼠疫 collides with 數億 / 樹葉; never match this one by sound
     note: "Camus, La Peste"
 ```

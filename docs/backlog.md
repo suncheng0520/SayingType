@@ -179,6 +179,27 @@ The counterpart to never applying an uncertain match silently. Without this surf
 matches are simply lost.
 **27. Dictionary editing in the app** `area:dict`
 
+**27a. A personal dictionary outside the repository** `area:dict` **done**
+`~/Library/Application Support/SayingType/dictionary/`, merged last so it wins, readable only
+by its owner. `sayingtype import-vocabulary` fills it from a flat list of terms and a list of
+from/to corrections, and can be re-run. A hand-written file beside the imported one is never
+overwritten. Context-bound corrections, which are regular expressions over the sentence, are
+counted and not imported: they need a personal rules layer that does not exist yet.
+
+**27b. Script conversion damages ordinary Traditional words** `area:core`
+Measured in section 22: 沉默 becomes 沈默, 干擾 becomes 乾擾. Dictionary terms are protected;
+everything else is not. Needs real recordings to choose a rule, because the simple gate
+breaks short Simplified sentences instead.
+
+**27c. Score the built-in recogniser** `area:app`
+`sayingtype bench` cannot: a bare executable may not ask for speech recognition. Needs the
+bench to run under the app's identity.
+
+**27d. Which terms go in the decoder prompt** `area:core` **partly done**
+The prompt holds about thirty terms and a personal dictionary holds hundreds. When they do
+not all fit, terms with recorded misrecognitions now go first, most-misheard at the top. Not
+yet measured against real speech, and not yet aware of the frontmost application.
+
 ---
 
 ## M5 — Polish mode
