@@ -420,13 +420,25 @@ stated reason rather than as a convenience: the only reference lives in the acto
 handed out solely inside that actor's own methods, and the actor serialises them. Storing a
 `WhisperKit` anywhere else breaks that argument.
 
-The default model is `openai_whisper-small`, chosen on measurement rather than on published
-benchmarks. With vocabulary biasing it produced essentially correct Traditional Chinese and
-loaded in 23 seconds at 477 MB. The quantised large-v3-turbo, at 627 MB, returned empty
-output whenever prompt tokens were supplied, took 139 seconds to load, emitted almost
-entirely Simplified text, and carried no punctuation at all. Benchmarks that do not exercise
-prompt biasing rank these the other way round. Test any model with biasing on before offering
-it in the interface.
+The default model is `openai_whisper-large-v3-v20240930`, OpenAI's large-v3-turbo,
+unquantised, 1.5 GB. It replaced `openai_whisper-small` once there was a real voice to
+measure on: 15.8% of characters wrong against 27.1%, at 0.83 s a sentence against 0.58 s.
+`small` had been chosen on synthesised speech, where it did better than the quantised turbo.
+That comparison was not wrong, but it was the wrong one: it measured a different build of the
+model on a voice nobody has. Choose models with `sayingtype bench`, on recordings of the
+person who will use it. `docs/measurements.md` section 24 has the figures.
+
+Three things about how the engine is run come from the same measurements:
+
+- **Silence must come back as nothing.** WhisperKit's first-token threshold is the only thing
+  that achieves it; its no-speech probability read zero for everything. But the threshold
+  also swallows real sentences whose first word is uncertain, which a prompt makes likelier.
+  So the gate is set per model from measurement, and a recording that comes back empty with
+  a prompt is decoded once more without one.
+- **The encoder runs on the GPU**, the decoder on the Neural Engine. Faster than the other
+  three arrangements on the one machine measured.
+- **Models live in SayingType's own folder** and are loaded from disk without asking the
+  network first. `ModelStore` in the core does the looking, so it is tested.
 
 Language is `"zh"`. `"zh-TW"` yields empty output; it is not a valid Whisper language code.
 Traditional output is achieved by the script normaliser, not by this field.
@@ -437,7 +449,7 @@ Traditional output is achieved by the script normaliser, not by this field.
 happen inside the engine, where the tokenizer is:
 
 ```swift
-let prompt = ContextEngine.promptText(for: context.vocabulary)
+let prompt = ContextEngine.promptText(for: context)
 let tokens = tokenizer
     .encode(text: " " + prompt)
     .filter { $0 < tokenizer.specialTokens.specialTokenBegin }
@@ -450,7 +462,18 @@ Special tokens are filtered out because letting one into the prompt derails deco
 are joined with the Chinese enumeration comma `、`, which is how such a list would actually be
 written, so it sits naturally in the model's prior rather than looking like markup.
 
-It works. On the technical-vocabulary fixture, `openai_whisper-small` without the prompt
+**How much vocabulary to send is the engine's decision**, stated as
+`TranscriptionEngine.vocabularyTokenBudget`, because the price differs between engines by an
+order of magnitude. A Whisper decoder reads its prompt a token at a time on every sentence:
+five terms cost a quarter of a second on the default model and thirty cost three quarters.
+On a real voice with a personal dictionary of several hundred terms, of which the prompt can
+hold the thirty misheard most often, that bought no measurable accuracy, so WhisperKit asks
+for none. What it always sends is one sentence written the way the output should look,
+`ContextEngine.styleExample(for:)`, which is what makes the model punctuate. An engine that
+takes a list of strings to listen for, as the system recogniser does, keeps the full budget.
+
+When the dictionary is small enough to send whole, the terms do work, and this is the
+evidence. On the technical-vocabulary fixture, `openai_whisper-small` without the prompt
 returned `我在用Alema跑本地模型,也是過Whisper, Fit跟Comfy UI。` and with it returned
 `我在用Ollama跑本地模型,也是過WhisperKit跟ComfyUI。` With biasing on, everything left for the
 pipeline to fix is formatting, which is exactly the division of labour the architecture

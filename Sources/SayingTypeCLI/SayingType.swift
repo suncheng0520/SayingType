@@ -181,16 +181,22 @@ struct Transcribe: AsyncParsableCommand {
     @OptionGroup var options: PipelineOptions
 
     @Option(name: .long, help: "WhisperKit model name.")
-    var model = "openai_whisper-small"
+    var model = WhisperKitEngine.defaultModel
 
-    @Flag(name: .long, help: "Do not bias the decoder with dictionary terms.")
+    @Flag(
+        name: .long,
+        help: "Send the recogniser no prompt: no dictionary terms, no style example."
+    )
     var noVocabulary = false
 
     @Option(
         name: .long,
-        help: "Decoder tokens the vocabulary prompt may use. Whisper's whole context is 448."
+        help: """
+            Decoder tokens of dictionary terms to send. Defaults to what the engine asks \
+            for, which for Whisper is none: each term costs time on every sentence.
+            """
     )
-    var vocabularyTokens: Int = ContextEngine.tokenBudget
+    var vocabularyTokens: Int?
 
     @Flag(
         name: .long,
@@ -215,15 +221,6 @@ struct Transcribe: AsyncParsableCommand {
 
         let pipeline = try options.makePipeline()
 
-        // The Context Engine chooses which dictionary terms are worth decoder prompt tokens.
-        let context =
-            noVocabulary
-            ? RecognitionContext(language: "zh", profile: options.profile)
-            : ContextEngine(
-                dictionary: pipeline.resolver.dictionary,
-                tokenBudget: vocabularyTokens
-            ).makeContext(profile: options.profile)
-
         let engine: any TranscriptionEngine =
             model == "apple-speech"
             ? AppleSpeechEngine(language: "zh-TW")
@@ -232,6 +229,16 @@ struct Transcribe: AsyncParsableCommand {
                 usesVoiceActivityChunking: !noChunking,
                 temperatureFallbackCount: fallbacks
             )
+
+        // The Context Engine chooses which dictionary terms are worth decoder prompt tokens,
+        // within what the engine says it can afford.
+        let context =
+            noVocabulary
+            ? RecognitionContext(language: "zh", profile: options.profile)
+            : ContextEngine(
+                dictionary: pipeline.resolver.dictionary,
+                tokenBudget: vocabularyTokens ?? engine.vocabularyTokenBudget
+            ).makeContext(profile: options.profile)
         note("loading \(model)...")
         let loadStarted = ProcessInfo.processInfo.systemUptime
         try await engine.prepare { _ in }
@@ -322,7 +329,7 @@ struct Listen: AsyncParsableCommand {
     var seconds: Double = 5
 
     @Option(name: .long, help: "WhisperKit model name.")
-    var model = "openai_whisper-small"
+    var model = WhisperKitEngine.defaultModel
 
     @Flag(name: .long, help: "Do not bias the decoder with dictionary terms.")
     var noVocabulary = false
@@ -340,15 +347,17 @@ struct Listen: AsyncParsableCommand {
         }
 
         let pipeline = try options.makePipeline()
-        let context =
-            noVocabulary
-            ? RecognitionContext(language: "zh", profile: options.profile)
-            : ContextEngine(dictionary: pipeline.resolver.dictionary)
-                .makeContext(profile: options.profile)
 
         // Load the model first. It takes tens of seconds cold, and making the user speak
         // into a microphone that is not listening yet would be a poor way to find that out.
         let engine = WhisperKitEngine(model: model)
+        let context =
+            noVocabulary
+            ? RecognitionContext(language: "zh", profile: options.profile)
+            : ContextEngine(
+                dictionary: pipeline.resolver.dictionary,
+                tokenBudget: engine.vocabularyTokenBudget
+            ).makeContext(profile: options.profile)
         note("loading \(model)...")
         try await engine.prepare { _ in }
 

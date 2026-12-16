@@ -103,7 +103,12 @@ It does two jobs, and the less obvious one matters more. After recognition it su
 canonical forms for aliases. Before recognition it tells the recogniser which words to
 expect. The second job is why the dictionary pays back more than anything else here.
 
-Measured on this project's fixtures with `openai_whisper-small`:
+Measured on this project's fixtures with `openai_whisper-small`, where the dictionary is small
+enough to send to the recogniser whole. With a personal dictionary of several hundred terms
+only a fraction fits, each term costs time on every sentence, and on a real voice the
+fraction that fit bought nothing measurable; so by default the second job is now left to
+engines that can do it cheaply, and Whisper is sent a style sentence instead. See
+`docs/measurements.md` section 24.
 
 ```
 truth            我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。
@@ -180,7 +185,7 @@ Working today:
   file.wav` runs an audio file through the whole pipeline.
 - Phonetic matching for entries marked `phonetic`, on by default, with matches that do not
   clear its guards offered as suggestions rather than written.
-- 105 tests in 12 suites pass. Acceptance cases 001 and 002 both pass.
+- 205 tests in 24 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

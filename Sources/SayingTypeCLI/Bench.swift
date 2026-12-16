@@ -176,10 +176,22 @@ struct Bench: AsyncParsableCommand {
         name: .long,
         help: "Comma-separated engines: WhisperKit model names, or apple-speech."
     )
-    var models = "openai_whisper-base,openai_whisper-small,openai_whisper-large-v3_947MB"
+    var models = "\(WhisperKitEngine.defaultModel),openai_whisper-small"
 
-    @Flag(name: .long, help: "Do not bias the decoder with dictionary terms.")
+    @Flag(
+        name: .long,
+        help: "Send the recogniser no prompt: no dictionary terms, no style example."
+    )
     var noVocabulary = false
+
+    @Option(
+        name: .long,
+        help: """
+            Decoder tokens of dictionary terms to send. Defaults to what each engine asks \
+            for, which for Whisper is none: each term costs time on every sentence.
+            """
+    )
+    var vocabularyTokens: Int?
 
     @Flag(name: .long, help: "Print every sentence an engine did not get exactly right.")
     var details = false
@@ -212,16 +224,8 @@ struct Bench: AsyncParsableCommand {
         let pipeline = try options.makePipeline()
         let rawPipeline = Pipeline(
             mode: .raw, resolver: pipeline.resolver, ruleEngine: pipeline.ruleEngine)
-        let context =
-            noVocabulary
-            ? RecognitionContext(language: "zh", profile: options.profile)
-            : ContextEngine(dictionary: pipeline.resolver.dictionary)
-                .makeContext(profile: options.profile)
-
         let names = models.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-        note(
-            "\(samples.count) recordings, \(context.vocabulary.count) dictionary terms in the prompt"
-        )
+        note("\(samples.count) recordings")
 
         var rows: [Row] = []
         for name in names where !name.isEmpty {
@@ -230,6 +234,16 @@ struct Bench: AsyncParsableCommand {
                 name == "apple-speech"
                 ? AppleSpeechEngine(language: "zh-TW")
                 : WhisperKitEngine(model: name)
+            // Each engine gets the vocabulary it asks for, as it would in the app, unless
+            // a budget was given to compare them on equal terms.
+            let context =
+                noVocabulary
+                ? RecognitionContext(language: "zh", profile: options.profile)
+                : ContextEngine(
+                    dictionary: pipeline.resolver.dictionary,
+                    tokenBudget: vocabularyTokens ?? engine.vocabularyTokenBudget
+                ).makeContext(profile: options.profile)
+            note("  \(context.vocabulary.count) dictionary terms in the prompt")
             let loadStarted = ProcessInfo.processInfo.systemUptime
             do {
                 try await engine.prepare { _ in }

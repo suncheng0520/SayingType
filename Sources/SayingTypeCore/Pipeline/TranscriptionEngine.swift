@@ -2,13 +2,20 @@ import Foundation
 
 /// What the Context Engine knows before recognition starts.
 ///
-/// The vocabulary is not a hint. Measured on this project's fixtures, feeding dictionary
-/// terms to the decoder recovered every proper-noun error that the same model got wrong
-/// without them, including ones no post-hoc correction could have fixed. It costs about
-/// 0.08 s. See `docs/measurements.md`.
+/// Two measurements pull in different directions here, and both are true. On this project's
+/// synthesised fixtures, with a small model and a handful of terms, feeding dictionary terms
+/// to the decoder recovered every proper-noun error the same model made without them, for
+/// about 0.08 s. On a real voice, with a large model and a personal dictionary that fills
+/// the budget, thirty terms cost 0.7 s a sentence and changed the error rate by less than
+/// twenty-five sentences can resolve. So how much vocabulary to send is the engine's call,
+/// not a constant: see `TranscriptionEngine.vocabularyTokenBudget` and
+/// `docs/measurements.md` section 24.
 public struct RecognitionContext: Sendable, Hashable {
     /// Canonical forms to bias the decoder toward, already trimmed to the prompt budget.
     public var vocabulary: [String]
+    /// A sentence written the way the output should look, for engines that imitate what
+    /// precedes the audio. See `ContextEngine.styleExample(for:)`.
+    public var styleExample: String?
     /// Whisper language code. Note that `zh-TW` produces empty output and `zh` is correct;
     /// Traditional Chinese is achieved by the script normaliser, not by this field.
     public var language: String
@@ -19,11 +26,13 @@ public struct RecognitionContext: Sendable, Hashable {
 
     public init(
         vocabulary: [String] = [],
+        styleExample: String? = nil,
         language: String = "zh",
         profile: String = "writing",
         appBundleID: String? = nil
     ) {
         self.vocabulary = vocabulary
+        self.styleExample = styleExample
         self.language = language
         self.profile = profile
         self.appBundleID = appBundleID
@@ -73,13 +82,22 @@ public enum EngineState: Sendable, Hashable {
 /// The seam that lets WhisperKit be replaced later by whisper.cpp, Qwen3-ASR or a cloud
 /// engine without anything upstream noticing.
 ///
-/// Deliberately narrow. Audio in, text out, plus the vocabulary bias, because that is the
-/// one input measurement showed to matter more than anything else available here.
+/// Deliberately narrow. Audio in, text out, plus a context saying what to expect and how
+/// the output should look. On synthesised fixtures that context mattered more than anything
+/// else available here; `RecognitionContext` says where it stops paying.
 public protocol TranscriptionEngine: Sendable {
     /// Shown in the interface and recorded in logs.
     var identifier: String { get }
 
     var state: EngineState { get async }
+
+    /// How many decoder tokens of vocabulary this engine should be sent.
+    ///
+    /// The engine's to say, because the price differs by an order of magnitude between
+    /// engines. One that takes a list of strings to listen for pays nothing for a long list.
+    /// A Whisper decoder reads its prompt one token at a time, before the first word of the
+    /// answer, on every sentence. Zero means send none.
+    var vocabularyTokenBudget: Int { get }
 
     /// Downloads and loads whatever the engine needs.
     ///
@@ -93,6 +111,11 @@ public protocol TranscriptionEngine: Sendable {
 
     /// Convenience for a file on disk, for the CLI and for fixtures.
     func transcribe(audioFile: URL, context: RecognitionContext) async throws -> Transcript
+}
+
+extension TranscriptionEngine {
+    /// A full budget, for engines that do not pay per term.
+    public var vocabularyTokenBudget: Int { ContextEngine.tokenBudget }
 }
 
 public enum TranscriptionError: Error, CustomStringConvertible {
@@ -144,7 +167,11 @@ public struct ContextEngine: Sendable {
         self.tokenBudget = tokenBudget
     }
 
-    public var termLimit: Int { max(1, tokenBudget / Self.tokensPerTerm) }
+    /// How many terms fit. Zero when the budget is zero, which is how an engine that finds
+    /// vocabulary too expensive asks for none; any smaller positive budget still sends one.
+    public var termLimit: Int {
+        tokenBudget <= 0 ? 0 : max(1, tokenBudget / Self.tokensPerTerm)
+    }
 
     public func makeContext(
         profile: String = "writing",
@@ -174,6 +201,7 @@ public struct ContextEngine: Sendable {
         }
         return RecognitionContext(
             vocabulary: chosen,
+            styleExample: Self.styleExample(for: language),
             language: language,
             profile: profile,
             appBundleID: appBundleID
@@ -193,5 +221,58 @@ public struct ContextEngine: Sendable {
     /// model's prior rather than looking like markup.
     public static func promptText(for vocabulary: [String]) -> String {
         vocabulary.joined(separator: "、")
+    }
+
+    /// A sentence written the way dictated text should come out, or nil for a language this
+    /// has not been worked out for.
+    ///
+    /// Whisper continues from its prompt in the prompt's own style. Given nothing, the large
+    /// model wrote a real voice's sentences with no punctuation at all. Given this one
+    /// sentence it put 。 at the end and commas at the pauses, for about 0.2 s a sentence.
+    /// Punctuation is not something a later layer can restore: where a speaker paused is in
+    /// the audio, not in the text.
+    ///
+    /// It says what it is rather than being a sample of somebody's conversation, because
+    /// whatever a prompt says is also what Whisper is most likely to invent over silence. An
+    /// engine that sends this must drop a transcript that merely repeats it; see
+    /// `withoutEcho(of:in:)`.
+    public static func styleExample(for language: String) -> String? {
+        language == "zh" ? "以下是一段繁體中文的口述，包含標點符號。" : nil
+    }
+
+    /// The whole prompt for an engine that imitates what precedes the audio: the vocabulary
+    /// first, then the style example, so that the last thing before the answer is a finished
+    /// sentence rather than a list.
+    public static func promptText(for context: RecognitionContext) -> String {
+        var parts: [String] = []
+        if !context.vocabulary.isEmpty {
+            parts.append(promptText(for: context.vocabulary) + "。")
+        }
+        if let style = context.styleExample, !style.isEmpty { parts.append(style) }
+        return parts.joined()
+    }
+
+    /// Removes the style example from the front of a transcript that repeats it.
+    ///
+    /// Over silence or noise a Whisper model can return its own prompt as if it had been
+    /// said. Nobody dictates this sentence, so a transcript that is it, or begins with it,
+    /// was not heard. Only the leading position is checked: that is where an echo appears,
+    /// and anywhere else the words would have to have been spoken. Punctuation, spacing and
+    /// case are ignored in the comparison, since an echo is rarely letter-perfect there.
+    public static func withoutEcho(of context: RecognitionContext, in text: String) -> String {
+        guard let style = context.styleExample else { return text }
+        let echoed = CharacterErrorRate.normalise(style)
+        guard !echoed.isEmpty else { return text }
+        var remaining = Substring(text)
+        var matched = 0
+        while matched < echoed.count, let character = remaining.first {
+            remaining = remaining.dropFirst()
+            let folded = CharacterErrorRate.normalise(String(character))
+            if folded.isEmpty { continue }
+            guard folded.count == 1, folded[0] == echoed[matched] else { return text }
+            matched += 1
+        }
+        guard matched == echoed.count else { return text }
+        return String(remaining.drop { !($0.isLetter || $0.isNumber) })
     }
 }

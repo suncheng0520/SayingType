@@ -960,3 +960,172 @@ Two things about the switch itself that cost time:
   to the Xcode license agreements` and exits. Accepting it needs an administrator password.
 - Xcode 27.3 with only the macOS platform is 3.8 GB on disk. The adoption script had warned
   of roughly 40 GB, which was a guess and was wrong by an order of magnitude.
+
+---
+
+## 24. Engines on a real voice
+
+2026-12-16. The first measurements in this file made on a person rather than on synthesised
+speech: 25 sentences read once by one speaker of Taiwan Mandarin, about a third of them with
+English technical terms mixed in, 157 seconds and 506 scored characters in all, recorded with
+`sayingtype bench-record`. M4 Pro, 64 GB, macOS 27.3. "Corrected" is after the speaker's own
+dictionary and the writing rules. The recordings and the dictionary are that person's and are
+not in the repository.
+
+One reading of 25 sentences resolves little. A point is five characters, and the same
+configuration run twice with a different prompt moved by two points, so differences under
+about two points here are not findings.
+
+### The floor is the reader, not the engine
+
+Taking the best engine on each sentence still leaves 55 of 506 characters wrong, 10.9%. Three
+sentences in which the speaker restarted or repeated a phrase account for 27 of those, and
+every engine wrote the repetition down. Most of the rest are words added, dropped or changed
+in the reading, and a few are errors all the engines share, such as an English product name
+heard as a commoner English word. So the figures below overstate every engine's error by up
+to eleven points, equally, and the gaps between engines mean more than the levels do. The
+fix belongs in the recordings: a sentence file should say what was said.
+
+Section 22's words came back as predicted. Whisper's output had 沉默, 干擾, 了解 and 公布
+rewritten as 沈默, 乾擾, 瞭解 and 公佈; Qwen3-ASR's had three of the four, 干擾 surviving.
+
+### What else is on the machine
+
+Run from Python packages and model files already present, with nothing downloaded and
+nothing added to the repository, then scored with this project's own `CharacterErrorRate`
+and pipeline so the numbers are comparable with `sayingtype bench`.
+
+| engine | recognised | corrected | exact | median |
+|---|---|---|---|---|
+| Whisper large-v3-turbo, MLX, 16-bit float | 17.0% | 16.4% | 3/25 | 0.42 s |
+| the same, 30 dictionary terms as a prompt | 37.4% | 37.2% | 3/25 | 0.45 s |
+| Qwen3-ASR 1.7B, MLX, 8-bit | 17.2% | 16.4% | 6/25 | 0.24 s |
+| the same, 30 dictionary terms as context | 17.4% | 17.4% | 6/25 | 0.30 s |
+| FireRedASR2-AED, MLX | 19.4% | 19.2% | 3/25 | 0.61 s |
+| SeACo Paraformer, PyTorch on CPU | 23.9% | 23.9% | 0/25 | 0.85 s |
+| SenseVoice small, PyTorch on CPU | 25.3% | 24.5% | 3/25 | 0.63 s |
+
+Two engines lead and they fail differently. Qwen3-ASR punctuates by itself, is nearly twice
+as fast and gets twice as many sentences exactly right. On a personal name it came close
+enough for the dictionary to finish the job, where Whisper wrote unrelated words. Whisper
+kept `function` and `repo` where Qwen3-ASR wrote 方旋 and `report`. Qwen3-ASR takes its
+vocabulary as context for 0.06 s; Whisper pays for a prompt token by token.
+
+The 37% is one sentence. With the prompt, at temperature zero, the MLX decoder wrote one
+character of a name and then repeated the next about a hundred times. Leaving that sentence
+out, the prompt improved five sentences and worsened three.
+
+### WhisperKit, which is what the app runs
+
+| model | prompt | recognised | corrected | exact | median | slowest |
+|---|---|---|---|---|---|---|
+| large-v3-v20240930, 1.5 GB | style example | 16.4% | 15.8% | 2/25 | 0.83 s | 0.95 s |
+| the same | style example, 5 terms | 16.4% | 16.2% | 2/25 | 1.08 s | 1.18 s |
+| the same | style example, 10 terms | 16.2% | 16.0% | 2/25 | 1.31 s | 1.42 s |
+| the same | style example, 30 terms | 18.8% | 18.2% | 2/25 | 1.58 s | 1.65 s |
+| the same | none | 17.4% | 17.0% | 3/25 | 0.66 s | 0.83 s |
+| large-v3-v20240930_626MB | style example | 18.2% | 17.8% | 4/25 | 1.06 s | 1.18 s |
+| small, 477 MB | style example | 28.3% | 27.1% | 3/25 | 0.58 s | 2.02 s |
+| large-v3_947MB | 30 terms | 21.5% | 21.1% | 2/25 | 7.15 s | 7.44 s |
+| base, 146 MB | 30 terms | 64.6% | 64.6% | 0/25 | 0.42 s | 0.68 s |
+
+`large-v3-v20240930` is OpenAI's large-v3-turbo; WhisperKit's own `_turbo` suffix means
+something else. The last two rows were measured earlier the same day, before the changes
+below, on the Neural Engine. The 626 MB row was measured with the first-token threshold off.
+
+**The default model is now `large-v3-v20240930`.** `small` was the default on the strength of
+section 12, which was synthesised speech. On a voice it is eleven points worse for a quarter
+of a second saved, about five of those points being two sentences its silence gate swallows,
+described below. The full large-v3 is no more accurate than turbo and nine times slower:
+its decoder has 32 layers to turbo's 4, and a prompt token goes through all of them. The
+quantised turbo is slower than the unquantised one, not faster.
+
+**Vocabulary in the prompt costs a quarter of a second for five terms, three quarters for
+thirty, and bought nothing here.** Five, ten or thirty of the most-misheard terms left the
+error rate where it was or worse, and thirty nearly doubled the wait. Section 12 found the
+opposite, and both hold: there the dictionary was small enough to send whole, so every term
+spoken was in the prompt, and it cost 0.08 s.
+A personal dictionary of several hundred terms sends the thirty that are misheard most often,
+which are rarely the ones in the next sentence. On the synthesised acceptance recording the
+default model still hears 卡繆 as 卡妙 without the terms and correctly with five of them. So
+the budget is now each engine's to state, `TranscriptionEngine.vocabularyTokenBudget`, and
+WhisperKit's is zero; `--vocabulary-tokens` overrides it. Which terms to send, given what is
+on screen, is the Context Engine's real job and is not built.
+
+**A one-sentence style example makes the model punctuate.** The bench prints the sentences an
+engine got wrong. With no prompt the default model ended none of its 22 with a full stop and
+wrote no commas. With `以下是一段繁體中文的口述，包含標點符號。` before the audio it ended all
+23 with 。 and put commas at the pauses, for 0.17 s. Where a speaker paused is in the audio
+and not in the text, so no later layer can put this back.
+
+### Empty output, and what silence comes back as
+
+Section 12 recorded a quantised turbo model returning nothing whenever a prompt was supplied,
+and the conclusion drawn was that the model was at fault. That model was not retested. What
+was found today, on the unquantised one, is a mechanism that produces exactly that symptom.
+WhisperKit abandons a decode at the first token when that token's log probability is under
+-1.5, expecting a retry at a higher temperature to produce the text. Section 21 turned the
+retries off, so abandoning is all that happens. A prompt lowers the first token's
+probability, and with a one-sentence prompt one real sentence in 25 crossed the line and came
+back empty. With the threshold removed it came back whole.
+
+Turning the threshold off fixes that and breaks something worse. It is also the only thing
+that makes silence return nothing: the no-speech probability WhisperKit reports was 0.000 for
+every recording here, spoken or not. With it off, three seconds of digital silence came back
+as `请不吝点赞 订阅 转发 打赏支持明镜与点点栏目`, and two seconds of room tone, cut from the
+pauses in the same recordings, as `谢谢大家`.
+
+The first token's log probability, lowest to highest, with the threshold off:
+
+| | 25 spoken sentences | 6 recordings with nothing said |
+|---|---|---|
+| large-v3-v20240930, style example | -1.56 to -0.03 | -4.15 to -2.56 |
+| large-v3-v20240930, no prompt | lowest -1.44 | -3.37 to -2.26 |
+| small, style example | -2.24 to -0.07 | -2.76 to -1.81 |
+| small, no prompt | lowest -2.62 | -2.84 to -2.18 |
+
+The six are digital silence, white noise, a 120 Hz hum, and two, five and ten seconds of the
+room tone. For the default model there is a gap and -1.5 is not in it. For `small` there is
+no gap.
+
+What was done: the threshold stays, as the silence gate. For the default model it is -2.0,
+which lost no sentence and invented nothing on any of the six, with or without the prompt.
+Other models keep -1.5; `small` loses two sentences in 25 to it and would otherwise type
+`(字幕製作:…)` over room tone. And a recording that comes back empty with a prompt is decoded
+once more without one, at -1.5, so that speech a prompt cost is recovered, without its
+punctuation. With the default model at -2.0 that second attempt was never needed on these
+recordings.
+
+Not measured: a cough, a keyboard, a second voice across the room, another microphone or
+another speaker. The gate was set on one voice and may sit in the wrong place for the next.
+
+### Where the model runs, and where it is kept
+
+Default model, median seconds a sentence, with the first-token threshold as it was:
+
+| encoder | decoder | no prompt | 30 terms |
+|---|---|---|---|
+| Neural Engine | Neural Engine (WhisperKit's default) | 0.82 | 1.73 |
+| GPU | Neural Engine | 0.65 | 1.54 |
+| GPU | GPU | 0.67 | 1.88 |
+| Neural Engine | GPU | 0.90 | 2.11 |
+
+The encoder now runs on the GPU. One machine was measured.
+
+Models are kept in `~/Library/Application Support/SayingType/models` rather than the
+library's `~/Documents/huggingface`. A model fetched there earlier could not be loaded at
+all from a terminal: `Could not remove corrupted metadata file`, on a file the process could
+neither read nor delete, because macOS grants access to Documents per program. That model was
+the default.
+
+And a model already on disk is loaded without asking the hub for its file list first, which
+WhisperKit does whenever it is allowed to download. The app had been opening a connection on
+every launch, and could not start offline. Loading the default model from disk takes 0.7 s.
+
+### Not done
+
+- Qwen3-ASR is as accurate as the best Whisper here, twice as fast, punctuates and takes
+  vocabulary almost free. Running it in the app needs MLX for Swift, which is a dependency
+  and so a decision, not an implementation detail.
+- The built-in recogniser is still unscored, for the reason section 22 gives.
+- Nothing here transcribes while the person is still speaking.

@@ -179,12 +179,15 @@ One thing still needs a human: the bundle identifier is `dev.sayingtype.SayingTy
 is a placeholder. Settle it before the first build anyone else runs, because macOS keys
 Accessibility and Microphone grants to it and changing it later silently resets them.
 
-**The default model.** The code already defaults to `openai_whisper-small` on measured
-grounds. The human question is whether a 477 MB download and a 23 second first load are
-acceptable out of the box, or whether `openai_whisper-base`, at 146 MB and 11 seconds,
-should ship first with small as an upgrade. Recommended default: keep small, and spend the
-effort on download progress instead. Quantised large-v3-turbo is not an option: it returned
-empty output whenever prompt tokens were supplied, reproducibly, on both fixtures.
+**The default model.** Settled on 2026-12-16 by measurement on a real voice: OpenAI's
+large-v3-turbo, unquantised, 1.5 GB, which made about 40% fewer character errors than
+`openai_whisper-small` for a quarter of a second more per sentence. The human question that
+remains is the download: 1.5 GB with no progress shown, inside a load that gives up after
+five minutes. Download progress is now the thing to build. `docs/measurements.md` section 24.
+
+**Qwen3-ASR as a second engine.** Measured the same day at the same accuracy, twice the
+speed, with punctuation of its own and vocabulary biasing that is nearly free. It needs MLX
+for Swift, a new dependency, so it waits on a decision.
 
 **How aggressive pronunciation matching should be.** It is built and on by default, but the
 real control is per entry: a term must declare `match: phonetic`, and a silent substitution

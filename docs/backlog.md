@@ -78,21 +78,39 @@ Audio in, transcript out, plus the vocabulary bias. Nothing outside this target 
 WhisperKit.
 
 **10. Vocabulary biasing through `promptTokens`** `area:asr` **done**
-Measured to fix nearly every proper-noun error at a cost of about 0.08 s, so it is a
-first-class feature and not an optimisation. Needs a token budget policy, because the
-prompt cannot hold an unbounded dictionary.
+Measured to fix nearly every proper-noun error at a cost of about 0.08 s when the dictionary
+is small enough to send whole. With a large personal dictionary on a real voice it cost up to
+0.75 s a sentence and fixed nothing measurable (section 24), so each engine now states its
+own budget and WhisperKit's is zero.
 
 **11. Context Engine, first version** `area:core` **done**
 Choose profile and dictionaries, and select which canonical forms are worth the prompt
 budget. Per-app and per-project selection land later; the seam belongs here now.
 
-**12. Model management** `area:asr`
-Download with progress, cache location, and a first-run experience that accounts for Core ML
-specialisation taking minutes on a large model. Silence during that wait reads as a hang.
+**12. Model management** `area:asr` **partly done**
+The cache location is settled: SayingType's own folder, read from disk without contacting
+the network. Still missing: download progress, and a first run that does not give up. The
+default model is 1.5 GB and the app abandons a load after five minutes, which a slow
+connection will exceed with nothing on screen to say why.
 
-**13. Choose the default model** `area:asr` `kind:spike`
-Compare size, load time and accuracy with biasing enabled. Early evidence says biasing
-matters more than model size, so this must not be decided on unbiased numbers.
+**13. Choose the default model** `area:asr` `kind:spike` **done**
+OpenAI's large-v3-turbo, unquantised, on one person's real voice. Section 24.
+
+**13a. Qwen3-ASR engine** `area:asr` `kind:decision`
+As accurate as the best Whisper on the same recordings, twice as fast, punctuates, and takes
+vocabulary for almost nothing. Needs MLX for Swift, which is a new dependency.
+
+**13b. The silence gate was set on one voice** `area:asr`
+-2.0 on the first token for the default model, -1.5 for the rest. Not measured: a cough, a
+keyboard, another microphone, another speaker. `small` has no setting that both keeps
+silence silent and keeps every sentence.
+
+**13c. Transcribe while speaking** `area:asr`
+Nothing shows until the key is released.
+
+**13d. Bench sentences should say what was said** `area:asr`
+About eleven points of every engine's error on the first 25 recordings are the reader
+leaving the script. `bench` should make it easy to correct a sentence file after the fact.
 
 **14. `sayingtype transcribe` CLI subcommand** `area:asr` **done**
 Transcribes a file end to end through the whole pipeline.
@@ -197,8 +215,10 @@ bench to run under the app's identity.
 
 **27d. Which terms go in the decoder prompt** `area:core` **partly done**
 The prompt holds about thirty terms and a personal dictionary holds hundreds. When they do
-not all fit, terms with recorded misrecognitions now go first, most-misheard at the top. Not
-yet measured against real speech, and not yet aware of the frontmost application.
+not all fit, terms with recorded misrecognitions now go first, most-misheard at the top.
+Measured against real speech in section 24: the thirty misheard most often are rarely the
+ones in the next sentence, and sending them bought nothing. Selection has to know what is on
+screen before it is worth its cost to a Whisper decoder.
 
 ---
 

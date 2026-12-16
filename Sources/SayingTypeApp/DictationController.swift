@@ -33,17 +33,18 @@ final class DictationController {
     }
     /// Models offered in the menu, with what each costs.
     ///
-    /// `small` is the default on measurement rather than on reputation: on a 42-second
-    /// passage it made fewer character errors than large-v3 and loaded in a quarter of the
-    /// time. That was synthesised speech, which is cleaner and more even than a real voice,
-    /// so the ranking may differ for any given person, which is why the choice is offered
-    /// rather than fixed. Quantised large-v3-turbo is deliberately absent: it returns empty
-    /// output whenever a vocabulary prompt is supplied, reproducibly.
+    /// Large v3 turbo is the default on measurement: on a real voice it made a third fewer
+    /// character errors than `small` for a third of a second more per sentence. `small`
+    /// stays for machines where 1.5 GB or that third of a second is too much, and `base`
+    /// for the same reason again, though on the same voice it got most characters wrong.
+    /// The full large-v3 is gone: no more accurate than turbo and nine times slower.
+    /// `WhisperKitEngine.defaultModel` has the figures. One voice was measured, so the
+    /// ranking may differ for another, which is why the choice is offered rather than fixed.
     static let offeredModels: [(name: String, title: String)] = [
         (appleSpeech, "Apple 內建 · 繁體中文 · 不下載模型"),
-        ("openai_whisper-base", "Base · 146 MB · fastest"),
-        ("openai_whisper-small", "Small · 477 MB · recommended"),
-        ("openai_whisper-large-v3_947MB", "Large v3 · 947 MB · slow to load"),
+        (WhisperKitEngine.defaultModel, "Large v3 turbo · 1.5 GB · recommended"),
+        ("openai_whisper-small", "Small · 477 MB · lighter, less accurate"),
+        ("openai_whisper-base", "Base · 146 MB · fastest, least accurate"),
     ]
 
     /// Selects the system recogniser rather than a Whisper model.
@@ -484,8 +485,10 @@ final class DictationController {
 
         do {
             let pipeline = try currentPipeline()
-            let context = ContextEngine(dictionary: pipeline.resolver.dictionary)
-                .makeContext(profile: profile, appBundleID: target)
+            let context = ContextEngine(
+                dictionary: pipeline.resolver.dictionary,
+                tokenBudget: engine.vocabularyTokenBudget
+            ).makeContext(profile: profile, appBundleID: target)
             let transcript = try await engine.transcribe(audio: samples, context: context)
             let result = try pipeline.run(transcript.text)
             let text = result.rendered

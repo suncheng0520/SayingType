@@ -22,10 +22,11 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently three: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT). Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 notice as that licence requires. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-09-28)
+## Status (2026-12-16)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end. The menu-bar app exists as a skeleton. 105 tests in 12 suites pass.
+run end to end. The menu-bar app exists and dictates. 167 core tests in 20 suites and 38
+platform tests in 4 pass.
 
 Built and covered by tests:
 
@@ -39,8 +40,19 @@ Built and covered by tests:
   recordings
 - `RuleEngine`, YAML rules with span-aware conditions, profiles default/writing/coding/chat
 - `Pipeline`, script then dictionary then rules, with modes raw/correct/polish
-- `TranscriptionEngine` and `WhisperKitEngine`, including vocabulary prompt biasing
-- `ContextEngine`, choosing which dictionary terms are worth decoder prompt tokens
+- `TranscriptionEngine` and `WhisperKitEngine`. The engine itself has no tests, because it
+  cannot run without a model; what it decides is in `docs/measurements.md` section 24. The
+  default model is OpenAI's large-v3-turbo (`openai_whisper-large-v3-v20240930`, 1.5 GB),
+  chosen on a real voice. Each engine states how much vocabulary it wants in its prompt
+  (`vocabularyTokenBudget`); WhisperKit's is none, because terms cost time on every sentence
+  and bought nothing measurable. It sends one style sentence instead, which is what makes
+  the model punctuate. Silence returns nothing, by a first-token gate set per model
+- `ContextEngine`, choosing which dictionary terms are worth decoder prompt tokens, and the
+  style example
+- `ModelStore`: models live in `~/Library/Application Support/SayingType/models`, and one
+  that is already there is loaded without contacting the network
+- `sayingtype bench-record` and `sayingtype bench`, which score engines on a person's own
+  recordings. Run `bench` after any change to the engine; it is the only test the engine has
 - `PhoneticMatcher` and `Pinyin`, pronunciation matching behind per-entry opt-in and four
   further guards, producing a suggestion rather than an edit whenever any guard fails
 - `SayingType.app`, an AppKit menu-bar app with push-to-talk wired end to end: the
@@ -48,11 +60,13 @@ Built and covered by tests:
   insertion at the cursor with a pasteboard fallback. The default trigger is right Command
   held alone for 0.5 s and released to finish (`ModifierHoldPolicy`, `ModifierHoldMonitor`,
   a listen-only event tap); the Carbon chords remain in the menu as toggles. It builds, runs and stays resident.
-  The dictation path has never been exercised against real audio hardware, because Core
-  Audio refuses to start for a non-interactive process here
+  The user has held the key and recorded with it, and the same capture code made the 25
+  bench recordings. Whether the text then arrives at the cursor has not been confirmed
 
-Acceptance case 001 passes from text and end to end from audio. Case 002, whose input is the
-literal output of a real recognition run, passes too.
+Acceptance case 001 passes from text. From its synthesised audio it passes when dictionary
+terms are sent to the recogniser (`--vocabulary-tokens 60`) and not with the default of none,
+where one name is misheard. Case 002, whose input is the literal output of a real recognition
+run, passes too.
 
 Not built: Polish mode, and a settings interface.
 

@@ -44,10 +44,15 @@ Built and working today:
   fixed order. Modes `raw` and `correct`.
 - `sayingtype correct`, which runs the pipeline on a sentence with no audio involved.
 - `sayingtype transcribe`, which goes from an audio file through recognition and the whole
-  pipeline. It works end to end. Measured on the synthesised acceptance audio with
-  `openai_whisper-small`: 22.5 s cold model load, 1.07 s recognition for 6.6 s of audio,
-  19 dictionary terms sent to the decoder as a vocabulary prompt.
-- 105 tests in 12 suites pass. Acceptance cases 001 and 002 both pass.
+  pipeline. It works end to end. The default model is OpenAI's large-v3-turbo through
+  WhisperKit. Measured on one person's voice, 25 sentences: 15.8% of characters wrong after
+  correction, about eleven points of which are the reader leaving the script, at 0.83 s a
+  sentence with the model loaded. Silence comes back as nothing.
+  [docs/measurements.md](docs/measurements.md) section 24 has the comparison with the other
+  engines and models tried.
+- `sayingtype bench-record` and `sayingtype bench`, which record you reading sentences and
+  score every engine on your own voice.
+- 205 tests in 24 suites pass. Acceptance cases 001 and 002 both pass.
 
 Not built yet:
 
@@ -76,11 +81,17 @@ Then run the pipeline on text:
 swift run sayingtype correct --profile writing "我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。"
 ```
 
-Or from an audio file, which downloads `openai_whisper-small` on first use:
+Or from an audio file. The first use downloads the model, 1.5 GB, into
+`~/Library/Application Support/SayingType/models`; after that nothing touches the network.
 
 ```bash
 swift run sayingtype transcribe Tests/Fixtures/audio/acceptance-001.wav
 ```
+
+That recording is synthesised, and the model hears one name in it wrongly unless it is told
+which names to expect. `--vocabulary-tokens 60` sends it some dictionary terms, at a cost in
+time on every sentence; on a real voice with a large personal dictionary that cost bought
+nothing, so it is off unless asked for.
 
 ## Seeing what changed
 
