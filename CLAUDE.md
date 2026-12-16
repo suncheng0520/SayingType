@@ -40,9 +40,11 @@ Built and covered by tests:
 - `ContextEngine`, choosing which dictionary terms are worth decoder prompt tokens
 - `PhoneticMatcher` and `Pinyin`, pronunciation matching behind per-entry opt-in and four
   further guards, producing a suggestion rather than an edit whenever any guard fails
-- `SayingType.app`, an AppKit menu-bar app with push-to-talk wired end to end: Carbon
-  hotkey, `AVAudioEngine` capture resampled to 16 kHz, recognition, the text pipeline, and
-  insertion at the cursor with a pasteboard fallback. It builds, runs and stays resident.
+- `SayingType.app`, an AppKit menu-bar app with push-to-talk wired end to end: the
+  trigger, `AVAudioEngine` capture resampled to 16 kHz, recognition, the text pipeline, and
+  insertion at the cursor with a pasteboard fallback. The default trigger is right Command
+  held alone for 0.5 s and released to finish (`ModifierHoldPolicy`, `ModifierHoldMonitor`,
+  a listen-only event tap); the Carbon chords remain in the menu as toggles. It builds, runs and stays resident.
   The dictation path has never been exercised against real audio hardware, because Core
   Audio refuses to start for a non-interactive process here
 
@@ -53,8 +55,9 @@ Not built: Polish mode, and a settings interface.
 
 Untested rather than unbuilt: everything that needs a microphone or a focused text field.
 `afplay` cannot even play a system sound from this execution context, so the hold-and-speak
-path has to be checked by hand. `Scripts/make-app.sh` then `open build/SayingType.app`, and
-hold control-option-space.
+path has to be checked by hand. `CODESIGN_IDENTITY="Dictation Dev" ./Scripts/make-app.sh`
+then `open build/SayingType.app`, hold right Command until the indicator appears, speak, and
+let go.
 
 Phase-1 deliverables: `PRODUCT.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `AGENTS.md`,
 `docs/backlog.md`, the repository layout, the app skeleton, the WhisperKit proof of concept,
@@ -194,7 +197,7 @@ Local via Ollama. The prompt forbids adding, removing or reordering content. Dic
 - Insertion order: Accessibility API on the focused element, then fall back to pasteboard + ⌘V with the previous pasteboard contents restored. Synthesized keystrokes cannot type CJK reliably.
 - The app must be **non-sandboxed**: controlling other apps through Accessibility and posting synthesized input do not work under App Sandbox. Distribution is direct download or Homebrew cask, notarized, not the Mac App Store.
 - Permissions: Microphone, Accessibility (insertion and key monitoring), possibly Input Monitoring. Detect missing grants and explain them in the UI; never fail silently.
-- Push-to-talk needs both key-down and key-up. Carbon `RegisterEventHotKey` delivers both for modifier+key combos without any permission. Modifier-only keys (Fn, right ⌥) need a CGEvent tap plus Accessibility.
+- Push-to-talk needs both key-down and key-up. Carbon `RegisterEventHotKey` delivers both for modifier+key combos without any permission. Modifier-only keys need a CGEvent tap plus Accessibility; right Command is done this way, listen-only, and gets no keyboard events while Secure Input is on.
 
 ## Acceptance test 1 (Correct mode, writing profile)
 

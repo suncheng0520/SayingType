@@ -113,10 +113,19 @@ because they prompt for a password.
 
 **17. Global push-to-talk** `area:app` **done, untested on hardware**
 Carbon `RegisterEventHotKey`, which delivers both edges, works under any frontmost
-application and needs no permission. Default shortcut is control-option-space. Key repeat is
+application and needs no permission. Offered in the menu as toggles; the default trigger is
+now 17a. Key repeat is
 suppressed so a held key cannot start a second recording.
 
-**17a. Modifier-only push-to-talk** `area:app`
+**17a. Modifier-only push-to-talk** `area:app` **done, untested by hand**
+Right Command held alone for 0.5 s starts a recording and releasing it ends it; this is the
+default trigger. Any other key, modifier or click during the hold makes it a shortcut: before
+the threshold nothing starts, after it the recording is discarded. `ModifierHoldPolicy` holds
+those rules with 15 tests; `ModifierHoldMonitor` is the listen-only tap, verified installed
+and enabled in the running app through `CGGetEventTapList`. A lost key-up is caught by
+polling the key state. Without Accessibility the default chord stands in and the tap is
+retried every two seconds. Never driven by a real key press from this execution context.
+The original note follows.
 Holding right Option alone would be nicer than a chord, and Carbon cannot register it. Needs
 a `CGEventTap`, which needs Input Monitoring and can be disabled by the system under load,
 so it is a second mechanism rather than a replacement.
@@ -150,7 +159,8 @@ would move the insertion point away from the application the user was typing int
 **22. End-to-end in Cursor** `area:app` **needs a human**
 Hold the key, speak, release, corrected Traditional Chinese appears at the cursor. Every
 piece is written and the app runs, but the path has never been exercised against real
-hardware. Build with `./Scripts/make-app.sh`, open it, and hold control-option-space.
+hardware. Build with `./Scripts/make-app.sh`, open it, hold right Command until the indicator
+appears, speak, and let go.
 
 ---
 

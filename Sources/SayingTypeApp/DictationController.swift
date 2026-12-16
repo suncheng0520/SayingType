@@ -70,6 +70,9 @@ final class DictationController {
     var showsResults = true
 
     private let hotkey = PushToTalkHotkey(id: 1)
+    /// Watches for right Command held on its own. Separate from `hotkey` because Carbon
+    /// cannot register a bare modifier; see `ModifierHoldMonitor`.
+    private let holdMonitor = ModifierHoldMonitor()
     /// Registered only while recording, so Escape keeps its ordinary meaning the rest of the
     /// time. A dictation that has gone wrong — the wrong words, the wrong moment, a sentence
     /// abandoned halfway — should be droppable without putting anything on screen or on the
@@ -83,25 +86,59 @@ final class DictationController {
     private var levelTimer: Timer?
     private var policy = PushToTalkPolicy(style: .toggle)
 
-    /// The chord, changeable from the menu. Stored so it survives a relaunch, because a
-    /// shortcut someone had to pick again after every build is not a setting.
-    var shortcut: PushToTalkHotkey.Shortcut = .default {
+    /// What starts and ends a dictation.
+    enum Trigger: Equatable {
+        /// Hold right Command for half a second, speak, let go.
+        case holdRightCommand
+        /// A key with modifiers: press to start, press again to stop.
+        case chord(PushToTalkHotkey.Shortcut)
+    }
+
+    /// The triggers offered in the menu, the default first.
+    static let offeredTriggers: [(trigger: Trigger, title: String)] =
+        [(.holdRightCommand, "按住\(ModifierHoldMonitor.keyTitle)說話，放開結束")]
+        + PushToTalkHotkey.Shortcut.offered.map {
+            (.chord($0.shortcut), "\($0.title)・按一下開始，再按一下結束")
+        }
+
+    /// Changeable from the menu. Stored so it survives a relaunch, because a shortcut
+    /// someone had to pick again after every build is not a setting.
+    var trigger: Trigger = .holdRightCommand {
         didSet {
-            guard shortcut != oldValue else { return }
-            UserDefaults.standard.set(Int(shortcut.keyCode), forKey: "shortcut.keyCode")
-            UserDefaults.standard.set(Int(shortcut.modifiers), forKey: "shortcut.modifiers")
-            registerHotkey()
+            guard trigger != oldValue else { return }
+            let defaults = UserDefaults.standard
+            switch trigger {
+            case .holdRightCommand:
+                defaults.set("hold.rightCommand", forKey: "trigger.kind")
+            case .chord(let shortcut):
+                defaults.set("chord", forKey: "trigger.kind")
+                defaults.set(Int(shortcut.keyCode), forKey: "shortcut.keyCode")
+                defaults.set(Int(shortcut.modifiers), forKey: "shortcut.modifiers")
+            }
+            registerTrigger()
         }
     }
 
-    static func storedShortcut() -> PushToTalkHotkey.Shortcut {
+    /// Holding right Command unless a chord was chosen from the menu since this trigger
+    /// existed. A chord stored by an earlier build was only ever the fallback to a default
+    /// that has now changed, so it does not count as a choice.
+    static func storedTrigger() -> Trigger {
         let defaults = UserDefaults.standard
-        guard defaults.object(forKey: "shortcut.keyCode") != nil else { return .default }
-        return PushToTalkHotkey.Shortcut(
-            keyCode: UInt32(defaults.integer(forKey: "shortcut.keyCode")),
-            modifiers: UInt32(defaults.integer(forKey: "shortcut.modifiers"))
-        )
+        guard defaults.string(forKey: "trigger.kind") == "chord",
+            defaults.object(forKey: "shortcut.keyCode") != nil
+        else { return .holdRightCommand }
+        return .chord(
+            PushToTalkHotkey.Shortcut(
+                keyCode: UInt32(defaults.integer(forKey: "shortcut.keyCode")),
+                modifiers: UInt32(defaults.integer(forKey: "shortcut.modifiers"))
+            ))
     }
+
+    /// True while right Command is the chosen trigger but cannot be watched yet, because
+    /// Accessibility has not been granted. The default chord stands in until it is, so
+    /// there is never a moment when no key starts a dictation.
+    private(set) var isWaitingForHoldPermission = false
+    private var holdRetry: Timer?
     private var recordingStartedAt: TimeInterval = 0
     private var runawayTimer: Timer?
 
@@ -140,15 +177,30 @@ final class DictationController {
         }
     }
 
-    var shortcutDescription: String {
-        hotkey.shortcut?.description ?? PushToTalkHotkey.Shortcut.default.description
+    /// One line saying how to dictate with whichever trigger is live right now.
+    var triggerHint: String {
+        if holdMonitor.isRunning {
+            return "按住\(ModifierHoldMonitor.keyTitle)說話，放開結束"
+        }
+        let chord = hotkey.shortcut?.description ?? PushToTalkHotkey.Shortcut.default.description
+        if isWaitingForHoldPermission {
+            return "\(ModifierHoldMonitor.keyTitle)需要輔助使用權限，暫時用 \(chord)"
+        }
+        return "按 \(chord) 開始，再按一次結束"
+    }
+
+    /// How to end the recording in progress, for the indicator.
+    private var endingHint: String {
+        if holdMonitor.isRunning { return "放開\(ModifierHoldMonitor.keyTitle)結束" }
+        let chord = hotkey.shortcut?.description ?? PushToTalkHotkey.Shortcut.default.description
+        return "\(chord) 結束"
     }
 
     // MARK: - Lifecycle
 
     func start() {
-        shortcut = Self.storedShortcut()
-        registerHotkey()
+        trigger = Self.storedTrigger()
+        registerTrigger()
         guard !isFailed else { return }
         results.onOpenSettings = { Permissions.openSettings(for: .accessibility) }
         results.onInsertAgain = { text in
@@ -160,6 +212,9 @@ final class DictationController {
     }
 
     func stop() {
+        holdRetry?.invalidate()
+        holdRetry = nil
+        holdMonitor.stop()
         hotkey.unregister()
         cancelKey.unregister()
         policy.reset()
@@ -223,8 +278,55 @@ final class DictationController {
         return false
     }
 
-    private func registerHotkey() {
+    private func registerTrigger() {
         hotkey.unregister()
+        holdMonitor.stop()
+        holdRetry?.invalidate()
+        holdRetry = nil
+        isWaitingForHoldPermission = false
+
+        switch trigger {
+        case .chord(let shortcut):
+            registerChord(shortcut)
+        case .holdRightCommand:
+            guard !startHoldMonitor() else { return }
+            // Accessibility is granted in System Settings and the answer arrives whenever
+            // the person gets to it, so this is the normal state of a first launch rather
+            // than an error. The chord works without any permission and stands in; the
+            // retry picks the grant up without a relaunch.
+            isWaitingForHoldPermission = true
+            registerChord(.default)
+            holdRetry = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.state != .recording, self.startHoldMonitor() else {
+                        return
+                    }
+                    self.holdRetry?.invalidate()
+                    self.holdRetry = nil
+                    self.isWaitingForHoldPermission = false
+                    self.hotkey.unregister()
+                    self.policy.reset()
+                    // Nothing about `state` changed, but the menu describes the trigger.
+                    self.onStateChange?(self.state)
+                }
+            }
+        }
+    }
+
+    private func startHoldMonitor() -> Bool {
+        do {
+            try holdMonitor.start(
+                onStart: { [weak self] in self?.beginRecording() ?? false },
+                onStop: { [weak self] in self?.endRecording() },
+                onCancel: { [weak self] in self?.cancelRecording() }
+            )
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func registerChord(_ shortcut: PushToTalkHotkey.Shortcut) {
         do {
             try hotkey.register(
                 shortcut,
@@ -301,7 +403,7 @@ final class DictationController {
             onPress: { [weak self] in self?.cancelRecording() },
             onRelease: {}
         )
-        indicator.show(shortcut: shortcutDescription)
+        indicator.show(ending: endingHint)
         levelTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -341,6 +443,7 @@ final class DictationController {
 
     private func stopCapture() {
         policy.reset()
+        holdMonitor.reset()
         cancelKey.unregister()
         levelTimer?.invalidate()
         levelTimer = nil

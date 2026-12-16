@@ -23,9 +23,10 @@ final class RecordingIndicator {
     private let label = NSTextField(labelWithString: "")
     private let level = NSLevelIndicator()
 
-    func show(shortcut: String) {
+    /// - Parameter ending: how to finish, such as "放開右 ⌘ 結束".
+    func show(ending: String) {
         if panel == nil { build() }
-        label.stringValue = "聽寫中・\(shortcut) 結束・Esc 取消"
+        label.stringValue = "聽寫中・\(ending)・Esc 取消"
         level.doubleValue = 0
         position()
         panel?.orderFrontRegardless()

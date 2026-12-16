@@ -531,8 +531,11 @@ that whoever builds the rest does not rediscover it.
   Homebrew cask, notarized, not the Mac App Store.
 - **Push-to-talk needs key-down and key-up.** That constrains the mechanism. Carbon's
   `RegisterEventHotKey` delivers both edges for modifier-plus-key combinations and needs no
-  permission. Modifier-only keys such as Fn or right Option need a CGEvent tap plus
-  Accessibility.
+  permission. A modifier held on its own cannot be registered that way and needs an event
+  tap plus Accessibility. Right Command, the default trigger, is watched by a listen-only
+  tap in `ModifierHoldMonitor`; what counts as a hold rather than a shortcut is decided by
+  `ModifierHoldPolicy`, a value type tested without a keyboard. A tap receives no keyboard
+  events while Secure Input is on, so the Carbon chords stay available.
 - **Insertion is a fallback chain.** Accessibility API on the focused element first,
   pasteboard plus Command-V second, with the previous pasteboard contents restored.
   Synthesized keystrokes cannot type CJK reliably, so keystroke synthesis is not an option.

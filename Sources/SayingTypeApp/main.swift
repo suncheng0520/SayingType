@@ -180,15 +180,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let shortcutItem = NSMenuItem(title: "快捷鍵", action: nil, keyEquivalent: "")
         let shortcutMenu = NSMenu()
-        for option in PushToTalkHotkey.Shortcut.offered {
+        for option in DictationController.offeredTriggers {
             let entry = NSMenuItem(
                 title: option.title,
                 action: #selector(selectShortcut(_:)),
                 keyEquivalent: ""
             )
             entry.target = self
-            entry.representedObject = option.shortcut
-            entry.state = dictation.shortcut == option.shortcut ? .on : .off
+            entry.representedObject = option.trigger
+            entry.state = dictation.trigger == option.trigger ? .on : .off
             shortcutMenu.addItem(entry)
         }
         shortcutItem.submenu = shortcutMenu
@@ -235,7 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let activity =
             switch dictation.state {
             case .loading: "loading the model"
-            case .ready: "press \(dictation.shortcutDescription) to start, again to stop"
+            case .ready: dictation.triggerHint
             case .recording: "listening"
             case .thinking: "transcribing"
             case .failed(let reason): reason
@@ -279,8 +279,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func selectShortcut(_ sender: NSMenuItem) {
-        guard let chosen = sender.representedObject as? PushToTalkHotkey.Shortcut else { return }
-        dictation.shortcut = chosen
+        guard let chosen = sender.representedObject as? DictationController.Trigger else {
+            return
+        }
+        dictation.trigger = chosen
         refreshMenu()
     }
 
