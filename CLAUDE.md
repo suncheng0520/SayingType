@@ -9,9 +9,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `SayingType.app` with the placeholder identifier `dev.sayingtype.SayingType`, which needs
 settling before anyone else builds it because TCC grants are keyed to it.
 
-**Interface: SwiftUI, once Xcode is installed.** Decided. Until then `@State` is a compile
-error here and `SayingTypeApp` is AppKit. Move it before the hotkey and HUD are written, not
-after. Installing Xcode also retires the `SWIFTPM_CUSTOM_LIBS_DIR` workaround.
+**Interface: SwiftUI.** Decided, and unblocked on 2026-12-16 when Xcode 27.3 was installed:
+`@State` compiles now. `SayingTypeApp` is still AppKit. Moving it, with a rebuilt recording
+indicator and a settings window, is the next piece of app work. The indicator must stay in a
+non-activating panel, so that showing it never takes focus from the app being typed into.
 
 Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global push-to-talk key, speak, release: audio is transcribed on-device (WhisperKit), corrected deterministically, and inserted at the cursor of the frontmost app. Output is Traditional Chinese (Taiwan). Nothing leaves the machine.
 
@@ -68,27 +69,26 @@ issues needs a remote and the user's go-ahead.
 
 `AGENTS.md` holds the rules for any coding agent working here. Read it.
 
-## Dev environment (verified 2026-09-28)
+## Dev environment (verified 2026-12-16)
 
-- macOS 27.2, arm64. Swift 6.4 from Command Line Tools at `/Library/Developer/CommandLineTools`.
-- **Xcode is not installed**, so `xcodebuild` fails. Everything builds and tests with SwiftPM. Do not add `.xcodeproj` or `.xcworkspace` files.
-- **Every `swift` command in this repo needs `SWIFTPM_CUSTOM_LIBS_DIR` set.** This Command Line Tools install ships stale Swift 5.10 `*.private.swiftinterface` files in both `usr/lib/swift/pm/ManifestAPI/` and `usr/lib/swift/pm/PluginAPI/`. The compiler prefers a private interface, so manifests and build plugins compile against the 5.10 API and then fail to link against the 6.4 dylib, with `Undefined symbols: PackageDescription.Package.__allocating_init(...)` or `no such module 'PackagePlugin'`. `Scripts/bootstrap-toolchain.sh` mirrors **only** `ManifestAPI` and `PluginAPI` to `~/.local/swiftpm-fix`, deletes the four stale files, and `Scripts/env.sh` exports the variable. No sudo needed. Do not widen that mirror to the whole `pm/` directory: `SwiftBuild.framework` and its neighbours resolve helper paths relative to their own location, and copying them breaks macro plugin resolution, which surfaces as `plugin for module 'TestingMacros' not found` on every `swift test`. Re-run the bootstrap after any toolchain update. Fixing the system install instead (`sudo rm -rf /Library/Developer/CommandLineTools && xcode-select --install`) would also work and would let the variable go away.
-- Verified working with that variable set: `swift build`, `swift test`, Swift Testing, SwiftPM build plugins, and argmax-oss-swift 1.1.0 as a dependency, including real transcription.
-- **SwiftUI's `@State` does not compile here.** The Command Line Tools ship `libObservationMacros.dylib`, `libSwiftMacros.dylib` and the testing plugin, but not `SwiftUIMacros`, so `@State`, `#Preview` and `@Entry` are hard errors. `@Observable` works. This constrains the app layer and needs a decision before M3; `docs/measurements.md` lays out the three options.
+- macOS 27.3, arm64. Xcode 27.3 from the App Store is the active developer directory (`xcode-select -p`), with Swift 6.4.4. `swift build`, `swift test`, `swift format` and `xcodebuild` all work with no environment set.
+- The build is SwiftPM-only by choice now rather than by necessity. Do not add `.xcodeproj` or `.xcworkspace` files.
+- **There is no toolchain workaround any more.** Until 2026-12-16 this machine had only the Command Line Tools, whose stale Swift 5.10 `*.private.swiftinterface` files broke SwiftPM, and every `swift` command needed `SWIFTPM_CUSTOM_LIBS_DIR` from `Scripts/env.sh`. That file, `Scripts/bootstrap-toolchain.sh` and the mirror in `~/.local/swiftpm-fix` are deleted. If `Undefined symbols: PackageDescription.Package.__allocating_init(...)` or `no such module 'PackagePlugin'` ever comes back, the active developer directory has returned to the Command Line Tools: check `xcode-select -p` before anything else. `docs/measurements.md` sections 1 and 23 have the history.
+- After Xcode is installed or updated, every developer tool stops until its licence is accepted, `git` included, with `You have not agreed to the Xcode license agreements`. The fix is `sudo xcodebuild -license accept`, which needs the user's password, so ask them.
+- `@State`, `#Preview` and `@Entry` compile. They did not under the Command Line Tools, which ship no `SwiftUIMacros` plugin.
+- CI selects Xcode 27.2 on the `xcode-27` runner, one point release behind this machine.
 - Sign local dev builds with a stable self-signed certificate, not ad-hoc (`-`). Accessibility and Microphone grants are keyed to the signing identity and are silently lost on every rebuild when ad-hoc signed.
-- `swift-format` ships inside the Command Line Tools, so linting needs no dependency. `./Scripts/lint.sh` checks, `--fix` rewrites. `Package.swift` is excluded on purpose: the formatter hoists the import above the tools-version comment, which SwiftPM requires to be the first line.
-- Installed: Homebrew, `git`, `gh` (authenticated, for the issue backlog), `ollama` (future Polish mode). Not installed: Xcode, xcodegen, tuist, swiftlint, opencc.
+- `swift-format` ships with the toolchain, so linting needs no dependency. `./Scripts/lint.sh` checks, `--fix` rewrites. `Package.swift` is excluded on purpose: the formatter hoists the import above the tools-version comment, which SwiftPM requires to be the first line.
+- Installed: Xcode 27.3, Homebrew, `git`, `gh` (authenticated, for the issue backlog), `ollama` (future Polish mode). Not installed: xcodegen, tuist, swiftlint, opencc.
 - The directory name contains spaces, so `Package.swift` must set `name:` explicitly and every shell command must quote paths.
 
 ## Commands (target layout; confirm names when the package lands)
 
 ```bash
-source Scripts/env.sh                             # required once per shell, before any swift command
 swift build                                       # all targets
-./Scripts/test.sh                                 # all tests, use this instead of `swift test`
+./Scripts/test.sh                                 # all tests; this is what CI runs
 ./Scripts/test.sh --filter DictionaryResolutionTests   # one suite, by its Swift type name
 ./Scripts/test.sh --filter idempotent                   # one test, by its function name
-./Scripts/bootstrap-toolchain.sh                  # rebuild the patched SwiftPM mirror
 ./Scripts/make-fixture-audio.sh                   # regenerate the synthesised audio fixtures
 swift run sayingtype correct --profile writing "raw text"   # text pipeline, no audio
 swift run sayingtype transcribe path/to/audio.wav           # full pipeline from a file
@@ -97,15 +97,15 @@ swift run sayingtype bench-record                           # record yourself re
 swift run sayingtype bench --details                        # compare engines on those recordings
 ```
 
-Use `./Scripts/test.sh`, not `swift test` directly. An incremental `swift test` on this
-toolchain intermittently plans the compile without the Swift Testing macro plugin and fails
-with `plugin for module 'TestingMacros' not found`, even when nothing changed. Diffing the
-compiler invocations shows the failing plan is missing `-plugin-path`, which a clean build
-includes, so the script passes it explicitly and every run then behaves like a clean one.
+Use `./Scripts/test.sh`. Under Xcode it is plain `swift test`, and it is what CI runs. It
+exists because of the Command Line Tools, where an incremental `swift test` intermittently
+planned the compile without the Swift Testing macro plugin and failed with `plugin for module
+'TestingMacros' not found` even when nothing had changed; on that layout the script passes
+`-plugin-path` explicitly. Four incremental runs on Xcode 27.3 never produced the error.
 
-That error is also a frequent red herring in the other direction. A genuine compile error in
-one run can make the next incremental run report this instead of the real problem, so if it
-appears while running `swift test` by hand, look for an ordinary error first.
+If that error does appear, it is often a red herring. A genuine compile error in one run can
+make the next incremental run report this instead of the real problem, so look for an
+ordinary error first.
 
 Use Swift Testing (`import Testing`, `@Test`) for new tests. Acceptance cases are data files under `Tests/Fixtures/` (input, expected output, profile, dictionaries), so the CLI, the tests and other agents share the same cases.
 
@@ -126,8 +126,8 @@ Tests/
   SayingTypeCoreTests/
   Fixtures/acceptance/        # acceptance cases as YAML data, not inline strings
   Fixtures/audio/             # generated by Scripts/make-fixture-audio.sh, git-ignored
-Scripts/                      # bootstrap-toolchain, env, test, lint, make-app,
-                              #   make-signing-cert, make-fixture-audio
+Scripts/                      # test, lint, make-app, make-signing-cert,
+                              #   make-fixture-audio
 dictionary/                   # global, books, people, ai, programming, projects/
 rules/                        # default, writing, coding, chat
 docs/                         # measurements.md (the evidence base), backlog.md

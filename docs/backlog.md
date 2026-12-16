@@ -222,16 +222,18 @@ SayingType. Modules, command and bundle renamed. The bundle identifier
 `dev.sayingtype.SayingType` is still a placeholder and should be settled before anyone else
 builds the app, because TCC grants are keyed to it.
 
-**34. Move the interface to SwiftUI** `area:app` `blocked`
-Decided, and blocked on Xcode being installed: the Command Line Tools ship no
-`SwiftUIMacros` plugin, so `@State` is a compile error and the menu-bar shell is AppKit
-today. Do this before the hotkey and HUD are written, not after.
+**34. Move the interface to SwiftUI** `area:app`
+Decided, and unblocked on 2026-12-16: Xcode 27.3 is installed and `@State` compiles. The
+menu-bar shell is still AppKit. The trigger landed first, in platform code that does not care
+which interface framework sits above it, so this is the indicator and a settings window. The
+indicator has to stay in a non-activating panel, or showing it takes the insertion point
+away from the application being typed into.
 
-**35. Retire the SwiftPM toolchain workaround** `area:ci` `blocked`
-Also waiting on Xcode. `Scripts/bootstrap-toolchain.sh`, `Scripts/env.sh` and the
-`SWIFTPM_CUSTOM_LIBS_DIR` export exist only because this Command Line Tools install is
-broken. Delete them once `swift build` works unaided, and simplify `Scripts/test.sh` if the
-macro plugin problem goes with them.
+**35. Retire the SwiftPM toolchain workaround** `area:ci` **done**
+Done 2026-12-16 with Xcode 27.3. `swift build` works unaided, so `Scripts/env.sh`,
+`Scripts/bootstrap-toolchain.sh`, the one-off `Scripts/adopt-xcode.sh` and the mirror are
+gone. `Scripts/test.sh` is plain `swift test` under Xcode and keeps its explicit plugin path
+only for the Command Line Tools layout. `docs/measurements.md` section 23.
 **33. Phonetic matching** `area:dict` **done**
 Landed suggestion-first, behind per-entry opt-in and four further guards. The thresholds came
 from a small set of measured pairs and should be revisited against real dictation once M4

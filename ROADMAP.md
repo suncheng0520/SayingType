@@ -20,11 +20,13 @@ A green unit suite with nothing running end to end would hide exactly those fail
 
 Proved that the project can be built at all on this machine.
 
-Xcode is not installed here, and the Command Line Tools ship stale Swift 5.10 interface
-files that break SwiftPM. `Scripts/bootstrap-toolchain.sh` and `Scripts/env.sh` work around
-that without sudo by mirroring only `ManifestAPI` and `PluginAPI`. The mirror has to stay
-that narrow: copying the whole `pm` directory breaks the Swift Testing macro plugin, and the
-build still succeeds in that state, so the damage shows up only in the test run.
+Xcode was not installed then, and the Command Line Tools shipped stale Swift 5.10 interface
+files that broke SwiftPM. `Scripts/bootstrap-toolchain.sh` and `Scripts/env.sh` worked around
+that without sudo by mirroring only `ManifestAPI` and `PluginAPI`. The mirror had to stay
+that narrow: copying the whole `pm` directory broke the Swift Testing macro plugin, and the
+build still succeeded in that state, so the damage showed up only in the test run. Both
+scripts were deleted on 2026-12-16, when Xcode 27.3 was installed and `swift build` worked
+unaided.
 
 Exit criterion, met: `swift build`, `./Scripts/test.sh` and `swift run sayingtype` all work,
 and WhisperKit, from `argmax-oss-swift` pinned at exactly 1.1.0, builds, links and
@@ -158,21 +160,20 @@ retrofit. None is built until dictation itself is reliable.
 
 Each has a recommended default, so that nothing is blocked while it waits.
 
-**Interface toolkit. Settled for the menu bar, open for the settings window.**
-`SwiftUIMacros` is not among the macro plugins the Command Line Tools ship, so `@State`,
-`#Preview` and `@Entry` are hard compile errors here,
-verified with a three-line file and `swiftc`. `@Observable` does compile. The three options
-and their costs are in section 15 of the measurements. Recommended default: build the menu
-bar item and the HUD in AppKit, since the HUD must not take focus anyway, and revisit for
-the settings window. The `SayingTypeApp` skeleton already follows it.
+**Interface toolkit. Settled: SwiftUI, with the indicator in an AppKit panel.**
+`SwiftUIMacros` is not among the macro plugins the Command Line Tools ship, so while they
+were the only toolchain here `@State`, `#Preview` and `@Entry` were hard compile errors,
+verified with a three-line file and `swiftc`. Section 15 of the measurements has the options
+that were weighed then. The menu bar item and the HUD were built in AppKit, since the HUD
+must not take focus anyway. Xcode removed the constraint on 2026-12-16.
 
-**Settled: the product is called SayingType, and the interface will be SwiftUI once Xcode
-is installed.** The module, command and bundle names already reflect the first decision. The
-second is not yet actionable: this machine has only the Command Line Tools, so `@State` does
-not compile and the menu-bar shell is AppKit today. Once Xcode is in place, two things
-follow. The `SWIFTPM_CUSTOM_LIBS_DIR` workaround can be deleted, because Xcode ships an
-intact SwiftPM. And the app layer moves to SwiftUI before the hotkey and HUD are written,
-rather than after, so that work is not done twice.
+**Settled: the product is called SayingType, and the interface will be SwiftUI.** The
+module, command and bundle names already reflect the first decision. The second became
+actionable on 2026-12-16, when Xcode 27.3 was installed: `@State` compiles, and the
+`SWIFTPM_CUSTOM_LIBS_DIR` workaround was deleted because Xcode ships an intact SwiftPM. The
+menu-bar shell is still AppKit. The trigger was written in the meantime, in platform code
+that does not depend on the interface framework, so what moves to SwiftUI is the indicator
+and the settings window that does not exist yet.
 
 One thing still needs a human: the bundle identifier is `dev.sayingtype.SayingType`, which
 is a placeholder. Settle it before the first build anyone else runs, because macOS keys

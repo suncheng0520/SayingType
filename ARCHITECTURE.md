@@ -555,44 +555,41 @@ that whoever builds the rest does not rediscover it.
   rebuild. Use a stable self-signed certificate for local development;
   `Scripts/make-signing-cert.sh` creates one, and `Scripts/make-app.sh` signs with it when
   `CODESIGN_IDENTITY` is set.
-- **SwiftUI's `@State` does not compile on this toolchain.** Verified with a three-line file
-  and `swiftc` directly: `external macro implementation type 'SwiftUIMacros.StateMacro' could
-  not be found`. The Command Line Tools ship `libObservationMacros.dylib`, `libSwiftMacros.dylib`
-  and the testing plugin, and no `SwiftUIMacros`, so `@State`, the macro forms of `@Binding`,
-  `#Preview` and `@Entry` are hard compile errors. `@Observable` does compile. The options are
-  AppKit, SwiftUI with ownership coming from the environment or a singleton instead of
-  `@State`, or installing Xcode. The menu-bar shell is AppKit, because the HUD's
-  must-not-take-focus requirement argues for it anyway.
+- **SwiftUI's `@State` did not compile until Xcode was installed.** Under the Command Line
+  Tools alone, a three-line file given to `swiftc` failed with `external macro implementation
+  type 'SwiftUIMacros.StateMacro' could not be found`: they ship `libObservationMacros.dylib`,
+  `libSwiftMacros.dylib` and the testing plugin, and no `SwiftUIMacros`, so `@State`, the
+  macro forms of `@Binding`, `#Preview` and `@Entry` were hard compile errors. That is why the
+  menu-bar shell is AppKit. With Xcode 27.3 the same file compiles (2026-12-16), and the
+  interface is due to move to SwiftUI. The HUD's must-not-take-focus requirement still argues
+  for an AppKit panel underneath it.
 
 Platform code belongs in the app target, behind protocols the core can fake in tests.
 
 ## Toolchain
 
-Xcode is not installed. The build is SwiftPM only and must stay that way; do not add a
-`.xcodeproj` or `.xcworkspace`.
+Xcode 27 is the active developer directory, with Swift 6.4. The build is SwiftPM only and
+must stay that way; do not add a `.xcodeproj` or `.xcworkspace`.
 
-`source Scripts/env.sh` before any `swift` command. This machine's Command Line Tools ship
-stale Swift 5.10 `*.private.swiftinterface` files in both `usr/lib/swift/pm/ManifestAPI/` and
+No environment needs setting. That was not true until 2026-12-16. The machine this was
+developed on had only the Command Line Tools, and that install shipped stale Swift 5.10
+`*.private.swiftinterface` files in `usr/lib/swift/pm/ManifestAPI/` and
 `usr/lib/swift/pm/PluginAPI/`. The compiler prefers a private interface, so manifests and
-build plugins compile against the 5.10 API and then fail to link against the 6.4 dylib, with
-`Undefined symbols: PackageDescription.Package.__allocating_init(...)` or `no such module
-'PackagePlugin'`. `Scripts/bootstrap-toolchain.sh` mirrors those two directories to
-`~/.local/swiftpm-fix`, deletes the four stale files, and `Scripts/env.sh` exports
-`SWIFTPM_CUSTOM_LIBS_DIR`. No sudo is needed. Repairing the system install instead would
-remove the workaround entirely.
+build plugins compiled against the 5.10 API and then failed to link against the 6.4 dylib,
+with `Undefined symbols: PackageDescription.Package.__allocating_init(...)` or `no such
+module 'PackagePlugin'`. A mirror of those two directories with the stale files removed,
+reached through `SWIFTPM_CUSTOM_LIBS_DIR`, worked around it. Installing Xcode made the mirror
+unnecessary, and it and the scripts that built it are gone. If that error appears again, the
+active developer directory has gone back to the Command Line Tools, and the fix is
+`xcode-select` or reinstalling them, not another mirror.
 
-Keep the mirror to those two directories. Mirroring the whole `pm/` directory also copies
-`SwiftBuild.framework` and its neighbours, which resolve helper paths relative to their own
-location, so the build stops finding the Swift Testing macro plugin. The build still succeeds
-in that state, so the damage only shows up as every `swift test` failing with `plugin for
-module 'TestingMacros' not found`.
-
-Run tests with `./Scripts/test.sh`, not bare `swift test`. On this toolchain an incremental
-`swift test` intermittently plans the compile without the testing macro plugin and fails with
-the same error even when nothing changed. The failing plan is simply missing `-plugin-path`,
-which a clean build includes, so the script passes it explicitly and every run behaves like a
-clean one. That error is also a red herring in the other direction: a genuine compile error
-in one run can make the next incremental run report this instead of the real problem, so look
+Run tests with `./Scripts/test.sh`. Under Xcode it is plain `swift test`. With the Command
+Line Tools alone, an incremental `swift test` intermittently planned the compile without the
+testing macro plugin and failed with `plugin for module 'TestingMacros' not found` even when
+nothing had changed. The failing plan was simply missing `-plugin-path`, which a clean build
+includes, so the script passes it explicitly when it finds the Command Line Tools layout.
+That error is also a red herring in the other direction: a genuine compile error in one run
+can make the next incremental run report this instead of the real problem, so look
 for an ordinary error first.
 
 Two smaller ones. The enclosing directory name contains spaces, so `Package.swift` sets

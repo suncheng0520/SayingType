@@ -60,9 +60,10 @@ let package = Package(
                 .linkedFramework("Carbon"),
             ]
         ),
-        // The menu-bar app. AppKit rather than SwiftUI: this toolchain has no
-        // SwiftUIMacros plugin, so @State is a compile error, and the recording HUD must not
-        // take focus, which AppKit expresses directly. See docs/measurements.md.
+        // The menu-bar app. Still AppKit. It was written when the only toolchain here was the
+        // Command Line Tools, which ship no SwiftUIMacros plugin, so @State was a compile
+        // error. Xcode lifted that on 2026-12-16 and the interface is due to move to SwiftUI.
+        // The recording HUD must not take focus either way, so it stays in an AppKit panel.
         .executableTarget(
             name: "SayingTypeApp",
             dependencies: ["SayingTypeCore", "SayingTypePlatform", "WhisperKitEngine", "AppleSpeechEngine",

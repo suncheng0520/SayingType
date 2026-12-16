@@ -7,7 +7,9 @@ import SayingTypePlatform
 // when the executable is run directly during development.
 //
 // AppKit rather than SwiftUI, for two reasons that are recorded in docs/measurements.md.
-// This toolchain ships no SwiftUIMacros plugin, so `@State` does not compile. And the
+// When this was written the toolchain was the Command Line Tools, which ship no
+// SwiftUIMacros plugin, so `@State` did not compile. That reason ended on 2026-12-16, when
+// Xcode was installed, and the interface is due to move. The second reason does not end: the
 // recording indicator must never take focus, because taking focus would move the insertion
 // point away from the application the user was typing into, which AppKit lets us state
 // directly with a non-activating panel.

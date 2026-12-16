@@ -928,3 +928,35 @@ built-in recogniser cannot be scored this way. A bare executable has no
 process, which is how the first bench run ended. The engine now refuses to ask in that case,
 so the other engines are still compared.
 
+---
+
+## 23. Xcode installed: what it changed
+
+2026-12-16. Xcode 27.3 (27C47) from the App Store, made the active developer directory with
+`xcode-select`, Swift 6.4.4, on macOS 27.3. Everything before this section was measured on
+the Command Line Tools 27.2 alone, with Swift 6.4.2.
+
+| | Command Line Tools 27.2 | Xcode 27.3 |
+|---|---|---|
+| `swift build` with no environment set | the manifest fails to link (section 1) | succeeds |
+| `@State` in a three-line probe | `plugin for module 'SwiftUIMacros' not found` (section 15) | compiles |
+| plain `swift test`, incremental | intermittently loses the testing macro plugin | passed 4 runs of 4 |
+| `swift format lint --strict` over the tree | clean, 6.4.2 | clean, 6.4.4 |
+
+The four test runs were: untouched after a build, after touching a source file, after
+touching a test file, and untouched again. Four is not many for a fault that was
+intermittent, so `Scripts/test.sh` keeps its explicit `-plugin-path` for the layout where the
+fault was seen. Under Xcode the directory that script looks for does not exist, because the
+plugin lives inside the toolchain, so there it has always fallen through to plain `swift
+test`. That is also what the CI runner has been doing since the first green run.
+
+So the `SWIFTPM_CUSTOM_LIBS_DIR` mirror, `Scripts/env.sh`, `Scripts/bootstrap-toolchain.sh`
+and the one-off `Scripts/adopt-xcode.sh` are deleted.
+
+Two things about the switch itself that cost time:
+
+- Between selecting Xcode and accepting its licence, nothing that goes through the developer
+  shims runs. That includes `git`, not only `swift`: every call prints `You have not agreed
+  to the Xcode license agreements` and exits. Accepting it needs an administrator password.
+- Xcode 27.3 with only the macOS platform is 3.8 GB on disk. The adoption script had warned
+  of roughly 40 GB, which was a guess and was wrong by an order of magnitude.

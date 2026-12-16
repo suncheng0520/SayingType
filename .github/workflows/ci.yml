@@ -24,13 +24,8 @@ jobs:
           swift --version
           swift format --version
 
-      # The SWIFTPM_CUSTOM_LIBS_DIR workaround is for a specific broken Command Line Tools
-      # install and is not needed here. Scripts/env.sh only exports it when the patched
-      # mirror exists, so sourcing it on a healthy runner is a no-op.
       - name: Build
-        run: |
-          source Scripts/env.sh
-          swift build
+        run: swift build
 
       # Only the tests that need no model download. Anything requiring speech recognition
       # declares `requires: [asr]` in its fixture and is skipped, so CI never pulls hundreds
@@ -54,7 +49,6 @@ jobs:
       # failure says whether it was the build or the binary.
       - name: Build the CLI
         run: |
-          source Scripts/env.sh
           swift build --product sayingtype
           echo "SAYINGTYPE=$(swift build --show-bin-path)/sayingtype" >> "$GITHUB_ENV"
 

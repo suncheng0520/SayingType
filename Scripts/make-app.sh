@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Assembles SayingType.app by hand, because there is no Xcode on this machine and SwiftPM
-# produces a bare executable rather than a bundle.
+# Assembles SayingType.app by hand, because the build is SwiftPM-only and SwiftPM produces a
+# bare executable rather than a bundle.
 #
 #   ./Scripts/make-app.sh                 # debug build into build/
 #   ./Scripts/make-app.sh --release
@@ -14,8 +14,6 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-# shellcheck source=env.sh
-source Scripts/env.sh
 
 CONFIG=debug
 [ "${1:-}" = "--release" ] && CONFIG=release

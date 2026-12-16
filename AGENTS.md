@@ -74,11 +74,11 @@ passes after. A fixture that only passes is not evidence.
 
 ## 6. Toolchain
 
-`source Scripts/env.sh` before any `swift` command. This machine's Command Line Tools ship
-stale Swift 5.10 interface files that break SwiftPM, and `Scripts/bootstrap-toolchain.sh`
-builds the patched mirror that works around it. `CLAUDE.md` explains the failure mode.
+Xcode 27 is the active developer directory and `swift build` needs no setup. Run tests with
+`./Scripts/test.sh` and lint with `./Scripts/lint.sh`, which is what CI runs. `CLAUDE.md`
+records the Command Line Tools workaround this replaced, in case its error ever comes back.
 
-Do not add an Xcode project. Xcode is not installed and the build must stay SwiftPM-only.
+Do not add an Xcode project. Xcode is installed now, and the build still stays SwiftPM-only.
 
 ## 7. Module boundaries
 

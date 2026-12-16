@@ -57,26 +57,18 @@ Not built yet:
 
 ## Getting started
 
-Requires macOS on Apple Silicon and a Swift 6 toolchain. Xcode is not needed and no Xcode
-project exists; everything is SwiftPM.
+Requires macOS on Apple Silicon and Swift 6.4, from Xcode 27. There is no Xcode project;
+everything is SwiftPM.
 
 ```bash
-./Scripts/bootstrap-toolchain.sh   # see the note below; you may not need this
-source Scripts/env.sh              # once per shell, before any swift command
 swift build
 ```
 
-About that first line. On the machine this was developed on, the Command Line Tools install
-ships stale Swift 5.10 `*.private.swiftinterface` files under
-`usr/lib/swift/pm/ManifestAPI` and `usr/lib/swift/pm/PluginAPI`. The compiler prefers a
-private interface, so `Package.swift` compiles against the 5.10 API and then fails to link,
-with `Undefined symbols: PackageDescription.Package.__allocating_init(...)`. The script
-mirrors those two directories to `~/.local/swiftpm-fix`, deletes the stale files, and
-`Scripts/env.sh` points `SWIFTPM_CUSTOM_LIBS_DIR` at the mirror. No sudo. This is a
-workaround for a broken toolchain install, not a property of the project. If `swift build`
-works for you without it, skip it. Repairing the install instead
-(`sudo rm -rf /Library/Developer/CommandLineTools && xcode-select --install`) removes the
-need for it entirely.
+If that fails with `Undefined symbols: PackageDescription.Package.__allocating_init(...)`,
+the active developer directory is a Command Line Tools install with stale interface files,
+which is what this project was first developed on. Select Xcode with `xcode-select`, or
+reinstall the tools (`sudo rm -rf /Library/Developer/CommandLineTools && xcode-select
+--install`).
 
 Then run the pipeline on text:
 
@@ -118,13 +110,6 @@ books:
   - canonical: "《鼠疫》"
     aliases:
       - "鼠疫"
-Your own vocabulary does not belong in a public repository: it names the people you know.
-It lives in `~/Library/Application Support/SayingType/dictionary/`, in the same format, and
-is loaded after everything above, so on a conflict your spelling wins. If you already keep a
-list of terms and a list of corrections somewhere else, `sayingtype import-vocabulary --terms
-terms.yaml --corrections corrections.yaml` converts them, and can be run again whenever they
-change.
-
     match: exact      # 鼠疫 collides with 數億 / 樹葉; never match this one by sound
     note: "Camus, La Peste"
 ```
@@ -132,6 +117,13 @@ change.
 To add a term, append an entry to the right file, or create `dictionary/projects/<name>.yaml`
 for terms that are only correct inside one project. Load order is `global.yaml`, then the
 topic files, then `projects/`, and later entries win.
+
+Your own vocabulary does not belong in a public repository: it names the people you know.
+It lives in `~/Library/Application Support/SayingType/dictionary/`, in the same format, and
+is loaded after everything above, so on a conflict your spelling wins. If you already keep a
+list of terms and a list of corrections somewhere else, `sayingtype import-vocabulary --terms
+terms.yaml --corrections corrections.yaml` converts them, and can be run again whenever they
+change.
 
 `match` is per entry, not a global threshold, and that is a measured decision. A phonetic
 metric was prototyped and scored against real confusions: the worst pair we must match,

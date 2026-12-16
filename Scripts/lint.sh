@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Formats and lints with swift-format, which ships inside the Command Line Tools, so there
-# is no dependency to add and nothing to install.
+# Formats and lints with swift-format, which ships with the Swift toolchain, in Xcode and in
+# the Command Line Tools alike, so there is no dependency to add and nothing to install.
 #
 # Package.swift is excluded from formatting on purpose: swift-format hoists `import
 # PackageDescription` above the `// swift-tools-version:` comment, and SwiftPM requires that
