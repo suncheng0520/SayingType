@@ -211,6 +211,40 @@ struct UserDictionaryTests {
         #expect(try pipeline(user: missing).run("卡繆的書").rendered == "卡繆的書")
     }
 
+    @Test("a term declared again in the last file outranks the files in between")
+    func redeclaredEntryTakesTheLastPlace() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        // The shipped books.yaml writes 《奧德賽》. An imported list has the title bare, and
+        // the person's own file, which sorts last, asks for the brackets back. Declaring an
+        // entry the shipped dictionary already has used to file it at the shipped entry's
+        // position, below the imported one, and the title came out bare.
+        try """
+        works:
+          - canonical: "奧德賽"
+        """.write(
+            to: directory.appendingPathComponent("imported-notes.yaml"), atomically: true,
+            encoding: .utf8)
+        try """
+        books:
+          - canonical: "《奧德賽》"
+            aliases: ["奧德賽"]
+        """.write(
+            to: directory.appendingPathComponent("my-terms.yaml"), atomically: true,
+            encoding: .utf8)
+        let pipeline = try Pipeline.load(
+            mode: .correct,
+            profile: "writing",
+            dictionaries: ["books"],
+            dictionaryDirectory: dictionaryDirectory,
+            ruleDirectory: ruleDirectory,
+            userDictionaryDirectory: directory
+        )
+        let once = try pipeline.run("我讀奧德賽").rendered
+        #expect(once == "我讀《奧德賽》")
+        #expect(try pipeline.run(once).rendered == once)
+    }
+
     @Test("within it, a file that sorts later wins")
     func laterFileWins() throws {
         let directory = try temporaryDirectory()

@@ -122,15 +122,19 @@ public struct TermDictionary: Sendable {
 
     /// Merges another set on top of this one. Later entries win, which is what gives
     /// `global.yaml` then topic files then `projects/` their precedence order.
+    ///
+    /// An entry declared again moves to the end with the rest of the later set. It used to
+    /// be replaced where it stood, which kept the precedence of the entry it replaced: a
+    /// title declared with brackets in the shipped dictionary, bare in a person's imported
+    /// file and with brackets again in their own file came out bare, because the last
+    /// declaration was filed at the position of the first and the one in between outranked
+    /// it. Position is precedence here, so the last word has to be last.
     public mutating func merge(_ other: TermDictionary) {
         for entry in other.entries {
-            if let position = entries.firstIndex(where: {
+            entries.removeAll {
                 $0.canonical == entry.canonical && $0.category == entry.category
-            }) {
-                entries[position] = entry
-            } else {
-                entries.append(entry)
             }
+            entries.append(entry)
         }
         rebuildIndex()
     }
