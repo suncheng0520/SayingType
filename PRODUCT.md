@@ -106,9 +106,11 @@ expect. The second job is why the dictionary pays back more than anything else h
 Measured on this project's fixtures with `openai_whisper-small`, where the dictionary is small
 enough to send to the recogniser whole. With a personal dictionary of several hundred terms
 only a fraction fits, each term costs time on every sentence, and on a real voice the
-fraction that fit bought nothing measurable; so by default the second job is now left to
-engines that can do it cheaply, and Whisper is sent a style sentence instead. See
-`docs/measurements.md` section 24.
+fraction that fit bought nothing measurable. So by default neither engine is sent terms.
+Whisper pays for each one on every sentence and is sent a style sentence instead. Qwen3-ASR
+takes them for almost nothing, and on the same recordings they still changed nothing, while
+over silence it wrote the whole list out. Which terms to send, and when, is unsolved. See
+`docs/measurements.md` sections 24 and 25.
 
 ```
 truth            我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。
@@ -173,19 +175,24 @@ Out of scope for now, some with a seam reserved and some deliberately without: m
 transcription, retrieval over your notes, conversation context, multi-model routing, a
 real-time prompter.
 
-## Status, as of 2026-09-28
+## Status, as of 2026-12-16
 
 Working today:
 
 - The text pipeline: script normalisation, dictionary resolution, rule engine, in
   Raw and Correct modes.
-- Recognition through WhisperKit, with dictionary vocabulary fed to the decoder.
+- Recognition through WhisperKit, with dictionary vocabulary fed to the decoder when asked.
+- A second recogniser, Qwen3-ASR on MLX, as accurate on the one voice measured and four
+  times quicker. Offered, not the default.
 - A command line tool. `sayingtype correct "..."` runs the text pipeline with no audio, and
   `--explain` prints every change and the layer that made it. `sayingtype transcribe
   file.wav` runs an audio file through the whole pipeline.
 - Phonetic matching for entries marked `phonetic`, on by default, with matches that do not
   clear its guards offered as suggestions rather than written.
-- 211 tests in 25 suites pass. Acceptance cases 001 and 002 both pass.
+- A menu-bar app with push-to-talk on right Command: capture, recognition, the text
+  pipeline and insertion at the cursor. Recording has been tried by hand; whether the text
+  then arrives at the cursor has not been confirmed.
+- 305 tests in 34 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted
@@ -195,9 +202,8 @@ dictionary terms supplied to the decoder.
 
 Not built yet:
 
-- The macOS app, beyond a menu bar skeleton that switches mode and profile and corrects
-  the clipboard. No push-to-talk key, no audio capture, no insertion at the cursor.
-  Dictating still means running a command in a terminal.
+- A settings window, a recording indicator worth looking at, and text that appears while
+  you are still speaking.
 - Polish mode. The mode exists and its place in the pipeline is reserved, but no model is
   called.
 

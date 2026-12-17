@@ -150,7 +150,8 @@ retrofit. None is built until dictation itself is reliable.
   `RecognitionContext.appBundleID` already exists and is unused.
 - Context-aware dictionary retrieval: the same selection function in `ContextEngine`, which
   today just takes the highest-precedence entries that fit the budget.
-- whisper.cpp, Qwen3-ASR, cloud engines: the `TranscriptionEngine` protocol.
+- whisper.cpp and cloud engines: the `TranscriptionEngine` protocol. Qwen3-ASR came in
+  through it on 2026-12-16 without anything upstream changing.
 - Meeting transcription and realtime: WhisperKit already ships `EnergyVAD`,
   `VADAudioChunker` and `AudioStreamTranscriber`, and the engine protocol takes raw samples
   as well as a file.
@@ -185,9 +186,13 @@ large-v3-turbo, unquantised, 1.5 GB, which made about 40% fewer character errors
 remains is the download: 1.5 GB with no progress shown, inside a load that gives up after
 five minutes. Download progress is now the thing to build. `docs/measurements.md` section 24.
 
-**Qwen3-ASR as a second engine.** Measured the same day at the same accuracy, twice the
-speed, with punctuation of its own and vocabulary biasing that is nearly free. It needs MLX
-for Swift, a new dependency, so it waits on a decision.
+**Qwen3-ASR as a second engine. Settled: built.** The dependency on MLX for Swift was
+approved on 2026-12-16 and the engine was written the same day. It matches the default
+Whisper's accuracy on the 25 recordings and answers in 0.23 s where Whisper takes 0.87 s.
+It is offered in the Model menu and is not the default. What remains for a human is which
+engine should be: the evidence is one voice, and the first run downloads 2.5 GB with nothing
+on screen. Recommended default: leave Whisper until download progress exists and a second
+person has tried both. `docs/measurements.md` section 25.
 
 **How aggressive pronunciation matching should be.** It is built and on by default, but the
 real control is per entry: a term must declare `match: phonetic`, and a silent substitution

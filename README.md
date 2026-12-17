@@ -4,8 +4,7 @@ Local-first dictation for Traditional Chinese on Apple Silicon.
 
 Hold a key, speak, release: your speech is transcribed on your own Apple Silicon Mac and
 written at the cursor of whatever app you were using, in Traditional Chinese (Taiwan).
-Nothing leaves the machine. That is the goal. What exists today is under Status below: the
-text pipeline and a command-line transcriber, driven from a terminal, not an app.
+Nothing leaves the machine. That is the goal. What exists today is under Status below.
 
 ## The principle
 
@@ -50,14 +49,23 @@ Built and working today:
   sentence with the model loaded. Silence comes back as nothing.
   [docs/measurements.md](docs/measurements.md) section 24 has the comparison with the other
   engines and models tried.
+- A second engine, Qwen3-ASR 1.7B on MLX, chosen with `--model qwen3-asr` or from the app's
+  Model menu. On the same 25 sentences it is as accurate, 16.4%, and answers in 0.23 s
+  where Whisper takes 0.87 s. It is written in this repository against mlx-swift, not
+  wrapped: tokenizer, audio features, both networks and a download checked by SHA-256.
+  Section 25 has the measurements. Whisper stays the default until more than one voice has
+  been tried.
 - `sayingtype bench-record` and `sayingtype bench`, which record you reading sentences and
   score every engine on your own voice.
-- 211 tests in 25 suites pass. Acceptance cases 001 and 002 both pass.
+- `SayingType.app`, a menu-bar app: hold right Command for half a second, speak, let go.
+  It records, recognises, corrects and inserts at the cursor. Recording has been tried by
+  hand; whether the text then arrives at the cursor has not been confirmed.
+- 305 tests in 34 suites pass, four of them only where the Qwen3-ASR model is installed.
+  Acceptance cases 001 and 002 both pass.
 
 Not built yet:
 
-- The macOS app. No hotkey, no audio capture, no insertion at the cursor. You drive the
-  pipeline from the command line.
+- A settings window, and text that appears while you are still speaking.
 - Polish mode. The mode exists in the type system and its stage in the pipeline is empty.
 
 ## Getting started
@@ -66,8 +74,12 @@ Requires macOS on Apple Silicon and Swift 6.4, from Xcode 27. There is no Xcode 
 everything is SwiftPM.
 
 ```bash
+xcodebuild -downloadComponent MetalToolchain   # once; MLX's GPU code is compiled with it
 swift build
 ```
+
+Without the Metal Toolchain MLX's shaders are not compiled and the Qwen3-ASR engine cannot
+run. Xcode does not install the component by itself.
 
 If that fails with `Undefined symbols: PackageDescription.Package.__allocating_init(...)`,
 the active developer directory is a Command Line Tools install with stale interface files,
@@ -88,7 +100,15 @@ Or from an audio file. The first use downloads the model, 1.5 GB, into
 swift run sayingtype transcribe Tests/Fixtures/audio/acceptance-001.wav
 ```
 
-That recording is synthesised, and the model hears one name in it wrongly unless it is told
+To use the second engine, which downloads 2.5 GB the first time:
+
+```bash
+swift run -c release sayingtype transcribe --model qwen3-asr Tests/Fixtures/audio/acceptance-001.wav
+```
+
+Build it for release. MLX is three times slower unoptimised.
+
+The recording is synthesised, and Whisper hears one name in it wrongly unless it is told
 which names to expect. `--vocabulary-tokens 60` sends it some dictionary terms, at a cost in
 time on every sentence; on a real voice with a large personal dictionary that cost bought
 nothing, so it is off unless asked for.

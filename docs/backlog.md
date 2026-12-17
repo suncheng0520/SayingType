@@ -91,19 +91,42 @@ budget. Per-app and per-project selection land later; the seam belongs here now.
 The cache location is settled: SayingType's own folder, read from disk without contacting
 the network. Still missing: download progress, and a first run that does not give up. The
 default model is 1.5 GB and the app abandons a load after five minutes, which a slow
-connection will exceed with nothing on screen to say why.
+connection will exceed with nothing on screen to say why. The Qwen3-ASR model is 2.5 GB and
+is given an hour, also with nothing on screen; its download reports progress to the caller
+and the app does not show it. A partial file is thrown away and not resumed.
 
 **13. Choose the default model** `area:asr` `kind:spike` **done**
 OpenAI's large-v3-turbo, unquantised, on one person's real voice. Section 24.
 
-**13a. Qwen3-ASR engine** `area:asr` `kind:decision`
-As accurate as the best Whisper on the same recordings, twice as fast, punctuates, and takes
-vocabulary for almost nothing. Needs MLX for Swift, which is a new dependency.
+**13a. Qwen3-ASR engine** `area:asr` **done**
+`Qwen3ASREngine`, on mlx-swift, the dependency approved on 2026-12-16. The same accuracy as
+the default Whisper on the 25 recordings and a quarter of the wait, 0.23 s. Offered in the
+Model menu and as `--model qwen3-asr`; not the default. Section 25.
+
+**13e. Which engine should be the default** `area:asr` `kind:decision`
+Qwen3-ASR is four times quicker and no less accurate on one voice. Before it replaces
+Whisper it needs a second voice, a second microphone, and a first run that shows its 2.5 GB
+download happening (item 12).
+
+**13f. Does vocabulary help Qwen3-ASR** `area:asr` `kind:spike`
+Thirty terms cost 0.07 s and changed nothing measurable, but none of the 25 sentences was
+chosen to contain dictionary terms. Record sentences that do, then set
+`vocabularyTokenBudget` from the result. Terms also move short phrases towards the silence
+line, so measure that with it.
+
+**13g. Smaller Qwen3-ASR variants** `area:asr`
+The 0.6B model and 4-bit weights are not in the catalogue. Each needs its files
+fingerprinted and a run of `bench`.
+
+**13h. Long recordings allocate their memory a token at a time** `area:asr`
+Harmless for dictation. A file of several minutes peaks at 4.4 GB, of which 2.5 GB is the
+model, only because MLX's buffer reuse is capped. Preallocating would remove the need.
 
 **13b. The silence gate was set on one voice** `area:asr`
 -2.0 on the first token for the default model, -1.5 for the rest. Not measured: a cough, a
 keyboard, another microphone, another speaker. `small` has no setting that both keeps
-silence silent and keeps every sentence.
+silence silent and keeps every sentence. Qwen3-ASR's verdict, the model naming the language
+as None, has a much wider gap and was set on the same one voice.
 
 **13c. Transcribe while speaking** `area:asr`
 Nothing shows until the key is released.
@@ -264,5 +287,5 @@ gives suggestions somewhere to appear.
 ## Deliberately deferred
 
 Retrieval-augmented dictionary selection, meeting transcription, conversation context, the
-prompter, Qwen3-ASR and multi-model routing. Each has a seam in the design. None is built
+prompter and multi-model routing. Each has a seam in the design. None is built
 until dictation itself is reliable.

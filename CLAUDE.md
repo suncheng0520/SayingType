@@ -20,13 +20,14 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Fixed priority: Dictionary > Rule Engine > LLM.** Deterministic layers always win over probabilistic ones. A later layer may not undo or alter what an earlier layer decided; if it does, its change is discarded.
 
-**Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently three: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT). Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 notice as that licence requires. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
+**Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
 ## Status (2026-12-16)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end. The menu-bar app exists and dictates. 173 core tests in 21 suites and 38
-platform tests in 4 pass.
+run end to end, with either engine. The menu-bar app exists and dictates. 191 core tests in
+23 suites, 38 platform tests in 4 and 76 Qwen3-ASR engine tests in 7 pass. Four of the last
+run the real model and are skipped on a machine that does not have it, CI included.
 
 Built and covered by tests:
 
@@ -47,6 +48,20 @@ Built and covered by tests:
   (`vocabularyTokenBudget`); WhisperKit's is none, because terms cost time on every sentence
   and bought nothing measurable. It sends one style sentence instead, which is what makes
   the model punctuate. Silence returns nothing, by a first-token gate set per model
+- `Qwen3ASREngine`, the second engine: Qwen3-ASR 1.7B (8-bit, 2.5 GB) on MLX, written in
+  this repository against mlx-swift's array operations and not wrapped. Tokenizer, log-mel
+  features, audio encoder, language model, and a download from a pinned commit checked by
+  SHA-256 are all in the target. Chosen with `--model qwen3-asr` or from the app's Model
+  menu, which now remembers the choice. On the 25 bench recordings it is as accurate as the
+  default Whisper (16.4% against 15.8%, not a real difference) and answers in 0.23 s
+  against 0.87 s. **Whisper is still the default**: one voice has been measured, and the
+  first run downloads 2.5 GB with nothing on screen. It sends no vocabulary by default,
+  because terms measured as no help and, with the language forced, the model recited them
+  over silence. Silence is detected by letting the model name the language itself: it
+  writes `None`. Recordings over a minute are cut at quiet moments by `AudioSplitting`,
+  which is in the core. Its correctness standard is agreement with mlx-audio's Python,
+  stage by stage, down to identical output tokens; `docs/measurements.md` section 25.
+  Build it for release: unoptimised MLX is three times slower
 - `ContextEngine`, choosing which dictionary terms are worth decoder prompt tokens, and the
   style example
 - `ModelStore`: models live in `~/Library/Application Support/SayingType/models`, and one
@@ -91,6 +106,15 @@ issues needs a remote and the user's go-ahead.
 - After Xcode is installed or updated, every developer tool stops until its licence is accepted, `git` included, with `You have not agreed to the Xcode license agreements`. The fix is `sudo xcodebuild -license accept`, which needs the user's password, so ask them.
 - `@State`, `#Preview` and `@Entry` compile. They did not under the Command Line Tools, which ship no `SwiftUIMacros` plugin.
 - CI selects Xcode 27.2 on the `xcode-27` runner, one point release behind this machine.
+- **MLX needs Xcode's Metal Toolchain**, a component Xcode does not install by itself:
+  `xcodebuild -downloadComponent MetalToolchain`, once. Installed here on 2026-12-16. With
+  it, plain `swift build` compiles MLX's shaders into `mlx-swift_Cmlx.bundle` beside the
+  binary, and `Scripts/make-app.sh` copies that bundle into the app's Resources and stops if
+  it is missing. `xcrun metal --version` failing is how to tell the component is absent;
+  `metal` itself is always on the path as a stub. CI installs it when the image lacks it,
+  which no CI run has exercised yet.
+- `Scripts/make-app.sh` builds for release by default now (`--debug` for the other), because
+  of MLX's speed unoptimised.
 - Sign local dev builds with a stable self-signed certificate, not ad-hoc (`-`). Accessibility and Microphone grants are keyed to the signing identity and are silently lost on every rebuild when ad-hoc signed.
 - `swift-format` ships with the toolchain, so linting needs no dependency. `./Scripts/lint.sh` checks, `--fix` rewrites. `Package.swift` is excluded on purpose: the formatter hoists the import above the tools-version comment, which SwiftPM requires to be the first line.
 - Installed: Xcode 27.3, Homebrew, `git`, `gh` (authenticated, for the issue backlog), `ollama` (future Polish mode). Not installed: xcodegen, tuist, swiftlint, opencc.
@@ -106,6 +130,7 @@ swift build                                       # all targets
 ./Scripts/make-fixture-audio.sh                   # regenerate the synthesised audio fixtures
 swift run sayingtype correct --profile writing "raw text"   # text pipeline, no audio
 swift run sayingtype transcribe path/to/audio.wav           # full pipeline from a file
+swift run -c release sayingtype transcribe --model qwen3-asr path/to/audio.wav   # second engine
 swift run sayingtype import-vocabulary --terms a.yaml --corrections b.yaml   # personal dictionary
 swift run sayingtype bench-record                           # record yourself reading sentences
 swift run sayingtype bench --details                        # compare engines on those recordings
@@ -134,10 +159,12 @@ Sources/
     Rules/                    # Rule, RuleLoader, RuleEngine
     Pipeline/                 # Pipeline, TranscriptionEngine, ContextEngine
   WhisperKitEngine/           # the only target that may import WhisperKit
+  Qwen3ASREngine/             # the only target that may import MLX
   SayingTypeCLI/               # `sayingtype correct` and `sayingtype transcribe`
   SayingTypeApp/               # AppKit menu-bar app
 Tests/
   SayingTypeCoreTests/
+  Qwen3ASREngineTests/        # no model needed, except InstalledModelTests, which skips
   Fixtures/acceptance/        # acceptance cases as YAML data, not inline strings
   Fixtures/audio/             # generated by Scripts/make-fixture-audio.sh, git-ignored
 Scripts/                      # test, lint, make-app, make-signing-cert,
@@ -170,7 +197,7 @@ bundle's Resources.
 Microphone → Audio/VAD → Context Engine → ASR → Dictionary Resolver → Rule Engine → Optional LLM → Cursor Output
 
 - **Context Engine** runs before ASR. It decides the active profile and dictionaries (from the frontmost app; later per project) and can feed vocabulary hints to the engine as a Whisper prompt. Per-App Vocabulary, Per-Project Vocabulary and context-aware dictionary retrieval plug in here later. Keep the seam, do not build them in the MVP.
-- **ASR** sits behind a `TranscriptionEngine` protocol. v1 is `WhisperKitEngine`. Planned: `WhisperCppEngine`, `Qwen3ASREngine`, `CloudEngine`. Nothing outside the engine module may import WhisperKit.
+- **ASR** sits behind a `TranscriptionEngine` protocol. `WhisperKitEngine` is the default, `Qwen3ASREngine` the second, `AppleSpeechEngine` the third. Planned: `WhisperCppEngine`, `CloudEngine`. Nothing outside `WhisperKitEngine` may import WhisperKit, and nothing outside `Qwen3ASREngine` may import MLX.
 - **Script normalization** (Simplified → Traditional, Taiwan variant) is a mandatory step right after ASR. Whisper models often emit Simplified Chinese for Mandarin regardless of the speaker, and dictionaries and rules are written in Traditional only. opencc is not installed; the converter implementation is an open decision for ARCHITECTURE.md.
 - The intermediate representation is **annotated text, not a plain String**. Spans carry their source (asr, dictionary, rule, llm), category and confidence. Rules need dictionary spans (see acceptance test 1), the UI needs to show what changed, and the LLM guard needs protected spans.
 
@@ -249,7 +276,7 @@ Nothing else may change: no author names, no background on the works, no rewordi
 
 ## Development principles
 
-- Reliable dictation first, agents later. No RAG, meeting transcription, multi-model routing (Qwen3-ASR and friends) or a full Prompter in early milestones. Keep the seams (engine protocol, Context Engine, dictionary layers) so they can be added.
+- Reliable dictation first, agents later. No RAG, meeting transcription, automatic routing between models or a full Prompter in early milestones. Keep the seams (engine protocol, Context Engine, dictionary layers) so they can be added. Qwen3-ASR was brought forward as a second engine on 2026-12-16, at the user's decision, because it measured four times quicker; the person chooses the engine, nothing routes.
 - Every milestone must run and be testable end-to-end on this machine. A milestone that only compiles is not done.
 - A change that makes the system "improve" the user's wording is wrong by definition unless it lives inside Polish mode.
-- Future scope to design for but not build now: Per-App Vocabulary, Per-Project Vocabulary, context-aware dictionary retrieval, Ollama polish, Qwen3-ASR, meeting transcription, conversation context, real-time prompter.
+- Future scope to design for but not build now: Per-App Vocabulary, Per-Project Vocabulary, context-aware dictionary retrieval, Ollama polish, meeting transcription, conversation context, real-time prompter.

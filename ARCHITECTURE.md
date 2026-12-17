@@ -18,8 +18,10 @@ and unit-tested.
 
 ## Status
 
-The SwiftPM package has five targets: `SayingTypeCore`, `WhisperKitEngine`, `SayingTypeCLI`,
-`SayingTypeApp` and `SayingTypeCoreTests`.
+The SwiftPM package's targets are `SayingTypeCore`, `SayingTypePlatform`, three engines
+(`WhisperKitEngine`, `Qwen3ASREngine`, `AppleSpeechEngine`), `SayingTypeCLI`,
+`SayingTypeApp`, and a test target each for the core, the platform layer and the Qwen3-ASR
+engine.
 
 Built and covered by tests: `AnnotatedText`, the segment-based text representation, with
 layer authority enforced at the point of edit; `ScriptNormalizer`, `DictionaryResolver`,
@@ -404,9 +406,10 @@ Han characters is fine, and one that also matches its own output is not.
 
 `TranscriptionEngine` is deliberately narrow: an identifier, a state, `prepare(progress:)`,
 and two `transcribe` methods taking audio and a `RecognitionContext`. Nothing else. The
-narrowness is the point, because the protocol has to fit whisper.cpp, a Qwen3-ASR engine and
-a cloud engine later without anything upstream noticing. Anything that leaked into the
-protocol would be something the next engine has to fake.
+narrowness is the point, because the protocol has to fit whisper.cpp and a cloud engine
+later without anything upstream noticing. Anything that leaked into the protocol would be
+something the next engine has to fake. Qwen3-ASR was the first test of that: a different
+kind of model on a different framework, and the protocol did not change.
 
 `prepare` is separate from initialisation because loading is slow enough to need a progress
 indicator. A large model took 139 seconds on first load on this machine, most of it Core ML
@@ -499,6 +502,54 @@ public var spokenForm: String {
 The general lesson is worth keeping. When a bug appears at a boundary, check whether
 something crossed it that should not have.
 
+### The second engine: Qwen3-ASR on MLX
+
+`Qwen3ASREngine` is not a wrapper. mlx-swift supplies arrays and their operations on the
+GPU, and everything that makes those into a recogniser is in the target: a byte-level BPE
+tokenizer, Whisper-style log-mel features, the audio encoder, the Qwen3 language model that
+writes the transcript, and a download checked by SHA-256. That was a choice. The packages
+that already do this in Swift bring a tokenizer library, a Hub client and their own
+dependencies with them, and this project had just removed a pin that pulled in nine
+packages. One dependency was approved, so one was added. It cost about 1,700 lines, and it
+means a change in the model's format is this project's to follow.
+
+What the model is: sixteen-kilohertz audio becomes 128 mel bands a hundred times a second;
+three strided convolutions and 24 transformer layers turn each second into thirteen vectors;
+those are placed in a chat prompt where placeholder tokens stand, and a 28-layer language
+model continues the prompt with the text. The encoder attends within windows of eight
+seconds, so it has no length limit. The language model does, in practice.
+
+Five decisions are worth knowing before changing it, each from `docs/measurements.md`
+section 25:
+
+- **Correctness is agreement with the reference**, at every stage: same tokens from the
+  tokenizer, features within 2e-4, encoder output within 2e-6, and the same text token for
+  token. `InstalledModelTests` repeats the end of that on any machine that has the model.
+  When the output changes, compare stage by stage; do not judge by reading transcripts.
+- **Silence is the model's own verdict.** The prompt is stopped one word early so the model
+  can name the language, and it names None when nobody spoke. Forcing the language, which
+  is what the model's documentation shows, produced `嗯。` over silence and, with vocabulary
+  in the prompt, the entire vocabulary. `ContextEngine.isRecital` discards a transcript that
+  opens with the terms it was given, as a second line.
+- **No vocabulary by default**, although it is nearly free here, because it measured as no
+  help and it narrows the silence gap on short phrases.
+- **Text that spells a marker is text.** `<|im_end|>` typed into a dictionary entry is
+  encoded as characters and cannot end the prompt. The reference tokenizer differs here, on
+  purpose.
+- **A long recording is cut into stretches of a minute at most**, at the quietest moment
+  near each limit (`AudioSplitting`, in the core, tested without audio hardware). Longer
+  stretches let the language model run on after the audio ends.
+
+Two things about MLX itself. Its GPU kernels are Metal shaders, compiled by a component
+Xcode does not install by default, and the compiled library has to travel with the binary:
+`Scripts/make-app.sh` copies `mlx-swift_Cmlx.bundle` into the app's Resources and refuses to
+finish without it. And MLX keeps every buffer it frees for reuse, without limit, which on a
+long file reached 33 GB; the engine caps that at 128 MB at no cost in speed. Build for
+release. Unoptimised, MLX's C++ is three times slower.
+
+The engine is an actor, like the other. The model class is not `Sendable` and never leaves
+it.
+
 ## The Context Engine and the prompt budget
 
 `ContextEngine` decides which dictionary terms are worth decoder prompt tokens:
@@ -526,7 +577,8 @@ every proper noun.
 ```
 SayingTypeCore       Foundation + Yams. No AppKit, no AVFoundation, no WhisperKit.
 WhisperKitEngine    SayingTypeCore + WhisperKit. The only target importing WhisperKit.
-SayingTypeCLI        SayingTypeCore + WhisperKitEngine + ArgumentParser.
+Qwen3ASREngine      SayingTypeCore + MLX. The only target importing MLX.
+SayingTypeCLI        SayingTypeCore + the engines + ArgumentParser.
 SayingTypeApp        SayingTypeCore + AppKit. The only target importing AppKit.
 SayingTypeCoreTests  SayingTypeCore only.
 ```
@@ -546,9 +598,10 @@ when it is run straight out of `.build`.
 Acceptance cases are data in `Tests/Fixtures/acceptance/*.yaml`, not inline strings, so a
 case can be read, added or disabled without touching Swift. A case declaring an unmet
 `requires:` is skipped and printed, never deleted and never marked expected-to-fail. All
-three dependencies are MIT or Apache-2.0: argmax-oss-swift, which vends WhisperKit, is MIT
-with Apache-2.0 portions, Yams is MIT, and swift-argument-parser is Apache-2.0 with the
-Runtime Library Exception. `THIRD-PARTY-NOTICES.md` records them.
+five dependencies are MIT or Apache-2.0: argmax-oss-swift, which vends WhisperKit, is MIT
+with Apache-2.0 portions, Yams and mlx-swift are MIT, swift-argument-parser is Apache-2.0
+with the Runtime Library Exception, and swift-numerics, which mlx-swift brings, is
+Apache-2.0 with the same exception. `THIRD-PARTY-NOTICES.md` records them.
 
 ## The macOS app layer: a skeleton, and a constraint set
 
@@ -631,3 +684,12 @@ Their code is not copied into this repository, and code from different projects 
 blended. Read them, understand the decisions, then write a clean implementation. WhisperKit
 is the one exception in kind, and only because it is an ordinary MIT-licensed dependency
 consumed through its public API from a single target.
+
+mlx-audio, MIT, joined the list for the Qwen3-ASR engine. Its Python implementation was
+read to learn what the model is: the shape of the encoder, how audio is cut into chunks and
+windows, the prompt, and which weights are quantised. It was then run beside this project's
+Swift as the reference each stage had to agree with. No code came from it. What was learned
+that its code does not say: that forcing the language makes the model write over silence,
+and that the model's own `language None` is the usable signal. A Swift port of the same
+model exists in another project. Its manifest was read, to see what depending on it would
+bring, and its source was left unread, so that there was nothing to blend.

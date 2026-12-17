@@ -83,8 +83,9 @@ Do not add an Xcode project. Xcode is installed now, and the build still stays S
 ## 7. Module boundaries
 
 - `SayingTypeCore` imports Foundation and Yams. Not AppKit, not AVFoundation, not WhisperKit.
-- `WhisperKitEngine` is the only target permitted to import WhisperKit. Everything else
-  talks to the `TranscriptionEngine` protocol.
+- `WhisperKitEngine` is the only target permitted to import WhisperKit, and
+  `Qwen3ASREngine` the only one permitted to import MLX. Everything else talks to the
+  `TranscriptionEngine` protocol.
 - Platform code that needs Accessibility, audio capture or the pasteboard lives in the app
   target, behind a protocol the core can fake in tests.
 
@@ -96,7 +97,8 @@ rather than routing around it.
 Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp and WhisperKit are studied for
 architecture, UX and feature design. Their code is not copied into this repository, and code
 from different projects is never blended. Read them, understand the decisions, write a clean
-implementation, and record what was learned in `ARCHITECTURE.md`.
+implementation, and record what was learned in `ARCHITECTURE.md`. The same goes for
+mlx-audio, whose Python was the reference the Qwen3-ASR engine was checked against.
 
 Every dependency must be MIT or Apache-2.0 compatible. Check the license before adding one,
 and record it.

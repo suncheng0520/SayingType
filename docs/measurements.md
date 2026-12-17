@@ -1155,3 +1155,164 @@ every launch, and could not start offline. Loading the default model from disk t
   and so a decision, not an implementation detail.
 - The built-in recogniser is still unscored, for the reason section 22 gives.
 - Nothing here transcribes while the person is still speaking.
+
+## 25. Qwen3-ASR as a second engine, in Swift
+
+2026-12-16. Section 24 ended on Qwen3-ASR being as accurate as the best Whisper and twice as
+fast, measured from Python. This is the same model run from this project's own code:
+`Qwen3ASREngine`, written against mlx-swift 0.33.1, with the tokenizer, the audio features,
+both networks and the download in the target. Same machine and the same 25 recordings.
+
+The model is `mlx-community/Qwen3-ASR-1.7B-8bit`, 2.46 GB, fetched from a fixed commit. Its
+audio encoder is unquantised 16-bit float and its language model is 8-bit.
+
+### It computes what the reference computes
+
+The reference is mlx-audio's Python implementation, run on the same files. It was read for
+what the model is and was not copied from.
+
+| stage | compared on | result |
+|---|---|---|
+| tokenizer | 336 strings, 6,573 tokens | 335 identical |
+| tokenizer | 658 dictionary terms and aliases, 4,832 tokens | all identical |
+| prompt | three whole prompts | identical |
+| audio features | five recordings | largest difference 1.7e-4 |
+| encoder output | five recordings | largest difference 1.2e-6, on values up to 0.15 |
+| text written | five recordings | the same tokens, every one |
+
+The one string in 336 is deliberate. Text that spells out one of the model's own markers,
+`<|im_end|>` say, is encoded here as ordinary characters, so nothing a person dictates or
+keeps in a dictionary can end the prompt early. The reference turns it into the marker.
+
+The five recordings are two short phrases, the two synthesised fixtures, and one of 13.4 s,
+which matters because the encoder attends within windows of eight seconds and a short
+recording never crosses one.
+
+### On the 25 recordings
+
+Release build, through `sayingtype bench`, both engines in the same run:
+
+| engine | recognised | corrected | exact | median | slowest | load |
+|---|---|---|---|---|---|---|
+| Qwen3-ASR 1.7B, 8-bit, no vocabulary | 17.2% | 16.4% | 6/25 | 0.23 s | 0.35 s | 0.5 s |
+| WhisperKit large-v3-v20240930, style example | 16.4% | 15.8% | 2/25 | 0.87 s | 0.97 s | 0.7 s |
+
+The Qwen3-ASR figures are the ones Python gave in section 24, to the decimal, which is the
+agreement above seen from the other end. The accuracy gap is three characters in 506 and is
+not a finding. The speed is: a sentence comes back in a quarter of the time, 26 times faster
+than it was spoken.
+
+An unoptimised build is three times slower, 0.77 s a sentence, because MLX's own C++ is
+compiled without optimisation too. `Scripts/make-app.sh` now builds for release unless told
+otherwise.
+
+Where the time goes, for a six-second sentence: 33 ms in the encoder, about 100 ms to the
+first token, then 9.0 ms a token. It was 10.5 ms until each step was scheduled before the
+previous token had been read back, so the GPU is never waiting for the CPU to look.
+
+### Vocabulary is cheap here and still bought nothing
+
+The personal dictionary's most-misheard terms, placed in the system prompt:
+
+| terms | recognised | corrected | exact | median |
+|---|---|---|---|---|
+| 0 | 17.2% | 16.4% | 6/25 | 0.23 s |
+| 5 | 17.4% | 17.4% | 6/25 | 0.25 s |
+| 10 | 16.8% | 16.8% | 7/25 | 0.27 s |
+| 20 | 16.8% | 16.8% | 7/25 | 0.29 s |
+| 30 | 16.8% | 16.8% | 7/25 | 0.30 s |
+| 60 | 16.8% | 16.8% | 7/25 | 0.37 s |
+| 150 | 16.8% | 16.8% | 6/25 | 0.58 s |
+
+Thirty terms cost 0.07 s, against Whisper's three quarters of a second. But the words that
+came out differently from row to row were not terms from the list, and the rows are at most
+five characters apart in 506, a single point, which is less than section 24 saw the same
+configuration move between two runs. So this engine's
+`vocabularyTokenBudget` is zero as well, for a different reason from WhisperKit's: not that
+terms are expensive, but that there is no evidence they help and there is a way they hurt,
+which is next. `--vocabulary-tokens` overrides it. The question is open, not closed. It
+needs recordings in which the terms are actually said.
+
+### Silence, and a recited dictionary
+
+The prompt this model was trained with ends `language Chinese<asr_text>`, and a caller who
+knows the language supplies it. Given silence or noise and that prompt, the model wrote
+`嗯。`, `天。` or `行。`. Given the same and thirty terms in the system prompt, it wrote out
+the terms. A dictation tool that types a person's whole dictionary into their
+document when they press the key by accident is not usable.
+
+Left to name the language itself, the model writes `language None` when it hears no speech.
+So the engine stops the prompt after `language`, reads the probability of ` None`, and only
+then supplies the language. Log probability of ` None`:
+
+| | no vocabulary | 30 terms |
+|---|---|---|
+| 7 recordings with nothing said | -0.02 or higher | -0.02 or higher |
+| 7 short synthesised phrases | -15.4 to -7.6 | -8.4 to -1.6 |
+| the 25 recordings | -25.0 to -17.1 | -23.0 to -13.6 |
+
+The seven with nothing said are digital silence, white noise, a 120 Hz hum, a 0.3 s burst,
+and three lengths of room tone. The line is drawn at a probability of one half, a log of
+-0.69, and the gap around it is wide. All seven return nothing; none of the 32 spoken
+recordings is taken for silence. Vocabulary narrows the gap for short phrases, from -7.6 to
+-1.6 at the nearest, which is the way terms can hurt.
+
+It costs no time. Attention in this model only looks backwards, so the prompt is read once
+with the language already appended, and the verdict is taken from the position before it.
+
+As a second guard, a transcript that begins with the first three terms of the vocabulary it
+was given is discarded (`ContextEngine.isRecital`). On these recordings it never fired.
+
+The short phrases of section 24 come back as `一二三。`, `测试。` and `你好。`. Recordings
+under a second are lengthened with silence to one second, as WhisperKit's are to two.
+
+### Long recordings
+
+The encoder has no length limit but the thing writing the transcript is a language model,
+and the longer it writes, the more it goes by what it has written. Two alternating sentences
+were synthesised eleven times each, 152.8 s, and decoded in stretches cut at the quietest
+moment before a limit (`AudioSplitting`):
+
+| longest stretch | stretches | each sentence written | whole run |
+|---|---|---|---|
+| 120 s | 2 | 11 and 12 | 8.5 s |
+| 60 s | 3 | 11 and 11 | 7.6 s |
+| 30 s | 6 | 11 and 11 | 7.4 s |
+
+The twelfth came at the end of the first stretch, where the audio had run out. The limit is
+60 s. The time includes half a second of loading the model.
+
+Memory needed attention. Each token written allocates the model's memory of the text anew,
+one size larger, and MLX keeps freed buffers for reuse without limit by default:
+
+| | MLX's default | reuse capped at 128 MB |
+|---|---|---|
+| the 152.8 s file in 120 s stretches, peak | 33 GB | 4.2 GB |
+| the same in 60 s stretches, peak | 18 GB | 4.4 GB |
+| one dictated sentence, peak | 4.9 GB | 3.6 GB |
+
+The cap costs no speed. 2.5 GB of every figure is the model.
+
+### The download
+
+The model's five files are fetched one at a time over HTTPS from a fixed commit, each
+checked against a size and a SHA-256 recorded in the source, and only then moved into place.
+A file that fails either check is deleted and the model is not loaded. This is the only time
+the engine uses the network, and what it sends is five GET requests naming the app.
+
+The tests for this found a bug before any download was attempted: the hashing loop treated
+the end of the file as a failure to read it, so every download would have been refused as
+not the expected file. `FileHandle.read(upToCount:)` returns nil at the end, not empty data.
+
+Run once for real, into an empty folder: 2.46 GB in 169 s on a home connection, every file
+accepted, the model loaded from the result and the acceptance recording transcribed with
+it. The five files were byte for byte the ones the Python packages had fetched.
+
+### Not done
+
+- Other voices, other microphones, a cough, a keyboard. The silence verdict was set on one
+  person and on synthesised noise.
+- The smaller model, 0.6B, and 4-bit weights. Only one variant is in the catalogue.
+- The download shows no progress in the app, and has no way to resume a partial file.
+- Whether vocabulary helps when the terms are in the sentences. See above.
+- Decoding while the person is still speaking.
