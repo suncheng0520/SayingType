@@ -24,12 +24,23 @@ jobs:
           swift --version
           swift format --version
 
+      # MLX's GPU kernels are Metal shaders, and Xcode leaves the compiler for them to be
+      # fetched separately. `metal` is always on the path; without the component it is a
+      # stub that only says what is missing, so ask it for its version.
+      - name: Install the Metal Toolchain if the image lacks it
+        run: |
+          if ! xcrun metal --version >/dev/null 2>&1; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          xcrun metal --version
+
       - name: Build
         run: swift build
 
       # Only the tests that need no model download. Anything requiring speech recognition
-      # declares `requires: [asr]` in its fixture and is skipped, so CI never pulls hundreds
-      # of megabytes of weights.
+      # declares `requires: [asr]` in its fixture and is skipped, and the Qwen3-ASR suite
+      # that needs its model runs only where the model is already installed, so CI never
+      # pulls hundreds of megabytes of weights.
       - name: Test
         run: ./Scripts/test.sh
 
@@ -44,6 +55,16 @@ jobs:
 
       - name: Select Xcode 27.2
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
+
+      # MLX's GPU kernels are Metal shaders, and Xcode leaves the compiler for them to be
+      # fetched separately. `metal` is always on the path; without the component it is a
+      # stub that only says what is missing, so ask it for its version.
+      - name: Install the Metal Toolchain if the image lacks it
+        run: |
+          if ! xcrun metal --version >/dev/null 2>&1; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          xcrun metal --version
 
       # Built in its own step and run directly rather than through `swift run`, so a
       # failure says whether it was the build or the binary.

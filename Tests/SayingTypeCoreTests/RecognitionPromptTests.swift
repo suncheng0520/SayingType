@@ -166,3 +166,59 @@ struct RecognitionPromptTests {
         #expect(ContextEngine.withoutEcho(of: bare, in: style) == style)
     }
 }
+
+@Suite("Vocabulary read back as if spoken")
+struct VocabularyRecitalTests {
+
+    private let context = RecognitionContext(
+        vocabulary: ["奧德賽", "鼠疫", "異鄉人", "卡繆", "WhisperKit"], language: "zh")
+
+    @Test("the vocabulary recited in order is a recital")
+    func wholeListIsARecital() {
+        #expect(ContextEngine.isRecital(of: context, "奧德賽、鼠疫、異鄉人、卡繆、WhisperKit"))
+    }
+
+    @Test("the first three terms are enough, however the recital is punctuated or cut off")
+    func openingThreeTermsAreEnough() {
+        for heard in ["奧德賽、鼠疫、異鄉人", "奧德賽 鼠疫 異鄉人 卡", "奧德賽,鼠疫,異鄉人。", "《奧德賽》《鼠疫》《異鄉人》"] {
+            #expect(ContextEngine.isRecital(of: context, heard))
+        }
+    }
+
+    @Test("case and spacing do not hide a recital")
+    func caseIsIgnored() {
+        let latin = RecognitionContext(
+            vocabulary: ["WhisperKit", "Ollama", "ComfyUI"], language: "zh")
+        #expect(ContextEngine.isRecital(of: latin, "whisperkit、 ollama、 comfyui"))
+    }
+
+    @Test("a sentence that mentions terms is speech")
+    func mentioningTermsIsSpeech() {
+        for heard in [
+            "我昨天讀奧德賽跟鼠疫。", "奧德賽、鼠疫我都讀過。", "奧德賽", "奧德賽、鼠疫", "鼠疫、奧德賽、異鄉人",
+            "異鄉人、鼠疫、奧德賽", "",
+        ] {
+            #expect(!ContextEngine.isRecital(of: context, heard))
+        }
+    }
+
+    @Test("the terms later in a sentence were spoken, so it is not a recital")
+    func onlyTheFrontIsChecked() {
+        #expect(!ContextEngine.isRecital(of: context, "我想讀的書是奧德賽、鼠疫、異鄉人"))
+    }
+
+    @Test("with fewer than three terms nothing is ever called a recital")
+    func shortVocabularyIsNeverARecital() {
+        let two = RecognitionContext(vocabulary: ["奧德賽", "鼠疫"], language: "zh")
+        #expect(!ContextEngine.isRecital(of: two, "奧德賽、鼠疫"))
+        let none = RecognitionContext(language: "zh")
+        #expect(!ContextEngine.isRecital(of: none, "奧德賽、鼠疫、異鄉人"))
+    }
+
+    @Test("terms that are nothing but punctuation cannot make everything a recital")
+    func emptyTermsAreNotARecital() {
+        let blank = RecognitionContext(vocabulary: ["、", "。", "…"], language: "zh")
+        #expect(!ContextEngine.isRecital(of: blank, "我今天要去開會。"))
+        #expect(!ContextEngine.isRecital(of: blank, ""))
+    }
+}

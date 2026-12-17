@@ -252,6 +252,25 @@ public struct ContextEngine: Sendable {
         return parts.joined()
     }
 
+    /// Whether a transcript is the vocabulary being read back and not something said.
+    ///
+    /// A recogniser built on a language model can, given a recording with nothing in it
+    /// that it understands, answer with the nearest text to hand, and the vocabulary is
+    /// sitting in its prompt. One did exactly that over three seconds of silence: thirty
+    /// dictionary terms, in order, with full confidence. For a tool that types what it
+    /// hears into whatever has focus, that is the worst thing it could type.
+    ///
+    /// The test is narrow on purpose, because the alternative failure is throwing away
+    /// real speech. The transcript has to open with the first three terms in the order
+    /// the prompt listed them. That order is the Context Engine's ranking, which nobody
+    /// speaks in by chance. Fewer than three terms and nothing is ever called a recital.
+    public static func isRecital(of context: RecognitionContext, _ text: String) -> Bool {
+        guard context.vocabulary.count >= 3 else { return false }
+        let opening = CharacterErrorRate.normalise(context.vocabulary.prefix(3).joined())
+        guard !opening.isEmpty else { return false }
+        return CharacterErrorRate.normalise(text).starts(with: opening)
+    }
+
     /// Removes the style example from the front of a transcript that repeats it.
     ///
     /// Over silence or noise a Whisper model can return its own prompt as if it had been

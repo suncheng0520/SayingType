@@ -2,22 +2,32 @@
 
 This project is MIT licensed. It depends on the software below. Every dependency is
 MIT or Apache-2.0, both of which are compatible with redistributing this project under MIT.
+One of them, mlx-swift, contains a Fourier transform under the three-clause BSD licence,
+which is compatible in the same way; its notice is reproduced in the mlx-swift section.
 
 Apache-2.0 requires that its NOTICE text travel with derived distributions, which is why the
-argmax-oss-swift notice is reproduced in full at the end of this file rather than summarised.
+argmax-oss-swift notice is reproduced in full below rather than summarised.
 
 | Dependency | Version | Licence |
 |---|---|---|
 | argmax-oss-swift (WhisperKit) | 1.1.0 | MIT, with Apache-2.0 portions |
+| mlx-swift | 0.33.1 | MIT, vendoring MLX and its third-party code, listed below |
+| swift-numerics | 1.1.1 | Apache-2.0 with Runtime Library Exception |
 | swift-argument-parser | 1.8.2 | Apache-2.0 with Runtime Library Exception |
 | Yams | 5.4.0 | MIT, bundling libyaml under MIT |
 
 Only the `WhisperKit` product of argmax-oss-swift is linked. The package also offers
-`ArgmaxOSS` and `TTSKit`; neither is used here.
+`ArgmaxOSS` and `TTSKit`; neither is used here. Only the `MLX` product of mlx-swift is
+linked; `MLXNN`, `MLXOptimizers` and the rest are not. swift-numerics is there because
+mlx-swift depends on it.
 
 Speech models are downloaded at runtime from Hugging Face and are not redistributed by this
 project. Each model repository carries its own terms, which apply to the user who downloads
-it.
+it. Qwen3-ASR is published by Alibaba Cloud under Apache-2.0; the copy fetched is the MLX
+conversion at `mlx-community/Qwen3-ASR-1.7B-8bit`.
+
+mlx-audio (MIT) was read as the reference implementation of Qwen3-ASR and run beside this
+project's own to check that the two agree. No code was copied from it.
 
 Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) were
 studied for architecture, user experience and feature design. No code was copied from any of
@@ -262,4 +272,166 @@ The full text of the Apache License, Version 2.0 follows.
       of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
+```
+
+---
+
+## mlx-swift
+
+mlx-swift is MIT licensed. It contains MLX itself and MLX's C interface, both MIT, and MLX
+in turn contains code from four other projects. Three are MIT or Apache-2.0. The fourth,
+PocketFFT, is under the three-clause BSD licence, which permits the same redistribution and
+asks that its notice be reproduced, as it is here.
+
+| Part | Licence | Copyright |
+|---|---|---|
+| mlx-swift, mlx-c | MIT | 2023 ml-explore |
+| MLX | MIT | 2023 Apple Inc. |
+| PocketFFT | BSD 3-Clause | 2010-2018 Max-Planck-Society |
+| metal-cpp | Apache-2.0 | Apple Inc. |
+| nlohmann json | MIT | 2013-2022 Niels Lohmann |
+| {fmt} | MIT, with an exception for compiled code | 2012 - present, Victor Zverovich and {fmt} contributors |
+
+MLX also acknowledges gguf-tools. mlx-swift leaves the files that use it out of the build,
+so it is not part of this project.
+
+### mlx-swift and mlx-c
+
+```
+MIT License
+
+Copyright (c) 2023 ml-explore
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### MLX
+
+The same MIT text as above, under this copyright line:
+
+```
+Copyright © 2023 Apple Inc.
+```
+
+### PocketFFT
+
+```
+Copyright (C) 2010-2018 Max-Planck-Society
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above copyright notice, this
+  list of conditions and the following disclaimer in the documentation and/or
+  other materials provided with the distribution.
+* Neither the name of the copyright holder nor the names of its contributors may
+  be used to endorse or promote products derived from this software without
+  specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+### metal-cpp
+
+Apache License, Version 2.0, the full text of which is reproduced above under
+argmax-oss-swift. It ships no NOTICE file.
+
+### nlohmann json
+
+```
+MIT License 
+
+Copyright (c) 2013-2022 Niels Lohmann
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### {fmt}
+
+```
+Copyright (c) 2012 - present, Victor Zverovich and {fmt} contributors
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+--- Optional exception to the license ---
+
+As an exception, if, as a result of your compiling your source code, portions
+of this Software are embedded into a machine-executable object form of such
+source code, you may redistribute such embedded portions in such object form
+without including the above copyright and permission notices.
+```
+
+---
+
+## swift-numerics
+
+Apache License, Version 2.0, the full text of which is reproduced above, with the Swift
+project's Runtime Library Exception:
+
+```
+As an exception, if you use this Software to compile your source code and
+portions of this Software are embedded into the binary product as a result,
+you may redistribute such product without providing attribution as would
+otherwise be required by Sections 4(a), 4(b) and 4(d) of the License.
 ```

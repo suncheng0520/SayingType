@@ -9,6 +9,7 @@ let package = Package(
     products: [
         .library(name: "SayingTypeCore", targets: ["SayingTypeCore"]),
         .library(name: "WhisperKitEngine", targets: ["WhisperKitEngine"]),
+        .library(name: "Qwen3ASREngine", targets: ["Qwen3ASREngine"]),
         .executable(name: "sayingtype", targets: ["SayingTypeCLI"]),
         .executable(name: "SayingTypeApp", targets: ["SayingTypeApp"]),
     ],
@@ -19,6 +20,11 @@ let package = Package(
         // target sits directly on top of, so upgrades are a deliberate act with a test run,
         // not something a resolve can do quietly.
         .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", exact: "1.1.0"),
+        // Apple's array framework, for the Qwen3-ASR engine. Pinned exactly for the same
+        // reason: the engine is written directly against its operations. It brings
+        // swift-numerics with it and nothing else. Building it needs Xcode's Metal
+        // Toolchain component, because its GPU kernels are Metal shaders.
+        .package(url: "https://github.com/ml-explore/mlx-swift.git", exact: "0.33.1"),
     ],
     targets: [
         // Pure text pipeline. No AppKit, no AVFoundation, no WhisperKit.
@@ -27,16 +33,26 @@ let package = Package(
             name: "SayingTypeCore",
             dependencies: [.product(name: "Yams", package: "Yams")]
         ),
-        // The only target allowed to import WhisperKit.
+        // The system's own recogniser, through the Speech framework. No model to download.
         .target(
             name: "AppleSpeechEngine",
             dependencies: ["SayingTypeCore"]
         ),
+        // The only target allowed to import WhisperKit.
         .target(
             name: "WhisperKitEngine",
             dependencies: [
                 "SayingTypeCore",
                 .product(name: "WhisperKit", package: "argmax-oss-swift"),
+            ]
+        ),
+        // The only target allowed to import MLX. Qwen3-ASR written against MLX's array
+        // operations: the model, its tokenizer and its audio features are all in here.
+        .target(
+            name: "Qwen3ASREngine",
+            dependencies: [
+                "SayingTypeCore",
+                .product(name: "MLX", package: "mlx-swift"),
             ]
         ),
         .executableTarget(
@@ -45,8 +61,10 @@ let package = Package(
                 "SayingTypeCore",
                 "SayingTypePlatform",
                 "WhisperKitEngine",
-                .product(name: "ArgumentParser", package: "swift-argument-parser"), "AppleSpeechEngine",
-        ]
+                "Qwen3ASREngine",
+                "AppleSpeechEngine",
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
+            ]
         ),
         // Microphone, hotkey, permissions and cursor insertion. Separate from the app so
         // that the platform pieces can be exercised from the CLI, where they are far easier
@@ -66,13 +84,21 @@ let package = Package(
         // The recording HUD must not take focus either way, so it stays in an AppKit panel.
         .executableTarget(
             name: "SayingTypeApp",
-            dependencies: ["SayingTypeCore", "SayingTypePlatform", "WhisperKitEngine", "AppleSpeechEngine",
-        ],
+            dependencies: [
+                "SayingTypeCore", "SayingTypePlatform", "WhisperKitEngine", "AppleSpeechEngine",
+                "Qwen3ASREngine",
+            ],
             linkerSettings: [.linkedFramework("AppKit")]
         ),
         .testTarget(
             name: "SayingTypePlatformTests",
             dependencies: ["SayingTypePlatform"]
+        ),
+        // Everything in the Qwen3-ASR engine that can be checked without the model: the
+        // tokenizer, the prompt, the audio features and the download.
+        .testTarget(
+            name: "Qwen3ASREngineTests",
+            dependencies: ["Qwen3ASREngine", "SayingTypeCore"]
         ),
         .testTarget(
             name: "SayingTypeCoreTests",

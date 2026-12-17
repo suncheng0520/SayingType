@@ -2,6 +2,7 @@ import AVFoundation
 import AppleSpeechEngine
 import ArgumentParser
 import Foundation
+import Qwen3ASREngine
 import SayingTypeCore
 import SayingTypePlatform
 import WhisperKitEngine
@@ -174,7 +175,7 @@ struct Bench: AsyncParsableCommand {
 
     @Option(
         name: .long,
-        help: "Comma-separated engines: WhisperKit model names, or apple-speech."
+        help: "Comma-separated engines: WhisperKit model names, qwen3-asr, or apple-speech."
     )
     var models = "\(WhisperKitEngine.defaultModel),openai_whisper-small"
 
@@ -231,9 +232,13 @@ struct Bench: AsyncParsableCommand {
         for name in names where !name.isEmpty {
             note("\n\(name): loading...")
             let engine: any TranscriptionEngine =
-                name == "apple-speech"
-                ? AppleSpeechEngine(language: "zh-TW")
-                : WhisperKitEngine(model: name)
+                if name == "apple-speech" {
+                    AppleSpeechEngine(language: "zh-TW")
+                } else if Qwen3ASREngine.handles(name) {
+                    Qwen3ASREngine(model: name)
+                } else {
+                    WhisperKitEngine(model: name)
+                }
             // Each engine gets the vocabulary it asks for, as it would in the app, unless
             // a budget was given to compare them on equal terms.
             let context =

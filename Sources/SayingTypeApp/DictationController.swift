@@ -1,6 +1,7 @@
 import AppKit
 import AppleSpeechEngine
 import Foundation
+import Qwen3ASREngine
 import SayingTypeCore
 import SayingTypePlatform
 import WhisperKitEngine
@@ -40,9 +41,15 @@ final class DictationController {
     /// The full large-v3 is gone: no more accurate than turbo and nine times slower.
     /// `WhisperKitEngine.defaultModel` has the figures. One voice was measured, so the
     /// ranking may differ for another, which is why the choice is offered rather than fixed.
+    ///
+    /// Qwen3-ASR is a different engine, not another Whisper. On the same voice it was as
+    /// accurate as turbo within what twenty-five sentences can show and took a quarter of
+    /// the time, 0.23 s against 0.87 s. It is offered and not yet the default because it is
+    /// new here: nobody has dictated a day's work with it. `Qwen3ASREngine` has the rest.
     static let offeredModels: [(name: String, title: String)] = [
         (appleSpeech, "Apple 內建 · 繁體中文 · 不下載模型"),
         (WhisperKitEngine.defaultModel, "Large v3 turbo · 1.5 GB · recommended"),
+        (Qwen3ASREngine.engineName, "Qwen3-ASR 1.7B · 2.5 GB · fastest"),
         ("openai_whisper-small", "Small · 477 MB · lighter, less accurate"),
         ("openai_whisper-base", "Base · 146 MB · fastest, least accurate"),
     ]
@@ -55,12 +62,23 @@ final class DictationController {
     /// write what was said, returning nothing is the better failure.
     static let appleSpeech = "apple-speech"
 
+    /// Stored for the same reason as the trigger: with two engines to compare, a model
+    /// someone had to pick again after every launch is not a choice.
     var model = WhisperKitEngine.defaultModel {
         didSet {
             guard model != oldValue else { return }
+            UserDefaults.standard.set(model, forKey: "model.name")
             engine = nil
             Task { await loadModel() }
         }
+    }
+
+    /// The model last chosen from the menu, while the menu still offers it. A name a later
+    /// build has dropped falls back to the default, so the app is never left loading
+    /// something nobody can select or deselect.
+    static func storedModel() -> String {
+        let stored = UserDefaults.standard.string(forKey: "model.name")
+        return offeredModels.map(\.name).first { $0 == stored } ?? WhisperKitEngine.defaultModel
     }
 
     /// Whether to show what was dictated after every utterance.
@@ -209,7 +227,13 @@ final class DictationController {
             // person was typing when they pressed the button.
             try? TextInserter.insert(text)
         }
-        Task { await loadModel() }
+        // Changing the model loads it. The same model has to be asked for.
+        let stored = Self.storedModel()
+        if stored == model {
+            Task { await loadModel() }
+        } else {
+            model = stored
+        }
     }
 
     func stop() {
@@ -229,16 +253,30 @@ final class DictationController {
     private func loadModel() async {
         state = .loading
         let engine: any TranscriptionEngine =
-            model == Self.appleSpeech
-            ? AppleSpeechEngine(language: "zh-TW")
-            : WhisperKitEngine(model: model)
+            if model == Self.appleSpeech {
+                AppleSpeechEngine(language: "zh-TW")
+            } else if Qwen3ASREngine.handles(model) {
+                Qwen3ASREngine(model: model)
+            } else {
+                WhisperKitEngine(model: model)
+            }
+        // A model that is not on disk yet is gigabytes away, and five minutes is not
+        // always enough for that; one that is on disk loads in seconds.
+        let limit: Double =
+            if model == Self.appleSpeech {
+                25
+            } else if Qwen3ASREngine.handles(model), !Qwen3ASREngine.isInstalled(model) {
+                3600
+            } else {
+                300
+            }
         do {
             // Bounded, because preparation can hang rather than fail. Authorising speech
             // recognition waits on a system prompt that may never be answered, and a large
             // Whisper model compiling for the Neural Engine can take minutes; without a
             // limit either leaves the app in .loading forever, where every key press says
             // "still loading" and nothing ever changes.
-            try await Self.withTimeout(seconds: model == Self.appleSpeech ? 25 : 300) {
+            try await Self.withTimeout(seconds: limit) {
                 try await engine.prepare { _ in }
             }
             self.engine = engine

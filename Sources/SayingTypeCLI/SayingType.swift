@@ -2,6 +2,7 @@ import AVFoundation
 import AppleSpeechEngine
 import ArgumentParser
 import Foundation
+import Qwen3ASREngine
 import SayingTypeCore
 import SayingTypePlatform
 import WhisperKitEngine
@@ -180,7 +181,7 @@ struct Transcribe: AsyncParsableCommand {
 
     @OptionGroup var options: PipelineOptions
 
-    @Option(name: .long, help: "WhisperKit model name.")
+    @Option(name: .long, help: "A WhisperKit model name, qwen3-asr, or apple-speech.")
     var model = WhisperKitEngine.defaultModel
 
     @Flag(
@@ -222,13 +223,17 @@ struct Transcribe: AsyncParsableCommand {
         let pipeline = try options.makePipeline()
 
         let engine: any TranscriptionEngine =
-            model == "apple-speech"
-            ? AppleSpeechEngine(language: "zh-TW")
-            : WhisperKitEngine(
-                model: model,
-                usesVoiceActivityChunking: !noChunking,
-                temperatureFallbackCount: fallbacks
-            )
+            if model == "apple-speech" {
+                AppleSpeechEngine(language: "zh-TW")
+            } else if Qwen3ASREngine.handles(model) {
+                Qwen3ASREngine(model: model)
+            } else {
+                WhisperKitEngine(
+                    model: model,
+                    usesVoiceActivityChunking: !noChunking,
+                    temperatureFallbackCount: fallbacks
+                )
+            }
 
         // The Context Engine chooses which dictionary terms are worth decoder prompt tokens,
         // within what the engine says it can afford.

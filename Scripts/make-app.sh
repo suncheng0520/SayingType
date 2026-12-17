@@ -2,9 +2,13 @@
 # Assembles SayingType.app by hand, because the build is SwiftPM-only and SwiftPM produces a
 # bare executable rather than a bundle.
 #
-#   ./Scripts/make-app.sh                 # debug build into build/
-#   ./Scripts/make-app.sh --release
+#   ./Scripts/make-app.sh                 # optimised build into build/
+#   ./Scripts/make-app.sh --debug         # unoptimised, for a debugger
 #   CODESIGN_IDENTITY="Dictation Dev" ./Scripts/make-app.sh    # sign with a stable identity
+#
+# Optimised by default since the Qwen3-ASR engine arrived. That engine's arithmetic is MLX,
+# which is compiled here as part of the build, and unoptimised it took 0.77 s a sentence
+# against 0.23 s. A debug build of the app is one a person would find slow and not know why.
 #
 # On signing: macOS ties Accessibility and Microphone grants to the signing identity. An
 # ad-hoc signature (`-`) gets a fresh identity on every build, so every rebuild silently
@@ -15,8 +19,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-CONFIG=debug
-[ "${1:-}" = "--release" ] && CONFIG=release
+CONFIG=release
+[ "${1:-}" = "--debug" ] && CONFIG=debug
 
 APP_NAME="SayingType"
 BUNDLE_ID="dev.sayingtype.SayingType"
@@ -53,7 +57,8 @@ fi
 
 echo "building ($CONFIG)"
 swift build -c "$CONFIG" --product "${APP_NAME}App"
-BIN="$(swift build -c "$CONFIG" --product "${APP_NAME}App" --show-bin-path)/${APP_NAME}App"
+BIN_DIR="$(swift build -c "$CONFIG" --product "${APP_NAME}App" --show-bin-path)"
+BIN="$BIN_DIR/${APP_NAME}App"
 [ -x "$BIN" ] || { echo "error: no executable at $BIN" >&2; exit 1; }
 
 echo "assembling $OUT"
@@ -66,6 +71,25 @@ cp "$BIN" "$OUT/Contents/MacOS/$APP_NAME"
 # copy and falls back to the repository when run straight out of .build.
 cp -R dictionary "$OUT/Contents/Resources/dictionary"
 cp -R rules "$OUT/Contents/Resources/rules"
+
+# MLX's GPU kernels are Metal shaders, compiled by the build into a resource bundle that sits
+# beside the executable. MLX looks for that bundle in the app's Resources at run time, and
+# without it the Qwen3-ASR engine fails the first time it touches the GPU. Checked for, not
+# assumed: the bundle is only produced when Xcode's Metal Toolchain component is installed.
+MLX_BUNDLE="$BIN_DIR/mlx-swift_Cmlx.bundle"
+if [ ! -f "$MLX_BUNDLE/Contents/Resources/default.metallib" ]; then
+    cat >&2 <<ERR
+error: the build produced no Metal library for MLX at
+  $MLX_BUNDLE
+
+  The Qwen3-ASR engine cannot run without it. Xcode builds it only when the Metal Toolchain
+  component is installed:
+      xcodebuild -downloadComponent MetalToolchain
+ERR
+    rm -rf "$OUT"
+    exit 1
+fi
+cp -R "$MLX_BUNDLE" "$OUT/Contents/Resources/"
 
 cat > "$OUT/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
