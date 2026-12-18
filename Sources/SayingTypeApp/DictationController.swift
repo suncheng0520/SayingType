@@ -5,6 +5,7 @@ import Qwen3ASREngine
 import SayingTypeCore
 import SayingTypePlatform
 import WhisperKitEngine
+import os
 
 /// Holds the key, speak, release, text appears. This is the product.
 ///
@@ -24,8 +25,17 @@ final class DictationController {
     }
 
     private(set) var state: State = .loading {
-        didSet { onStateChange?(state) }
+        didSet {
+            // Written down, because the indicator shows a failure for six seconds and
+            // then it is gone, and "it said the engine cannot be used" is all that is left
+            // to go on. The reason is an error's description, never anything dictated.
+            if case .failed(let reason) = state {
+                Self.log.error("failed: \(reason, privacy: .public)")
+            }
+            onStateChange?(state)
+        }
     }
+    private static let log = Logger(subsystem: "dev.sayingtype.SayingType", category: "app")
     var onStateChange: ((State) -> Void)?
 
     var mode: Mode = .correct
@@ -475,9 +485,13 @@ final class DictationController {
         do {
             try recorder.start()
         } catch {
-            state = .failed("\(error)")
-            indicator.show(message: "無法錄音")
-            hideIndicator(after: 2)
+            // Said, and then forgotten. This used to be recorded as the engine having
+            // failed, which nothing ever cleared, so one press made in the second that
+            // headphones were connecting left every later press answering "the engine
+            // cannot be used" until the app was relaunched. A microphone that would not
+            // start is a fact about this moment. The next press tries again.
+            indicator.show(message: Self.reason(forRecording: error))
+            hideIndicator(after: 2.5)
             return false
         }
         state = .recording
@@ -680,6 +694,21 @@ final class DictationController {
         return
             "錄到 \(duration) 秒、音量正常（峰值 \(String(format: "%.2f", peak))），"
             + "但辨識結果是空的。"
+    }
+
+    /// Why a recording could not begin, in words that say what to do next.
+    static func reason(forRecording error: Error) -> String {
+        guard let recording = error as? AudioRecorder.RecordingError else {
+            return "無法錄音，請再按一次"
+        }
+        switch recording {
+        case .permissionDenied:
+            return "沒有麥克風權限，請到系統設定開啟"
+        case .noInputDevice:
+            return "找不到麥克風，請確認輸入裝置後再按一次"
+        case .cannotConvert, .engineFailed:
+            return "麥克風沒有啟動，請再按一次"
+        }
     }
 
     /// Whether opening a System Settings pane would fix this.

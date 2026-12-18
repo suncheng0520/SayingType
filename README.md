@@ -67,7 +67,7 @@ Built and working today:
   would have shown and when. Section 26.
 - Each result shows for a moment and is kept under History in the menu, where choosing a
   sentence copies it. The history is in memory only and ends when the app quits.
-- 347 tests in 36 suites pass, five of them only where the Qwen3-ASR model is installed.
+- 360 tests in 37 suites pass, five of them only where the Qwen3-ASR model is installed.
   Acceptance cases 001 and 002 both pass.
 
 Not built yet:

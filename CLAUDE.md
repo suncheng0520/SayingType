@@ -26,7 +26,7 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 231 core tests in
-25 suites, 38 platform tests in 4 and 78 Qwen3-ASR engine tests in 7 pass. Five of the last
+25 suites, 51 platform tests in 5 and 78 Qwen3-ASR engine tests in 7 pass. Five of the last
 run the real model and are skipped on a machine that does not have it, CI included.
 
 Built and covered by tests:
@@ -97,6 +97,15 @@ Built and covered by tests:
   a listen-only event tap); the Carbon chords remain in the menu as toggles. It builds, runs and stays resident.
   The user has held the key and recorded with it, and the same capture code made the 25
   bench recordings. Whether the text then arrives at the cursor has not been confirmed
+- `AudioRecorder`, which is the recording, and `MicrophoneRun`, which is one
+  `AVAudioEngine` on one device. They are separate so that what a recording does when its
+  device goes away is tested with a scripted device, no microphone needed. A new engine for
+  every recording, no format asked of it, a failed start tried once more at once, and a
+  device that changes mid-recording followed, keeping what was heard. All of it from one
+  report on 2026-12-18: with Bluetooth headphones as the input, starting them changed
+  their format, the engine refused, and the app called that a failed engine for good. **A
+  recording that will not start is said and forgotten; only a model that will not load
+  sets `.failed`.** Not re-run with headphones since; `docs/measurements.md` section 27
 
 Acceptance case 001 passes from text. From its synthesised audio it passes when dictionary
 terms are sent to the recogniser (`--vocabulary-tokens 60`) and not with the default of none,
@@ -105,9 +114,12 @@ run, passes too.
 
 Not built: Polish mode, and a settings interface.
 
-Untested rather than unbuilt: everything that needs a microphone or a focused text field.
-`afplay` cannot even play a system sound from this execution context, so the hold-and-speak
-path has to be checked by hand. `CODESIGN_IDENTITY="Dictation Dev" ./Scripts/make-app.sh`
+Untested rather than unbuilt: everything that needs a key press or a focused text field.
+`afplay` could not play a system sound from this execution context, so the hold-and-speak
+path has to be checked by hand. The microphone does open from here as of 2026-12-18, so the
+recorder alone can be tried. When the app misbehaves, read what it wrote first:
+`/usr/bin/log show --last 30m --predicate 'subsystem == "dev.sayingtype.SayingType"'`
+has every recording's start time and device format and every failure, never any words. `CODESIGN_IDENTITY="Dictation Dev" ./Scripts/make-app.sh`
 then `open build/SayingType.app`, hold right Command until the indicator appears, speak, and
 let go.
 

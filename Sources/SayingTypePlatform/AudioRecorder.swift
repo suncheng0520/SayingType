@@ -1,21 +1,27 @@
 import AVFoundation
 import Foundation
+import os
 
 /// Captures microphone audio and hands back 16 kHz mono float samples, which is the only
 /// format the recognition engine accepts.
 ///
-/// Two things make this the most delicate piece of platform code in the project.
+/// Three things make this the most delicate piece of platform code in the project.
 ///
-/// The tap closure runs on Core Audio's realtime thread. It must not allocate more than it
-/// has to, must never block, and must never touch Swift concurrency. So it does the smallest
-/// possible job: convert the buffer and append it under a lock.
+/// Audio arrives on Core Audio's realtime thread. What happens there must not allocate more
+/// than it has to, must never block, and must never touch Swift concurrency. So it does the
+/// smallest possible job: convert the buffer and append it under a lock.
 ///
-/// `AVAudioEngine`, `AVAudioConverter` and `AVAudioFormat` are classes with no `Sendable`
-/// conformance, and the tap closure is called from a thread Swift knows nothing about. The
-/// unchecked conformance below is not a shortcut around that. It is a claim that this type
-/// does the synchronisation itself, and it does: every piece of mutable state is behind
-/// `lock`, and the engine is only ever touched from `start` and `stop`, which the caller
-/// serialises.
+/// None of the audio classes is `Sendable`, and that thread is one Swift knows nothing
+/// about. The unchecked conformance below is not a shortcut around that. It is a claim that
+/// this type does the synchronisation itself, and it does: the samples are behind `lock`,
+/// and everything else is behind `control`.
+///
+/// And the microphone is not a fixed thing. Bluetooth headphones connect, and the system's
+/// input moves to them and back several times within a few seconds, at a different sample
+/// rate each time. The system stops whatever was listening and says so in a notification
+/// and nowhere else. So every recording opens the input afresh (`MicrophoneRun`), and a
+/// recording whose device changes under it is carried on with the new device, keeping what
+/// it already has.
 public final class AudioRecorder: @unchecked Sendable {
 
     public enum RecordingError: Error, CustomStringConvertible {
@@ -41,23 +47,55 @@ public final class AudioRecorder: @unchecked Sendable {
     /// What WhisperKit expects: 16 kHz, mono, 32-bit float, non-interleaved.
     public static let sampleRate = 16_000.0
 
-    private let engine = AVAudioEngine()
+    /// Opens the input. It is given the two things a run has to say: here is audio, and my
+    /// device has changed.
+    typealias Opening =
+        @Sendable (
+            _ deliver: @escaping @Sendable ([Float]) -> Void,
+            _ changed: @escaping @Sendable () -> Void
+        ) throws -> any CaptureRun
+
+    /// How many times to try the new device after a change, and how long between tries. A
+    /// device that has just appeared is often not ready for the first of them. Two seconds
+    /// in all: the change that prompted this took four, and was three changes.
+    static let restartAttempts = 10
+    private let restartPause: TimeInterval
+
+    private static let log = Logger(subsystem: "dev.sayingtype.SayingType", category: "audio")
+
+    private let open: Opening
+    /// Held to start, stop or replace a run, and to read or write the five that follow.
+    private let control = NSLock()
+    private var run: (any CaptureRun)?
+    private var isRunning = false
+    /// Counts runs opened, or attempted. Tells a run its own audio and news from another's.
+    private var serial = 0
+    /// Counts recordings, so that a retry left over from one cannot start the next.
+    private var session = 0
+    private var changes = 0
+    private var droppedBefore = 0
+    /// Where a change of device is dealt with: never on the thread that announces it.
+    private let restarts = DispatchQueue(label: "dev.sayingtype.recorder.restarts")
+
     private let lock = NSLock()
     private var samples: [Float] = []
-    private var resampler: AudioResampler?
-    private var isRunning = false
-    /// Frames the tap could not convert, so a silent failure shows up as a number.
-    private var droppedFrames = 0
+    /// The serial of the run whose audio is being kept, or zero for none.
+    private var accepted = 0
 
-    public init() {}
-
-    private static var targetFormat: AVAudioFormat? {
-        AVAudioFormat(
-            commonFormat: .pcmFormatFloat32,
-            sampleRate: sampleRate,
-            channels: 1,
-            interleaved: false
+    public convenience init() {
+        self.init(
+            opening: { try MicrophoneRun(deliver: $0, changed: $1) },
+            restartPause: 0.2
         )
+    }
+
+    init(opening: @escaping Opening, restartPause: TimeInterval) {
+        open = opening
+        self.restartPause = restartPause
+    }
+
+    deinit {
+        run?.stop()
     }
 
     /// Seconds of audio captured so far, for a level meter or a duration readout.
@@ -79,9 +117,9 @@ public final class AudioRecorder: @unchecked Sendable {
 
     /// What has been captured so far, from `offset` onwards, while still recording.
     ///
-    /// A copy, taken under the lock the tap appends under, so the caller may keep it. For
-    /// showing the words while they are being said: the caller remembers how much it has
-    /// already dealt with and asks only for the rest.
+    /// A copy, taken under the lock the audio is appended under, so the caller may keep it.
+    /// For showing the words while they are being said: the caller remembers how much it
+    /// has already dealt with and asks only for the rest.
     public func samples(from offset: Int) -> [Float] {
         lock.lock()
         defer { lock.unlock() }
@@ -89,48 +127,73 @@ public final class AudioRecorder: @unchecked Sendable {
         return Array(samples[max(0, offset)...])
     }
 
-    public func start() throws {
-        guard !isRunning else { return }
+    /// How many times the input device changed during this recording, or the last one.
+    public var inputChanges: Int {
+        control.lock()
+        defer { control.unlock() }
+        return changes
+    }
 
-        let input = engine.inputNode
-        let inputFormat = input.inputFormat(forBus: 0)
-        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
-            throw RecordingError.noInputDevice
-        }
-        guard let resampler = AudioResampler(from: inputFormat) else {
-            throw RecordingError.cannotConvert(from: inputFormat.sampleRate, to: Self.sampleRate)
-        }
-        self.resampler = resampler
+    /// Frames the converter refused, which should be zero. Worth surfacing rather than
+    /// hiding, because dropped audio is the kind of fault that is otherwise only noticed as
+    /// occasional missing words.
+    public var dropped: Int {
+        control.lock()
+        defer { control.unlock() }
+        return droppedBefore + (run?.dropped ?? 0)
+    }
+
+    /// Starts a recording on the input device as it is now.
+    ///
+    /// Tries twice. The failure this was written for is a device that changes its format
+    /// because it is being started, and by the time the first attempt has failed the change
+    /// has happened, so a second one from nothing sees the device as it now is.
+    ///
+    /// Throws if the device will not start, and leaves the recorder as it was: the next
+    /// call tries again. A microphone that would not start is a fact about one moment,
+    /// most often the moment a device was connecting, and not about the recorder.
+    public func start() throws {
+        control.lock()
+        defer { control.unlock() }
+        guard !isRunning else { return }
 
         lock.lock()
         samples.removeAll(keepingCapacity: true)
-        droppedFrames = 0
         lock.unlock()
+        session += 1
+        changes = 0
+        droppedBefore = 0
 
-        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) {
-            [weak self] buffer, _ in
-            self?.consume(buffer, using: resampler)
-        }
-
-        engine.prepare()
+        let began = ProcessInfo.processInfo.systemUptime
         do {
-            try engine.start()
+            try openRun()
         } catch {
-            input.removeTap(onBus: 0)
-            throw RecordingError.engineFailed(error.localizedDescription)
+            Self.log.notice(
+                "the input did not open, trying once more: \(String(describing: error), privacy: .public)"
+            )
+            do {
+                try openRun()
+            } catch {
+                Self.log.error(
+                    "recording did not start: \(String(describing: error), privacy: .public)")
+                throw error
+            }
         }
         isRunning = true
+        let took = Int((ProcessInfo.processInfo.systemUptime - began) * 1000)
+        Self.log.notice(
+            "recording started in \(took) ms at \(self.run?.format ?? "", privacy: .public)")
     }
 
     /// Stops capture and returns everything recorded, leaving the recorder ready to be
     /// started again.
     @discardableResult
     public func stop() -> [Float] {
+        control.lock()
+        defer { control.unlock() }
         guard isRunning else { return [] }
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        closeRun()
         isRunning = false
-        resampler = nil
 
         lock.lock()
         defer { lock.unlock() }
@@ -139,10 +202,107 @@ public final class AudioRecorder: @unchecked Sendable {
         return captured
     }
 
-    /// Frames the converter refused, which should be zero. Worth surfacing rather than
-    /// hiding, because dropped audio is the kind of fault that is otherwise only noticed as
-    /// occasional missing words.
-    public var dropped: Int { resampler?.droppedFrames ?? droppedFrames }
+    // MARK: - Runs
+
+    /// Opens the input and begins keeping its audio. `control` must be held.
+    private func openRun() throws {
+        serial += 1
+        let serial = serial
+        accept(serial)
+        do {
+            run = try open(
+                { [weak self] samples in self?.keep(samples, from: serial) },
+                { [weak self] in self?.inputChanged(under: serial) }
+            )
+        } catch {
+            accept(0)
+            throw error
+        }
+    }
+
+    /// Stops the current run, if there is one. `control` must be held.
+    private func closeRun() {
+        run?.stop()
+        // After stopping it and not before, so the last buffer it delivered is kept, and a
+        // straggler that arrives later still is not.
+        accept(0)
+        droppedBefore += run?.dropped ?? 0
+        run = nil
+    }
+
+    private func accept(_ serial: Int) {
+        lock.lock()
+        accepted = serial
+        lock.unlock()
+    }
+
+    /// Called on Core Audio's realtime thread. Keep it short.
+    private func keep(_ heard: [Float], from serial: Int) {
+        lock.lock()
+        if serial == accepted {
+            samples.append(contentsOf: heard)
+        }
+        lock.unlock()
+    }
+
+    // MARK: - A change of device
+
+    /// A run says its device changed. Called on the audio engine's own queue, where the
+    /// engine may be neither stopped nor released without waiting on itself for ever. So
+    /// nothing is done here but to pass it on.
+    private func inputChanged(under serial: Int) {
+        restarts.async { [weak self] in
+            self?.carryOn(after: serial)
+        }
+    }
+
+    /// Carries the recording on with whatever the input device is now.
+    ///
+    /// What was captured is kept and what follows is added to it. The moment of the change
+    /// is lost; nothing can be done about sound that no device delivered. If no device
+    /// starts within the attempts allowed, the recording simply has no more added to it,
+    /// and stopping it returns what it had.
+    private func carryOn(after serial: Int) {
+        control.lock()
+        // News from a run that has already been replaced says nothing about its successor.
+        guard isRunning, run != nil, serial == self.serial else {
+            control.unlock()
+            return
+        }
+        let session = session
+        closeRun()
+        changes += 1
+        control.unlock()
+        Self.log.notice("the input device changed while recording")
+
+        for attempt in 1...Self.restartAttempts {
+            control.lock()
+            guard isRunning, session == self.session else {
+                control.unlock()
+                return
+            }
+            let opened = Result { try openRun() }
+            let format = run?.format ?? ""
+            control.unlock()
+
+            switch opened {
+            case .success:
+                Self.log.notice(
+                    "carried on at \(format, privacy: .public), attempt \(attempt)")
+                return
+            case .failure(let error) where attempt == Self.restartAttempts:
+                Self.log.error(
+                    "no input after the change: \(String(describing: error), privacy: .public)")
+            case .failure:
+                Thread.sleep(forTimeInterval: restartPause)
+            }
+        }
+    }
+
+    /// Returns once every change of device announced so far has been dealt with. For tests.
+    func settle() {
+        restarts.sync {}
+    }
 
     // MARK: - Saving
 
@@ -196,21 +356,5 @@ public final class AudioRecorder: @unchecked Sendable {
             try file.write(from: buffer)
             offset += count
         }
-    }
-
-    // MARK: - Realtime thread
-
-    /// Called on Core Audio's realtime thread. Keep it short: resample, then append.
-    private func consume(_ buffer: AVAudioPCMBuffer, using resampler: AudioResampler) {
-        let converted = resampler.resample(buffer)
-        guard !converted.isEmpty else {
-            lock.lock()
-            droppedFrames += Int(buffer.frameLength)
-            lock.unlock()
-            return
-        }
-        lock.lock()
-        samples.append(contentsOf: converted)
-        lock.unlock()
     }
 }

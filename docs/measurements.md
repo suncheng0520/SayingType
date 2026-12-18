@@ -1390,3 +1390,96 @@ changing its mind, and it is shown as it happens.
   growing with the sentence. The model can be made to: it is a language model continuing a
   prompt. Not built.
 - What it costs in power to keep the GPU working while the key is down.
+
+## 27. A microphone that changes as it is started
+
+2026-12-18. The report was that the indicator said 引擎無法使用, the engine cannot be used,
+on every press. The model was loaded and the process had not crashed. The app writes
+nothing to the log, so what follows is from Core Audio's own entries for the process.
+
+### What happened
+
+Bluetooth headphones were the system's output and its input. The first press after launch:
+
+| after the call began | what the log shows |
+|---|---|
+| 0.6 s | the default-device aggregate is begun: default output and default input are both the headphones |
+| 8.1 s | the aggregate is built. Input format 1 channel, 48000 Hz |
+| 11.4 s | `SetBluetoothAudioFormatAndWait: Waiting for format change timed out` |
+| 15.4 s | a converter from 48000 Hz to 16000 Hz is made: ours, from the format just read |
+| 17.3 s | the device's format becomes 1 channel, 24000 Hz, in and out |
+| 19.2 s | `Error, formats don't match! Input HW format: 1 ch, 24000 Hz, tap format: 1 ch, 48000 Hz`, `could not initialize, error = -10868` |
+
+Starting the headphones as a microphone is what moves them from their music mode to their
+call mode, and the two have different sample rates. The recorder read the format, asked the
+engine for a tap in exactly that format, and started; by the time the engine initialised,
+the format read was no longer the device's. One call, on the main thread, 19 seconds.
+
+Then the second fault, which is the one that was reported. The app stored the failure as
+`.failed`, the state meant for a model that will not load, and nothing but loading a model
+ever leaves that state. Every later press answered with it, for the twenty-eight minutes until
+the app was replaced.
+
+Thirteen minutes after the failure the headphones went away, and the default input changed
+three times in four seconds: another device at 48000 Hz, the headphones at 24000 Hz, the
+first again. Nothing was recording, so nothing was lost. Something could have been.
+
+### What changed
+
+- A recording that will not start is said in the indicator, 麥克風沒有啟動，請再按一次,
+  and forgotten. The next press tries again.
+- The tap asks for no format. Each buffer says what it is, and a buffer in a format other
+  than the expected one gets a converter of its own.
+- A start that fails is tried once more at once, with a new engine. At 19.2 s above the
+  hardware format had already settled, which is what a second attempt would have read.
+- Every recording has a new engine (`MicrophoneRun`). Nothing about an earlier device is
+  kept.
+- A device that changes during a recording is followed. The engine's
+  configuration-change notification arrives on the engine's own queue, where stopping or
+  releasing the engine can wait on itself, so it is only passed on; another queue stops the
+  old engine, opens a new one, up to ten times 0.2 s apart, and what was already heard is
+  kept.
+- The recorder logs when a recording starts, how long that took and at what format, and
+  every failure, under the subsystem `dev.sayingtype.SayingType`. The app logs why it
+  entered `.failed`. Never what was said.
+
+### Measured
+
+Opening the microphone five times for 0.8 s each, on a display's USB microphone at
+48000 Hz, from a small program built from the same source files. Time for `start()` to
+return:
+
+| | first | the other four |
+|---|---|---|
+| one engine kept, as before | 0.77 s | 0.54 to 0.55 s |
+| a new engine each time, format given | 0.80 to 0.82 s | 0.62 to 0.63 s |
+| a new engine each time, no format given | 0.74 s | 0.61 s |
+
+0.79 s was captured each time and no frame was dropped. A new engine costs 0.06 to 0.08 s.
+More to the point, **the microphone takes over half a second to open on this device
+whatever is done**, on top of the half second the key is held. The indicator is shown once
+the device is running, which puts it about 1.1 s after the key goes down. That is from the
+order of the code and these timings, not timed in the app.
+
+### Tested
+
+`AudioRecorder` is written against a small protocol and not against `AVAudioEngine`, so 13
+tests drive it with a scripted device: one that fails to open once or always, changes
+while recording, changes three times, goes on talking after it was replaced, or is not
+ready for several attempts. Four of the conditions in the code were removed in turn, and
+each time a test failed: listening to a replaced device's news, keeping a replaced device's
+audio, letting a retry outlive its recording, letting it outlive the stop.
+
+### Not done
+
+- **The case that failed has not been repeated.** No Bluetooth headphones were connected
+  when this was written. The logic is tested with a scripted device and the real path with
+  a USB microphone that does not change. The first dictation with headphones on is the
+  test.
+- The wait itself. 8 s to build the aggregate and 3 s for a format change that timed out
+  are inside Apple's code, and are still spent on the main thread, where nothing is drawn
+  meanwhile. Backlog 18c.
+- Choosing which microphone to use. A display's microphone would have avoided all of it and
+  left the headphones in their music mode. Backlog 18b.
+- A retry of a failed start is immediate and single. Whether headphones need longer was
+  not measured.

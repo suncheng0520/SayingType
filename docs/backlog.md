@@ -187,12 +187,34 @@ Holding right Option alone would be nicer than a chord, and Carbon cannot regist
 a `CGEventTap`, which needs Input Monitoring and can be disabled by the system under load,
 so it is a second mechanism rather than a replacement.
 
-**18. Audio capture** `area:app` **done, untested on hardware**
+**18. Audio capture** `area:app` **done**
 `AVAudioEngine` tap, resampled to 16 kHz mono float. The conversion is in `AudioResampler`,
 separately from the engine, so it can be tested with synthetic buffers on a machine with no
-working audio device; 8 tests cover it. The tap itself has never run against a real
-microphone, because Core Audio refuses to start for a non-interactive process on this
-machine. That is the first thing to check by hand.
+working audio device; 8 tests cover it. It has recorded a person: the 25 bench recordings
+and dictation by hand. The note that Core Audio would not start for a non-interactive
+process on this machine stopped being true by 2026-12-18.
+
+**18a. A device that changes** `area:app` **done, not re-run on the device that failed**
+With Bluetooth headphones as the input, the first key press took 19 seconds and failed, and
+every press after it answered that the engine could not be used. Two faults: the tap asked
+for the format the device had before being started, and the app kept a failed recording as
+a failed engine. Now `MicrophoneRun` is one engine for one recording and asks for no format,
+`AudioRecorder` tries a failed start a second time, follows a device that changes
+mid-recording, and is tested with a scripted device (13 tests); the app says a recording
+did not start and forgets it. `docs/measurements.md` section 27. No headphones were
+connected when this was written, so the original case has not been repeated.
+
+**18b. Choosing the microphone** `area:app`
+The system's input is whatever connected last, and headphones in call mode are a poor
+microphone that takes seconds to wake and lowers the quality of whatever is playing through
+them. A choice in the settings, defaulting to the system's, set on the engine's input unit
+with `kAudioOutputUnitProperty_CurrentDevice`. Belongs with the settings window.
+
+**18c. Opening the microphone off the main thread** `area:app`
+`AudioRecorder.start()` is called on the main thread and returns when the device is
+running: 0.6 s on a display's USB microphone, 19 s the one time headphones were measured.
+Nothing is drawn meanwhile, the indicator included. Needs a state between ready and
+recording, and a key released before the device opened has to end what has not begun.
 
 **19. Permissions** `area:app` **done**
 Microphone, Accessibility, Input Monitoring and posting events, each with the consequence of
