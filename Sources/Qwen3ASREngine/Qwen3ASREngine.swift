@@ -82,6 +82,9 @@ public actor Qwen3ASREngine: TranscriptionEngine {
     /// recognition, deterministically. Pass a budget to bring the bias back for vocabulary
     /// no correction can reach.
     public nonisolated let vocabularyTokenBudget: Int
+    /// Quick enough to be asked several times a second, and it looks for cancellation
+    /// before every token it writes.
+    public nonisolated let previewsWhileSpeaking = true
     /// Where models are kept; see `UserLocations.modelsDirectory`.
     public let modelStore: ModelStore
     private let modelName: String
@@ -168,10 +171,15 @@ public actor Qwen3ASREngine: TranscriptionEngine {
 
         var segments: [TranscriptSegment] = []
         for range in AudioSplitting.pieces(of: audio, atMost: Self.maximumSeconds) {
+            try Task.checkCancellation()
             let seconds = Double(range.count) / AudioFile.sampleRate
             let answer = model.transcribe(
                 samples: Array(audio[range]), context: hints, languageName: language,
                 tokenLimit: Self.tokenLimit(forSeconds: seconds))
+            guard !answer.abandoned else {
+                Memory.clearCache()
+                throw CancellationError()
+            }
             // Nothing is typed for a stretch the model says nobody spoke in, nor for one
             // where it read its own prompt back.
             guard !answer.heardNothing else { continue }
@@ -221,8 +229,7 @@ public actor Qwen3ASREngine: TranscriptionEngine {
     /// What goes between the transcripts of two stretches of a long recording: nothing in
     /// languages written without spaces, a space otherwise.
     static func separator(for language: String) -> String {
-        let primary = language.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first
-        return ["zh", "yue", "ja", "th"].contains(primary.map(String.init) ?? "") ? "" : " "
+        Transcript.separator(for: language)
     }
 
     // MARK: - Loading

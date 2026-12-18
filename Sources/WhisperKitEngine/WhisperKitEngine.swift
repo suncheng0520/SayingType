@@ -70,6 +70,13 @@ public actor WhisperKitEngine: TranscriptionEngine {
     /// corrects the same terms after recognition for nothing. Pass a budget to bring the
     /// bias back for a smaller model or a vocabulary no correction can reach.
     public nonisolated let vocabularyTokenBudget: Int
+    /// Offered, though this engine is not quick. Whisper listens to thirty seconds however
+    /// little was said, so every attempt takes most of a second and the words arrive about
+    /// a second after they were spoken, in steps. That is still sooner than after the key
+    /// is released. WhisperKit checks for cancellation between tokens, and with the
+    /// preview running the wait after release was shorter than without it, 0.97 s against
+    /// 1.3 s, because the model had not been sitting idle.
+    public nonisolated let previewsWhileSpeaking = true
     /// How unsure of its first word the model may be before a recording is taken for
     /// silence, as a log probability. See `decodeTwiceIfSilenced`.
     public let silenceGate: Float

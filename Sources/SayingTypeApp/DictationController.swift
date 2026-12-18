@@ -88,6 +88,22 @@ final class DictationController {
     /// without that they also cannot get back a sentence that went nowhere.
     var showsResults = true
 
+    /// Whether to show the words in the indicator while they are being said.
+    ///
+    /// On unless turned off, and only with an engine quick enough to be asked several
+    /// times a second; see `TranscriptionEngine.previewsWhileSpeaking`. What is shown is a
+    /// preview. The text typed at the cursor is still recognised once, from the whole
+    /// recording, after the key is released.
+    var showsLivePreview = UserDefaults.standard.object(forKey: "preview.live") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showsLivePreview, forKey: "preview.live") }
+    }
+
+    /// False for an engine that cannot preview, so the menu can say so instead of
+    /// offering a setting that does nothing.
+    var canPreview: Bool { engine?.previewsWhileSpeaking ?? false }
+
+    private var previewTask: Task<Void, Never>?
+
     private let hotkey = PushToTalkHotkey(id: 1)
     /// Watches for right Command held on its own. Separate from `hotkey` because Carbon
     /// cannot register a bare modifier; see `ModifierHoldMonitor`.
@@ -177,12 +193,39 @@ final class DictationController {
 
     var hasLastResult: Bool { lastAnnotated != nil }
 
-    /// Puts the last result back on screen.
+    /// What was dictated since the app was launched, for the menu. Not saved anywhere;
+    /// see `DictationHistory`.
+    private(set) var history = DictationHistory()
+
+    /// Puts the last result back on screen, for someone who asked to see it.
     func showLastResult() {
+        presentLastResult(staying: Self.requestedStay)
+    }
+
+    /// A result somebody asked for stays long enough to read and to use its buttons.
+    private static let requestedStay = 15.0
+
+    private func presentLastResult(staying seconds: Double? = nil) {
         guard let recognised = lastRecognised, let annotated = lastAnnotated,
             let outcome = lastOutcome
         else { return }
-        results.show(recognised: recognised, result: annotated, outcome: outcome)
+        results.show(
+            recognised: recognised, result: annotated, outcome: outcome, staying: seconds)
+    }
+
+    /// Puts a sentence from the history on the clipboard.
+    func copyFromHistory(id: Int) {
+        guard let entry = history.entry(id: id) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(entry.text, forType: .string)
+        guard state != .recording, state != .thinking else { return }
+        indicator.show(message: "已複製到剪貼簿")
+        hideIndicator(after: 1.2)
+    }
+
+    func clearHistory() {
+        history.clear()
+        onStateChange?(state)
     }
 
     private func remember(
@@ -242,6 +285,8 @@ final class DictationController {
         holdMonitor.stop()
         hotkey.unregister()
         cancelKey.unregister()
+        previewTask?.cancel()
+        previewTask = nil
         policy.reset()
         runawayTimer?.invalidate()
         levelTimer?.invalidate()
@@ -399,7 +444,7 @@ final class DictationController {
         case .stop:
             endRecording()
         case .latch:
-            indicator.show(message: "聽寫中・再按一次結束")
+            indicator.setStatus("聽寫中・再按一次結束")
         case .start, .ignore:
             break
         }
@@ -442,7 +487,9 @@ final class DictationController {
             onPress: { [weak self] in self?.cancelRecording() },
             onRelease: {}
         )
-        indicator.show(ending: endingHint)
+        let previewing = showsLivePreview && canPreview
+        indicator.show(ending: endingHint, previewing: previewing)
+        if previewing { startPreview() }
         levelTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -452,8 +499,8 @@ final class DictationController {
                 if self.policy.phase == .latched {
                     let seconds = Int(
                         ProcessInfo.processInfo.systemUptime - self.recordingStartedAt)
-                    self.indicator.show(
-                        message: "聽寫中 \(seconds / 60):\(String(format: "%02d", seconds % 60))"
+                    self.indicator.setStatus(
+                        "聽寫中 \(seconds / 60):\(String(format: "%02d", seconds % 60))"
                             + "・再按一次結束・Esc 取消")
                 }
             }
@@ -480,7 +527,39 @@ final class DictationController {
         hideIndicator(after: 1.2)
     }
 
+    /// Starts asking the engine for the text so far. Ends when `previewTask` is cancelled.
+    private func startPreview() {
+        guard let engine, let pipeline = try? currentPipeline() else { return }
+        let context = ContextEngine(
+            dictionary: pipeline.resolver.dictionary,
+            tokenBudget: engine.vocabularyTokenBudget
+        ).makeContext(profile: profile, appBundleID: TextInserter.frontmostApplication)
+        let recorder = self.recorder
+        previewTask = Task {
+            await LivePreview.run(
+                engine: engine,
+                context: context,
+                recorded: { recorder.samples(from: $0) },
+                show: { [weak self] text in await self?.showPreview(text, through: pipeline) }
+            )
+        }
+    }
+
+    /// Shown as it will be typed: through the same dictionary and rules as the final text,
+    /// so a name does not change its spelling at the moment the key is released.
+    private func showPreview(_ text: String, through pipeline: Pipeline) {
+        // An attempt that was already on its way back when the key was released.
+        guard state == .recording else { return }
+        let corrected = (try? pipeline.run(text).rendered) ?? text
+        indicator.update(
+            preview: LivePreview.ending(
+                of: corrected, columns: RecordingIndicator.previewColumns))
+    }
+
     private func stopCapture() {
+        // First, so that the engine is free by the time the whole recording reaches it.
+        previewTask?.cancel()
+        previewTask = nil
         policy.reset()
         holdMonitor.reset()
         cancelKey.unregister()
@@ -504,7 +583,8 @@ final class DictationController {
         }
 
         state = .thinking
-        indicator.show(message: "辨識中…")
+        // The words stay on screen while the real answer is worked out.
+        indicator.setStatus("辨識中…")
 
         // The frontmost application is captured now, before any of our own windows could
         // change it, both for the per-app profile later and so insertion goes to the right
@@ -543,8 +623,10 @@ final class DictationController {
 
             do {
                 try TextInserter.insert(text)
+                history.add(text, at: Date(), reachedCursor: true)
                 remember(recognised: transcript.text, result: result, outcome: .inserted)
             } catch {
+                history.add(text, at: Date(), reachedCursor: false)
                 // The sentence must not be lost. Insertion fails for reasons a person can act
                 // on, such as focus sitting on something that takes no text, so the result
                 // goes to the clipboard and the panel says where it went.
@@ -558,7 +640,7 @@ final class DictationController {
                     reason: Self.reason(for: error),
                     needsPermission: Self.isPermissionProblem(error)
                 )
-                showLastResult()
+                presentLastResult()
             }
         } catch {
             indicator.show(message: "辨識失敗")

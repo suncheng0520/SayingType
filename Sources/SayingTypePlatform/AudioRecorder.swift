@@ -77,6 +77,18 @@ public final class AudioRecorder: @unchecked Sendable {
         return samples.suffix(window).reduce(0) { max($0, abs($1)) }
     }
 
+    /// What has been captured so far, from `offset` onwards, while still recording.
+    ///
+    /// A copy, taken under the lock the tap appends under, so the caller may keep it. For
+    /// showing the words while they are being said: the caller remembers how much it has
+    /// already dealt with and asks only for the rest.
+    public func samples(from offset: Int) -> [Float] {
+        lock.lock()
+        defer { lock.unlock() }
+        guard offset < samples.count else { return [] }
+        return Array(samples[max(0, offset)...])
+    }
+
     public func start() throws {
         guard !isRunning else { return }
 

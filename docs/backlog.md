@@ -128,8 +128,24 @@ keyboard, another microphone, another speaker. `small` has no setting that both 
 silence silent and keeps every sentence. Qwen3-ASR's verdict, the model naming the language
 as None, has a much wider gap and was set on the same one voice.
 
-**13c. Transcribe while speaking** `area:asr`
-Nothing shows until the key is released.
+**13c. Transcribe while speaking** `area:asr` **done**
+`LivePreview`, in the core: the text so far, in the indicator, about a quarter of a second
+behind with Qwen3-ASR and a second behind with Whisper. A preview only. What is typed is
+still recognised once, from the whole recording. Section 26. Not yet tried by hand.
+
+**13i. A preview that does not fall behind** `area:asr`
+Every attempt decodes from the beginning, so the delay grows by 0.05 s for each second
+spoken, and past ten seconds the beginning has to be settled to stop it. Qwen3-ASR could
+instead be handed the text the last two attempts agreed on and continue from there.
+
+**13j. Previews from the built-in recogniser** `area:asr`
+The Speech framework reports partial results of its own. Not wired, not measured.
+
+**13k. Whether to keep the history between launches** `area:app` `kind:decision`
+`DictationHistory` holds the last twenty results in memory and is gone at quit, because a
+file of everything a person dictated is not something to create unasked. If it should
+survive a relaunch, that is a setting, with a place to say how long and a way to clear it.
+A history window, with search, belongs with the settings window.
 
 **13d. Bench sentences should say what was said** `area:asr`
 About eleven points of every engine's error on the first 25 recordings are the reader
@@ -287,5 +303,6 @@ gives suggestions somewhere to appear.
 ## Deliberately deferred
 
 Retrieval-augmented dictionary selection, meeting transcription, conversation context, the
-prompter and multi-model routing. Each has a seam in the design. None is built
+prompter, multi-model routing, and an iPhone app, which the user asked for on 2026-12-18 as
+a later goal. Each has a seam in the design. None is built
 until dictation itself is reliable.

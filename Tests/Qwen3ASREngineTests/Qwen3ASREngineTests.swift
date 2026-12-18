@@ -42,6 +42,11 @@ struct Qwen3ASREngineTests {
         #expect(Qwen3ASREngine(vocabularyTokenBudget: 60).vocabularyTokenBudget == 60)
     }
 
+    @Test("the engine offers to show the words while they are said")
+    func offersPreviews() {
+        #expect(Qwen3ASREngine().previewsWhileSpeaking)
+    }
+
     // MARK: - Before loading
 
     @Test("an engine that has not loaded says so instead of transcribing")

@@ -46,6 +46,29 @@ struct InstalledModelTests {
         #expect(score.rate < 0.1, "heard: \(heard)")
     }
 
+    /// What makes a preview affordable: the attempt in hand when the key is released has
+    /// to get out of the way of the one that matters.
+    @Test("an attempt nobody wants any more is given up, not finished")
+    func cancellation() async throws {
+        let engine = try await InstalledModel.engine()
+        let sentence = try AudioFile.samples(at: InstalledModel.recording)
+        // Forty seconds, which takes seconds to write out in full.
+        let samples = (0..<6).flatMap { _ in sentence }
+        let attempt = Task {
+            try await engine.transcribe(audio: samples, context: RecognitionContext())
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        let cancelled = ContinuousClock.now
+        attempt.cancel()
+        await #expect(throws: CancellationError.self) { try await attempt.value }
+        #expect(ContinuousClock.now - cancelled < .seconds(3))
+
+        // And the engine is none the worse for it.
+        let transcript = try await engine.transcribe(
+            audioFile: InstalledModel.recording, context: RecognitionContext())
+        #expect(!transcript.text.isEmpty)
+    }
+
     @Test("a recording longer than one stretch is read in pieces and joined")
     func longRecording() async throws {
         let engine = try await InstalledModel.engine()

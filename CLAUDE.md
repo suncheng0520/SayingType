@@ -25,8 +25,8 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-16)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 191 core tests in
-23 suites, 38 platform tests in 4 and 76 Qwen3-ASR engine tests in 7 pass. Four of the last
+run end to end, with either engine. The menu-bar app exists and dictates. 231 core tests in
+25 suites, 38 platform tests in 4 and 78 Qwen3-ASR engine tests in 7 pass. Five of the last
 run the real model and are skipped on a machine that does not have it, CI included.
 
 Built and covered by tests:
@@ -62,6 +62,26 @@ Built and covered by tests:
   which is in the core. Its correctness standard is agreement with mlx-audio's Python,
   stage by stage, down to identical output tokens; `docs/measurements.md` section 25.
   Build it for release: unoptimised MLX is three times slower
+- `LivePreview`, the words in the indicator while the person is still speaking (step 3 of
+  the plan, second half, 2026-12-18). It asks the engine again and again for the text of
+  everything recorded so far; past ten seconds the beginning is settled at a quiet moment
+  and only the rest is decoded again. **It is a preview and must stay one**: what is typed
+  is still one recognition of the whole recording after release, so the preview cannot make
+  dictation worse. It lives in the core, with no AppKit, and is tested with a scripted
+  engine. An engine opts in with `previewsWhileSpeaking`, which promises it is quick and
+  that it stops when its task is cancelled; Qwen3-ASR (0.2 s behind) and WhisperKit (1 s
+  behind) do, the built-in recogniser does not. The preview goes through the same pipeline
+  as the final text, and drops the full stop an engine puts on an unfinished sentence.
+  `sayingtype live file.wav` plays a recording at speaking speed and prints what the
+  preview showed and when: run it after any change here, it is the only end-to-end check
+  short of a person. The menu item is "Show Words While Speaking". The user has not yet
+  dictated with it; `docs/measurements.md` section 26
+- `DictationHistory`, the last twenty results, in the menu under History, where choosing
+  one copies it. In memory only and gone when the app quits: writing dictated text to disk
+  is a setting to be asked for, not a default. It exists because the panel that shows each
+  result now leaves after 1.5 s (4 s when something went wrong; the pointer resting on it
+  holds it), at the user's request on 2026-12-18: at twelve seconds it sat over the window
+  being typed into. A sentence that did not reach the cursor is fetched from History
 - `ContextEngine`, choosing which dictionary terms are worth decoder prompt tokens, and the
   style example
 - `ModelStore`: models live in `~/Library/Application Support/SayingType/models`, and one
@@ -131,6 +151,7 @@ swift build                                       # all targets
 swift run sayingtype correct --profile writing "raw text"   # text pipeline, no audio
 swift run sayingtype transcribe path/to/audio.wav           # full pipeline from a file
 swift run -c release sayingtype transcribe --model qwen3-asr path/to/audio.wav   # second engine
+swift run -c release sayingtype live --model qwen3-asr path/to/audio.wav         # the preview, timed
 swift run sayingtype import-vocabulary --terms a.yaml --corrections b.yaml   # personal dictionary
 swift run sayingtype bench-record                           # record yourself reading sentences
 swift run sayingtype bench --details                        # compare engines on those recordings
@@ -279,4 +300,4 @@ Nothing else may change: no author names, no background on the works, no rewordi
 - Reliable dictation first, agents later. No RAG, meeting transcription, automatic routing between models or a full Prompter in early milestones. Keep the seams (engine protocol, Context Engine, dictionary layers) so they can be added. Qwen3-ASR was brought forward as a second engine on 2026-12-16, at the user's decision, because it measured four times quicker; the person chooses the engine, nothing routes.
 - Every milestone must run and be testable end-to-end on this machine. A milestone that only compiles is not done.
 - A change that makes the system "improve" the user's wording is wrong by definition unless it lives inside Polish mode.
-- Future scope to design for but not build now: Per-App Vocabulary, Per-Project Vocabulary, context-aware dictionary retrieval, Ollama polish, meeting transcription, conversation context, real-time prompter.
+- Future scope to design for but not build now: Per-App Vocabulary, Per-Project Vocabulary, context-aware dictionary retrieval, Ollama polish, meeting transcription, conversation context, real-time prompter, and an iPhone app (the user asked for it on 2026-12-18 as a later goal). The last is one more reason logic belongs in `SayingTypeCore`, which imports no AppKit; `ROADMAP.md` says what carries over and what does not.

@@ -550,6 +550,40 @@ release. Unoptimised, MLX's C++ is three times slower.
 The engine is an actor, like the other. The model class is not `Sendable` and never leaves
 it.
 
+### The words while they are said
+
+`LivePreview`, in the core, shows the text so far in the indicator while the key is still
+down. No engine here takes sound as it arrives, and none was changed to. The preview asks
+the engine for the text of everything recorded up to now, several times a second, through
+the same `transcribe(audio:context:)` as everything else.
+
+Three decisions shape it, and the first is the one not to undo:
+
+- **It is a preview.** Releasing the key still does exactly what it did before: one
+  recognition of the whole recording, then the pipeline, then insertion. The preview's
+  text is never typed. So the feature has no way to make dictation less accurate, and
+  that is the property to keep when making it quicker. Reusing a preview as the result
+  would save a third of a second and would make what is typed depend on when the engine
+  happened to be asked.
+- **An engine has to offer.** `previewsWhileSpeaking` is a promise of two things: that an
+  attempt takes a fraction of the time the sound took to say, and that the engine stops
+  when its task is cancelled. The second matters more. At release, the attempt in hand is
+  cancelled and the real one queues behind it on the same actor; an engine that finished
+  its attempt regardless would add that to the wait. Measured, the wait is shorter with
+  the preview than without.
+- **Long recordings are settled as they go.** Every attempt starts from the beginning, so
+  it takes longer the longer the person has spoken. Past `Pace.longestTail` the beginning
+  is decoded once more, up to the quietest moment that still leaves a few seconds open,
+  and its text kept; only what follows is decoded again.
+
+What is shown goes through the same `Pipeline` as the final text. `LivePreview.ending`
+cuts it to the room the panel has, keeping the end, since the last words are the ones being
+checked. Both are pure functions with tests.
+
+`sayingtype live` is the instrument. It plays a file to the engine at the speed it was
+spoken and prints each change to the preview with how far behind it was, then does what
+releasing the key does and times that. Figures are in `docs/measurements.md` section 26.
+
 ## The Context Engine and the prompt budget
 
 `ContextEngine` decides which dictionary terms are worth decoder prompt tokens:

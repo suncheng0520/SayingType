@@ -60,12 +60,19 @@ Built and working today:
 - `SayingType.app`, a menu-bar app: hold right Command for half a second, speak, let go.
   It records, recognises, corrects and inserts at the cursor. Recording has been tried by
   hand; whether the text then arrives at the cursor has not been confirmed.
-- 305 tests in 34 suites pass, four of them only where the Qwen3-ASR model is installed.
+- The words show in the indicator while you are still speaking, about a quarter of a
+  second behind with Qwen3-ASR and a second behind with Whisper. It is a preview: what is
+  typed is recognised once, from the whole recording, after you let go. `sayingtype live
+  file.wav` plays a recording to an engine at speaking speed and prints what the preview
+  would have shown and when. Section 26.
+- Each result shows for a moment and is kept under History in the menu, where choosing a
+  sentence copies it. The history is in memory only and ends when the app quits.
+- 347 tests in 36 suites pass, five of them only where the Qwen3-ASR model is installed.
   Acceptance cases 001 and 002 both pass.
 
 Not built yet:
 
-- A settings window, and text that appears while you are still speaking.
+- A settings window.
 - Polish mode. The mode exists in the type system and its stage in the pipeline is empty.
 
 ## Getting started

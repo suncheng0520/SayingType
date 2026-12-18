@@ -71,6 +71,15 @@ public struct Transcript: Sendable, Hashable {
     }
 }
 
+extension Transcript {
+    /// What goes between two pieces of text recognised separately: nothing in languages
+    /// written without spaces, a space otherwise.
+    public static func separator(for language: String) -> String {
+        let primary = language.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first
+        return ["zh", "yue", "ja", "th"].contains(primary.map(String.init) ?? "") ? "" : " "
+    }
+}
+
 public enum EngineState: Sendable, Hashable {
     case notReady
     case downloading(fraction: Double)
@@ -99,6 +108,16 @@ public protocol TranscriptionEngine: Sendable {
     /// answer, on every sentence. Zero means send none.
     var vocabularyTokenBudget: Int { get }
 
+    /// Whether this engine may be asked for the text so far while the person is still
+    /// speaking; see `LivePreview`.
+    ///
+    /// Two things have to be true, and both are the engine's to know. It answers in a
+    /// fraction of the time the sound took to say, since it is asked several times a
+    /// second. And it gives up an attempt promptly when its task is cancelled, because the
+    /// moment the key is released the attempt in hand is worthless and the real one is
+    /// waiting behind it.
+    var previewsWhileSpeaking: Bool { get }
+
     /// Downloads and loads whatever the engine needs.
     ///
     /// Separate from initialisation because it is slow enough to need a progress indicator:
@@ -116,6 +135,9 @@ public protocol TranscriptionEngine: Sendable {
 extension TranscriptionEngine {
     /// A full budget, for engines that do not pay per term.
     public var vocabularyTokenBudget: Int { ContextEngine.tokenBudget }
+
+    /// Not unless the engine says so.
+    public var previewsWhileSpeaking: Bool { false }
 }
 
 public enum TranscriptionError: Error, CustomStringConvertible {

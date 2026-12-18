@@ -192,7 +192,9 @@ Working today:
 - A menu-bar app with push-to-talk on right Command: capture, recognition, the text
   pipeline and insertion at the cursor. Recording has been tried by hand; whether the text
   then arrives at the cursor has not been confirmed.
-- 305 tests in 34 suites pass. Acceptance cases 001 and 002 both pass.
+- The words appear in the indicator while you are still speaking, about a quarter of a
+  second behind with Qwen3-ASR. What is typed is still decided after you let go.
+- 347 tests in 36 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted
@@ -202,8 +204,7 @@ dictionary terms supplied to the decoder.
 
 Not built yet:
 
-- A settings window, a recording indicator worth looking at, and text that appears while
-  you are still speaking.
+- A settings window, and a recording indicator worth looking at.
 - Polish mode. The mode exists and its place in the pipeline is reserved, but no model is
   called.
 

@@ -15,6 +15,12 @@ import SayingTypeCore
 /// only way to see whether a wrong word came from mishearing or from a correction that
 /// should not have fired.
 ///
+/// It is shown briefly. It used to stay for twelve seconds, and for those twelve seconds
+/// it sat over the window being typed into, after every sentence. A glance is what it is
+/// for; the sentence itself is kept in the menu's history, which is where to go for one
+/// that went astray. Resting the pointer on the panel holds it, so its buttons can still
+/// be reached.
+///
 /// Like the recording indicator, this must not take focus. Unlike the indicator it has a
 /// button, so it accepts mouse events: a non-activating panel can be clicked without
 /// bringing the application forward, which is what lets Copy work while the insertion point
@@ -26,6 +32,36 @@ final class ResultPanel {
         override var canBecomeKey: Bool { false }
         override var canBecomeMain: Bool { false }
     }
+
+    /// The panel's background, which also says when the pointer comes and goes.
+    private final class Background: NSVisualEffectView {
+        var onHover: ((Bool) -> Void)?
+        private var tracking: NSTrackingArea?
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if let tracking { removeTrackingArea(tracking) }
+            // `.activeAlways`, because this panel is never the key window.
+            let area = NSTrackingArea(
+                rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self)
+            addTrackingArea(area)
+            tracking = area
+        }
+
+        override func mouseEntered(with event: NSEvent) { onHover?(true) }
+        override func mouseExited(with event: NSEvent) { onHover?(false) }
+    }
+
+    /// How long a result stays on screen, in seconds.
+    ///
+    /// Long enough to see that the sentence went in, and no longer. A problem stays
+    /// longer, because it comes with a reason that has to be read, and because it is rare.
+    static func stay(for outcome: Outcome) -> Double {
+        outcome.isProblem ? 4 : 1.5
+    }
+
+    /// How long it stays once the pointer has left it, or a button has been pressed.
+    private static let lingering = 1.5
 
     private var panel: Panel?
     private let headline = NSTextField(labelWithString: "")
@@ -45,7 +81,11 @@ final class ResultPanel {
     ///   - recognised: what the engine returned, before the dictionary and the rules.
     ///   - result: what the pipeline produced.
     ///   - outcome: how it ended, which decides the headline.
-    func show(recognised: String, result: AnnotatedText, outcome: Outcome) {
+    ///   - seconds: how long to stay. Left out, it is the brief stay a fresh result gets;
+    ///     someone who asked to see the last result again is given longer.
+    func show(
+        recognised: String, result: AnnotatedText, outcome: Outcome, staying seconds: Double? = nil
+    ) {
         if panel == nil { build() }
         text = result.rendered
 
@@ -76,7 +116,7 @@ final class ResultPanel {
 
         position()
         panel?.orderFrontRegardless()
-        scheduleDismiss(after: outcome.isProblem ? 30 : 12)
+        scheduleDismiss(after: seconds ?? Self.stay(for: outcome))
     }
 
     enum Outcome {
@@ -139,7 +179,7 @@ final class ResultPanel {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             self?.copyButton.title = "複製"
         }
-        scheduleDismiss(after: 6)
+        scheduleDismiss(after: Self.lingering)
     }
 
     @objc private func openSettings() {
@@ -172,7 +212,16 @@ final class ResultPanel {
         panel.backgroundColor = .clear
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
-        let background = NSVisualEffectView()
+        let background = Background()
+        // Held while the pointer is on it, so that a panel that leaves in a moment can
+        // still be read, and its buttons reached, by someone who wants to.
+        background.onHover = { [weak self] inside in
+            if inside {
+                self?.dismissWork?.cancel()
+            } else {
+                self?.scheduleDismiss(after: Self.lingering)
+            }
+        }
         background.material = .hudWindow
         background.state = .active
         background.blendingMode = .behindWindow

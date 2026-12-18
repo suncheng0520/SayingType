@@ -206,6 +206,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastResult.isEnabled = dictation.hasLastResult
         menu.addItem(lastResult)
 
+        menu.addItem(historyItem())
+
         let showResults = NSMenuItem(
             title: "Show What Was Dictated",
             action: #selector(toggleResults),
@@ -214,6 +216,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showResults.target = self
         showResults.state = dictation.showsResults ? .on : .off
         menu.addItem(showResults)
+
+        // Said plainly when the chosen engine cannot do it, so that a tick beside a
+        // setting that does nothing is never what the menu shows.
+        let livePreview = NSMenuItem(
+            title: dictation.canPreview || dictation.state == .loading
+                ? "Show Words While Speaking"
+                : "Show Words While Speaking (not with this model)",
+            action: #selector(toggleLivePreview),
+            keyEquivalent: ""
+        )
+        livePreview.target = self
+        livePreview.state = dictation.showsLivePreview ? .on : .off
+        menu.addItem(livePreview)
 
         let permissions = NSMenuItem(
             title: "Permissions…",
@@ -298,8 +313,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dictation.showLastResult()
     }
 
+    /// What was dictated since launch, each line copying its sentence when chosen.
+    ///
+    /// This is where a sentence that did not reach the cursor is fetched from, now that
+    /// the panel showing each result leaves after a moment.
+    private func historyItem() -> NSMenuItem {
+        let item = NSMenuItem(title: "History", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        let entries = dictation.history.entries
+        if entries.isEmpty {
+            let empty = NSMenuItem(title: "還沒有聽寫過", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            submenu.addItem(empty)
+        } else {
+            let hint = NSMenuItem(title: "點一下複製", action: nil, keyEquivalent: "")
+            hint.isEnabled = false
+            submenu.addItem(hint)
+            let clock = DateFormatter()
+            clock.dateFormat = "HH:mm"
+            for entry in entries {
+                // Marked when it went to the clipboard and not to the cursor, since those
+                // are the ones somebody comes here looking for.
+                let line = NSMenuItem(
+                    title: "\(clock.string(from: entry.date))  "
+                        + (entry.reachedCursor ? "" : "⚠ 未輸入  ")
+                        + DictationHistory.beginning(of: entry.text, columns: 48),
+                    action: #selector(copyFromHistory(_:)),
+                    keyEquivalent: ""
+                )
+                line.target = self
+                line.representedObject = entry.id
+                line.toolTip = entry.text
+                submenu.addItem(line)
+            }
+            submenu.addItem(.separator())
+            let clear = NSMenuItem(
+                title: "清除歷史記錄", action: #selector(clearHistory), keyEquivalent: "")
+            clear.target = self
+            submenu.addItem(clear)
+        }
+        item.submenu = submenu
+        return item
+    }
+
+    @objc private func copyFromHistory(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? Int else { return }
+        dictation.copyFromHistory(id: id)
+    }
+
+    @objc private func clearHistory() {
+        dictation.clearHistory()
+    }
+
     @objc private func toggleResults() {
         dictation.showsResults.toggle()
+        refreshMenu()
+    }
+
+    @objc private func toggleLivePreview() {
+        dictation.showsLivePreview.toggle()
         refreshMenu()
     }
 

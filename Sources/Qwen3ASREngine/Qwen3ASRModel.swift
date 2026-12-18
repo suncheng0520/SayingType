@@ -461,6 +461,9 @@ final class Qwen3ASRModel {
         var heardNothing = false
         /// Whether it stopped because it ran out of allowance and not because it finished.
         var truncated = false
+        /// Whether it stopped because the task asking was cancelled. The tokens are then
+        /// only as far as it had got, and are not a transcript.
+        var abandoned = false
         /// How likely the model thought it that there was no speech, as a natural-log
         /// probability: 0 is certain there was none.
         var noSpeechLogProbability: Float?
@@ -589,6 +592,13 @@ final class Qwen3ASRModel {
 
         var token = scored[-1].argMax()
         while true {
+            // Looked at before every token, which is every hundredth of a second. An
+            // attempt made for a preview is abandoned the moment the key is released, and
+            // the decode that matters is waiting for this one to get out of the way.
+            if Task.isCancelled {
+                answer.abandoned = true
+                break
+            }
             // The step after this one is started before this one's token is read. Reading
             // waits for the GPU, and this way the GPU already has its next job when it
             // finishes; otherwise it would sit idle while the next step was being set up.

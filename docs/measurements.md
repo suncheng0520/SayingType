@@ -1316,3 +1316,77 @@ it. The five files were byte for byte the ones the Python packages had fetched.
 - The download shows no progress in the app, and has no way to resume a partial file.
 - Whether vocabulary helps when the terms are in the sentences. See above.
 - Decoding while the person is still speaking.
+
+## 26. The words while they are said
+
+2026-12-18. Until now nothing appeared until the key was released. `LivePreview` shows the
+text so far in the indicator while the person is still speaking, by asking the engine again
+and again for the text of everything recorded up to that moment. What is typed at the
+cursor is unchanged: one recognition of the whole recording, after release.
+
+Measured with `sayingtype live`, which reveals a recording to the engine at the speed it
+was spoken and prints each change to the preview against how much had been said by then.
+Release builds, same machine as section 24. "Behind" is the time from a moment in the
+recording to the text that includes it being on screen.
+
+### Qwen3-ASR
+
+| recording | previews | first words | typically behind | at worst | wait after release |
+|---|---|---|---|---|---|
+| acceptance sentence, synthesised, 6.7 s | 17 to 19 | 0.68 s | 0.24 s | 0.38 to 0.46 s | 0.38 s |
+| two sentences, synthesised, 13.4 s | 31 | 0.68 s | 0.29 s | 0.62 s | 0.65 s |
+| a person, 6.3 s | 17 | 0.94 s | 0.17 s | 0.31 s | 0.31 s |
+| a person, 6.0 s | 14 | 0.99 s | 0.19 s | 0.28 s | 0.29 s |
+| a person, 9.3 s | 23 | 0.94 s | 0.21 s | 0.30 s | 0.29 s |
+
+The first row is four runs. The preview changes about three times a second.
+
+**It falls behind as the sentence grows**, because every attempt starts from the beginning:
+0.12 s behind at half a second in, 0.38 s at six seconds, about 0.05 s more for every
+second spoken. So past ten seconds the beginning is decoded one last time, up to the
+quietest moment that leaves three seconds open, and kept. In the 13.4 s recording that
+happened at 10.3 s: that one update was 0.62 s behind, having cost two decodes, and the next
+was 0.24 s behind.
+
+**The preview does not lengthen the wait after release. It shortens it.**
+
+| engine | without the preview | with it |
+|---|---|---|
+| Qwen3-ASR, acceptance sentence | 0.44, 0.45, 0.45 s | 0.38, 0.39, 0.38 s |
+| WhisperKit large-v3-v20240930, the same | 1.26, 1.32 s | 0.97 s |
+
+Two things had to be true for that. The attempt in hand when the key is released must get
+out of the way: Qwen3-ASR now looks for cancellation before every token, a hundredth of a
+second apart, and WhisperKit already did. And the likely reason it is an improvement and
+not merely no worse is that without the preview the model has sat idle for the length of
+the recording. `sayingtype bench` never showed this, because it decodes one sentence
+straight after another; 0.45 s, not section 25's 0.23 s, is nearer what a person waited.
+That sentence is also longer than the bench's median.
+
+### WhisperKit
+
+Whisper listens to thirty seconds however little was said, so an attempt takes most of a
+second whatever its length. Six previews in 6.7 s, the first words at 1.5 s, each about a
+second behind. Slow, and still sooner than after release, so it is offered.
+
+### What is shown
+
+The preview goes through the same dictionary and rules as the final text, so a title has
+its 《》 while it is still being said and does not change at release.
+
+An engine that punctuates ends whatever it is given with a full stop. Every preview of an
+unfinished sentence therefore ended in one that the next preview took away: `我昨天。`,
+`我昨天賭。`, `我昨天賭奧。`. The closing full stop is not shown. A question mark is.
+
+Early words change as more is heard, 賭 becoming 讀 two seconds later. That is the engine
+changing its mind, and it is shown as it happens.
+
+### Not done
+
+- Dictating into the app with it. Everything above is a file played back; the panel was
+  drawn off screen and looked at, not seen over a real application.
+- The built-in recogniser. It does not offer previews, because it was not measured.
+- Starting each attempt from the text the last two agreed on, which would stop the delay
+  growing with the sentence. The model can be made to: it is a language model continuing a
+  prompt. Not built.
+- What it costs in power to keep the GPU working while the key is down.
