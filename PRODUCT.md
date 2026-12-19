@@ -194,7 +194,9 @@ Working today:
   then arrives at the cursor has not been confirmed.
 - The words appear in the indicator while you are still speaking, about a quarter of a
   second behind with Qwen3-ASR. What is typed is still decided after you let go.
-- 360 tests in 37 suites pass. Acceptance cases 001 and 002 both pass.
+- A settings window for the key, the microphone, the model, the mode and the profile, with
+  the permissions and their state. The microphone can be fixed to one device.
+- 386 tests in 43 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted
@@ -204,7 +206,6 @@ dictionary terms supplied to the decoder.
 
 Not built yet:
 
-- A settings window, and a recording indicator worth looking at.
 - Polish mode. The mode exists and its place in the pipeline is reserved, but no model is
   called.
 

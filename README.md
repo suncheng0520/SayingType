@@ -49,8 +49,8 @@ Built and working today:
   sentence with the model loaded. Silence comes back as nothing.
   [docs/measurements.md](docs/measurements.md) section 24 has the comparison with the other
   engines and models tried.
-- A second engine, Qwen3-ASR 1.7B on MLX, chosen with `--model qwen3-asr` or from the app's
-  Model menu. On the same 25 sentences it is as accurate, 16.4%, and answers in 0.23 s
+- A second engine, Qwen3-ASR 1.7B on MLX, chosen with `--model qwen3-asr` or in the app's
+  settings. On the same 25 sentences it is as accurate, 16.4%, and answers in 0.23 s
   where Whisper takes 0.87 s. It is written in this repository against mlx-swift, not
   wrapped: tokenizer, audio features, both networks and a download checked by SHA-256.
   Section 25 has the measurements. Whisper stays the default until more than one voice has
@@ -67,12 +67,16 @@ Built and working today:
   would have shown and when. Section 26.
 - Each result shows for a moment and is kept under History in the menu, where choosing a
   sentence copies it. The history is in memory only and ends when the app quits.
-- 360 tests in 37 suites pass, five of them only where the Qwen3-ASR model is installed.
+- A settings window: which key, which microphone, which model, how much is corrected, the
+  profile, the permissions, and where your own dictionary is. The microphone can be fixed
+  to one device, so that putting on Bluetooth headphones does not move the recording to
+  them and does not drop them into call quality.
+- 386 tests in 43 suites pass. Five run only where the Qwen3-ASR model is installed, and
+  five that draw or show the interface run only when asked.
   Acceptance cases 001 and 002 both pass.
 
 Not built yet:
 
-- A settings window.
 - Polish mode. The mode exists in the type system and its stage in the pipeline is empty.
 
 ## Getting started

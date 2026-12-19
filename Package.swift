@@ -78,17 +78,29 @@ let package = Package(
                 .linkedFramework("Carbon"),
             ]
         ),
-        // The menu-bar app. Still AppKit. It was written when the only toolchain here was the
-        // Command Line Tools, which ship no SwiftUIMacros plugin, so @State was a compile
-        // error. Xcode lifted that on 2026-12-16 and the interface is due to move to SwiftUI.
-        // The recording HUD must not take focus either way, so it stays in an AppKit panel.
+        // What the app shows and what a person can set: the indicator, the result, the
+        // settings window, and the settings themselves. SwiftUI, with the two floating
+        // panels in AppKit windows that cannot take focus. No recognition engine is
+        // imported here, so all of it builds, renders and is tested without a model.
+        .target(
+            name: "SayingTypeInterface",
+            dependencies: ["SayingTypeCore", "SayingTypePlatform"],
+            linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("SwiftUI")]
+        ),
+        // The menu-bar app: the menu, and the controller that joins the trigger, the
+        // recorder, an engine, the pipeline and the interface. The menu is AppKit; what it
+        // opens is in SayingTypeInterface.
         .executableTarget(
             name: "SayingTypeApp",
             dependencies: [
-                "SayingTypeCore", "SayingTypePlatform", "WhisperKitEngine", "AppleSpeechEngine",
-                "Qwen3ASREngine",
+                "SayingTypeCore", "SayingTypePlatform", "SayingTypeInterface",
+                "WhisperKitEngine", "AppleSpeechEngine", "Qwen3ASREngine",
             ],
             linkerSettings: [.linkedFramework("AppKit")]
+        ),
+        .testTarget(
+            name: "SayingTypeInterfaceTests",
+            dependencies: ["SayingTypeInterface", "SayingTypeCore", "SayingTypePlatform"]
         ),
         .testTarget(
             name: "SayingTypePlatformTests",

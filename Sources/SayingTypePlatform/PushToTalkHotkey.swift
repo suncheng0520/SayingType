@@ -17,7 +17,7 @@ import Foundation
 @MainActor
 public final class PushToTalkHotkey {
 
-    public struct Shortcut: Sendable, Equatable {
+    public struct Shortcut: Sendable, Hashable {
         /// A virtual key code, for example `kVK_Space`.
         public var keyCode: UInt32
         /// Carbon modifier mask: `cmdKey`, `optionKey`, `controlKey`, `shiftKey`.

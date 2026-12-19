@@ -1,0 +1,288 @@
+import AppKit
+import SayingTypeCore
+import SayingTypePlatform
+import SwiftUI
+
+/// The settings window's contents.
+///
+/// Everything here changes `AppSettings` and nothing else. What a change then does, such
+/// as loading another model, is the controller's business, and it hears of it from the
+/// settings, not from this view.
+struct SettingsView: View {
+    @Bindable var settings: AppSettings
+    let status: DictationStatus
+
+    /// What is connected, looked at again every couple of seconds while the window is
+    /// open, because the list changes when headphones are put on.
+    @State var devices: [InputDevice] = []
+    @State var systemInput: InputDevice?
+    @State var microphone: PermissionState = .notDetermined
+    @State var accessibility: PermissionState = .denied
+
+    /// False when the view is only being drawn, as in a test, and should stay as given.
+    var isLive = true
+
+    var body: some View {
+        Form {
+            dictation
+            recognition
+            permissions
+            dictionary
+        }
+        .formStyle(.grouped)
+        .frame(width: 520)
+        .frame(minHeight: 560)
+        .task {
+            guard isLive else { return }
+            while !Task.isCancelled {
+                refresh()
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    // MARK: - Sections
+
+    private var dictation: some View {
+        Section {
+            Picker("開始聽寫", selection: $settings.trigger) {
+                ForEach(Trigger.offered, id: \.trigger) { option in
+                    Text(option.title).tag(option.trigger)
+                }
+                if !Trigger.offered.contains(where: { $0.trigger == settings.trigger }),
+                    case .chord(let shortcut) = settings.trigger
+                {
+                    Text("\(shortcut.description)・按一下開始，再按一下結束")
+                        .tag(settings.trigger)
+                }
+            }
+            if status.isWaitingForHoldPermission {
+                note(
+                    "\(ModifierHoldMonitor.keyTitle) 要有輔助使用權限才偵測得到，在那之前先用別的按鍵。"
+                        + "現在：\(status.triggerHint)",
+                    warning: true)
+            }
+
+            Picker("麥克風", selection: microphoneChoice) {
+                Text(systemInput.map { "跟隨系統（目前是\($0.name)）" } ?? "跟隨系統")
+                    .tag(String?.none)
+                Divider()
+                ForEach(devices) { device in
+                    Text(device.name).tag(Optional(device.uid))
+                }
+                if let missing = missingMicrophone {
+                    Text("\(missing)（沒有連接）").tag(settings.microphoneUID)
+                }
+            }
+            if missingMicrophone != nil {
+                note("選的麥克風沒有連接，暫時跟隨系統的輸入。接回來之後會自動改用它。", warning: true)
+            } else {
+                note("固定一支麥克風之後，戴上藍牙耳機也不會改用耳機收音。")
+            }
+
+            Toggle("說話時顯示文字", isOn: $settings.showsLivePreview)
+            if !status.canPreview, settings.showsLivePreview {
+                note("目前的模型不夠快，說話時不會顯示文字。")
+            }
+            Toggle("聽寫後顯示結果", isOn: $settings.showsResults)
+        } header: {
+            Text("聽寫")
+        }
+    }
+
+    private var recognition: some View {
+        Section {
+            Picker("模型", selection: $settings.model) {
+                ForEach(settings.models) { model in
+                    Text(model.title).tag(model.name)
+                }
+            }
+            LabeledContent("狀態") { modelStatus }
+            Picker("處理方式", selection: $settings.mode) {
+                ForEach(AppSettings.modes, id: \.mode) { option in
+                    Text(option.title).tag(option.mode)
+                }
+            }
+            Picker("情境", selection: $settings.profile) {
+                ForEach(AppSettings.profiles, id: \.name) { option in
+                    Text(option.title).tag(option.name)
+                }
+            }
+        } header: {
+            Text("辨識")
+        } footer: {
+            footnote("所有辨識和處理都在這台 Mac 上完成，聲音和文字不會離開這台電腦。")
+        }
+    }
+
+    @ViewBuilder private var modelStatus: some View {
+        switch status.state {
+        case .loading:
+            Label {
+                Text(status.modelIsInstalled ? "載入中…" : "第一次使用，正在下載並載入，需要幾分鐘")
+            } icon: {
+                Image(systemName: "arrow.down.circle")
+            }
+            .foregroundStyle(.secondary)
+        case .failed(let reason):
+            Label {
+                Text("無法使用：\(reason)")
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill")
+            }
+            .foregroundStyle(Color(nsColor: .systemOrange))
+        case .ready, .recording, .thinking:
+            Label("已就緒", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(Color(nsColor: .systemGreen))
+        }
+    }
+
+    private var permissions: some View {
+        Section {
+            PermissionRow(
+                title: "麥克風", purpose: "聽見你說的話。", state: microphone,
+                grant: {
+                    Task {
+                        _ = await Permissions.requestMicrophone()
+                        Permissions.openSettings(for: .microphone)
+                    }
+                })
+            PermissionRow(
+                title: "輔助使用",
+                purpose: "把文字輸入到游標的位置，以及偵測\(ModifierHoldMonitor.keyTitle)。",
+                state: accessibility,
+                grant: {
+                    // Asking first matters: a process that has never asked does not appear
+                    // in the System Settings list at all.
+                    Permissions.requestAccessibility()
+                    Permissions.openSettings(for: .accessibility)
+                })
+        } header: {
+            Text("權限")
+        }
+    }
+
+    private var dictionary: some View {
+        Section {
+            LabeledContent("個人字典") {
+                Button("在 Finder 中顯示") {
+                    let folder = UserLocations.dictionaryDirectory
+                    try? FileManager.default.createDirectory(
+                        at: folder, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(folder)
+                }
+            }
+        } header: {
+            Text("字典")
+        } footer: {
+            footnote("放在這個資料夾的詞彙只留在這台 Mac 上，和內建的字典衝突時以你的為準。")
+        }
+    }
+
+    // MARK: - Pieces
+
+    /// The chosen device's name while it is not among those connected.
+    private var missingMicrophone: String? {
+        guard let uid = settings.microphoneUID,
+            !devices.contains(where: { $0.uid == uid })
+        else { return nil }
+        return settings.microphoneName ?? "先前選的麥克風"
+    }
+
+    private var microphoneChoice: Binding<String?> {
+        Binding(
+            get: { settings.microphoneUID },
+            set: { uid in
+                // The entry for a device that is not connected leads back to itself.
+                guard uid != settings.microphoneUID else { return }
+                settings.chooseMicrophone(devices.first { $0.uid == uid })
+            }
+        )
+    }
+
+    private func note(_ text: String, warning: Bool = false) -> some View {
+        Label {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: warning ? "exclamationmark.triangle.fill" : "info.circle")
+        }
+        .font(.callout)
+        .foregroundStyle(warning ? Color(nsColor: .systemOrange) : Color.secondary)
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func refresh() {
+        let connected = InputDevices.all()
+        if connected != devices { devices = connected }
+        let standard = InputDevices.systemDefault()
+        if standard != systemInput { systemInput = standard }
+        microphone = Permissions.state(of: .microphone)
+        accessibility = Permissions.state(of: .accessibility)
+    }
+}
+
+private struct PermissionRow: View {
+    let title: String
+    let purpose: String
+    let state: PermissionState
+    let grant: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(purpose)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            if state == .granted {
+                Label("已允許", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(Color(nsColor: .systemGreen))
+            } else {
+                Button("開啟系統設定…", action: grant)
+            }
+        }
+    }
+}
+
+/// The settings window: an ordinary window, and the one thing in the app that does take
+/// focus, because it is asked for.
+@MainActor
+package final class SettingsWindow {
+    private let settings: AppSettings
+    private let status: DictationStatus
+    private var window: NSWindow?
+
+    package init(settings: AppSettings, status: DictationStatus) {
+        self.settings = settings
+        self.status = status
+    }
+
+    package func show() {
+        if window == nil {
+            let controller = NSHostingController(
+                rootView: SettingsView(settings: settings, status: status))
+            let window = NSWindow(contentViewController: controller)
+            window.title = "SayingType 設定"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.setContentSize(NSSize(width: 520, height: 720))
+            window.center()
+            self.window = window
+        }
+        // The app has no Dock icon and is never in front of its own accord, so it has to
+        // ask, or the window opens behind whatever the person is looking at.
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}

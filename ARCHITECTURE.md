@@ -20,8 +20,8 @@ and unit-tested.
 
 The SwiftPM package's targets are `SayingTypeCore`, `SayingTypePlatform`, three engines
 (`WhisperKitEngine`, `Qwen3ASREngine`, `AppleSpeechEngine`), `SayingTypeCLI`,
-`SayingTypeApp`, and a test target each for the core, the platform layer and the Qwen3-ASR
-engine.
+`SayingTypeInterface`, `SayingTypeApp`, and a test target each for the core, the platform
+layer, the interface and the Qwen3-ASR engine.
 
 Built and covered by tests: `AnnotatedText`, the segment-based text representation, with
 layer authority enforced at the point of edit; `ScriptNormalizer`, `DictionaryResolver`,
@@ -613,7 +613,9 @@ SayingTypeCore       Foundation + Yams. No AppKit, no AVFoundation, no WhisperKi
 WhisperKitEngine    SayingTypeCore + WhisperKit. The only target importing WhisperKit.
 Qwen3ASREngine      SayingTypeCore + MLX. The only target importing MLX.
 SayingTypeCLI        SayingTypeCore + the engines + ArgumentParser.
-SayingTypeApp        SayingTypeCore + AppKit. The only target importing AppKit.
+SayingTypePlatform   SayingTypeCore + AppKit, AVFoundation, Core Audio. Recording, keys, insertion.
+SayingTypeInterface  SayingTypeCore + SayingTypePlatform + SwiftUI. What is on screen.
+SayingTypeApp        All of the above. The menu, and the controller that joins them.
 SayingTypeCoreTests  SayingTypeCore only.
 ```
 
@@ -671,8 +673,11 @@ that whoever builds the rest does not rediscover it.
   `libSwiftMacros.dylib` and the testing plugin, and no `SwiftUIMacros`, so `@State`, the
   macro forms of `@Binding`, `#Preview` and `@Entry` were hard compile errors. That is why the
   menu-bar shell is AppKit. With Xcode 27.3 the same file compiles (2026-12-16), and the
-  interface is due to move to SwiftUI. The HUD's must-not-take-focus requirement still argues
-  for an AppKit panel underneath it.
+  indicator, the result panel and the settings window were written in SwiftUI on 2026-12-18,
+  in `SayingTypeInterface`. The must-not-take-focus requirement is why each panel is still an
+  AppKit `NSPanel` underneath, with SwiftUI drawing inside it. One thing learned doing it: a
+  hosting view told to install no sizing constraints reports a fitting size of zero, so the
+  panel asks SwiftUI for the size directly. Section 28 of the measurements.
 
 Platform code belongs in the app target, behind protocols the core can fake in tests.
 

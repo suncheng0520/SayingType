@@ -1,0 +1,195 @@
+import Foundation
+import Observation
+import SayingTypeCore
+import SayingTypePlatform
+
+/// Everything a person can set, kept between launches.
+///
+/// One place, because there are now three things that read and change these: the settings
+/// window, the menu, and the controller that acts on them. Before this, the mode and the
+/// profile lived in the menu and were forgotten at every launch, and each of the others
+/// was stored by whichever piece of code happened to own it.
+///
+/// A change is saved at once and announced through `onChange`, which is how the controller
+/// knows to load another model or watch another key. Views observe the properties
+/// themselves.
+@MainActor @Observable
+package final class AppSettings {
+
+    package enum Change: Sendable {
+        case mode, profile, model, trigger, microphone, display
+    }
+
+    /// A recognition model as it is offered: the name an engine knows it by, and what to
+    /// call it on screen.
+    package struct Model: Identifiable, Hashable, Sendable {
+        package let name: String
+        package let title: String
+        package var id: String { name }
+
+        package init(name: String, title: String) {
+            self.name = name
+            self.title = title
+        }
+    }
+
+    /// Raw and Correct. Polish is not offered because it is not built, and a setting that
+    /// does nothing is worse than no setting.
+    package static let modes: [(mode: Mode, title: String)] = [
+        (.correct, "校正・套用字典和規則"),
+        (.raw, "原樣・只轉成繁體"),
+    ]
+
+    package static let profiles: [(name: String, title: String)] = [
+        ("writing", "寫作"),
+        ("chat", "聊天"),
+        ("coding", "程式"),
+        ("default", "一般"),
+    ]
+
+    @ObservationIgnored package var onChange: ((Change) -> Void)?
+    @ObservationIgnored private let defaults: UserDefaults
+
+    package let models: [Model]
+
+    package var mode: Mode {
+        didSet {
+            guard mode != oldValue else { return }
+            defaults.set(mode.rawValue, forKey: Key.mode)
+            onChange?(.mode)
+        }
+    }
+
+    package var profile: String {
+        didSet {
+            guard profile != oldValue else { return }
+            defaults.set(profile, forKey: Key.profile)
+            onChange?(.profile)
+        }
+    }
+
+    package var model: String {
+        didSet {
+            guard model != oldValue else { return }
+            defaults.set(model, forKey: Key.model)
+            onChange?(.model)
+        }
+    }
+
+    package var trigger: Trigger {
+        didSet {
+            guard trigger != oldValue else { return }
+            trigger.store(in: defaults)
+            onChange?(.trigger)
+        }
+    }
+
+    /// Which microphone to record from, as `InputDevice.uid`, or nil for the system's.
+    /// Set it with `chooseMicrophone`, which keeps the name beside it.
+    package private(set) var microphoneUID: String?
+
+    /// What the chosen microphone was called when it was chosen, so that it can still be
+    /// named while it is not connected.
+    package private(set) var microphoneName: String?
+
+    /// Whether to show what was dictated after every utterance.
+    package var showsResults: Bool {
+        didSet {
+            guard showsResults != oldValue else { return }
+            defaults.set(showsResults, forKey: Key.showsResults)
+            onChange?(.display)
+        }
+    }
+
+    /// Whether to show the words in the indicator while they are being said.
+    package var showsLivePreview: Bool {
+        didSet {
+            guard showsLivePreview != oldValue else { return }
+            defaults.set(showsLivePreview, forKey: Key.showsLivePreview)
+            onChange?(.display)
+        }
+    }
+
+    private enum Key {
+        static let mode = "mode"
+        static let profile = "profile"
+        static let model = "model.name"
+        static let microphoneUID = "microphone.uid"
+        static let microphoneName = "microphone.name"
+        static let showsResults = "results.show"
+        static let showsLivePreview = "preview.live"
+    }
+
+    /// - Parameters:
+    ///   - models: what is offered, in the order to offer it.
+    ///   - defaultModel: used until one is chosen, and again if the stored choice is no
+    ///     longer offered, so the app is never left loading something nobody can select.
+    package init(
+        defaults: UserDefaults = .standard, models: [Model], defaultModel: String
+    ) {
+        self.defaults = defaults
+        self.models = models
+
+        let storedMode = defaults.string(forKey: Key.mode).flatMap(Mode.init(rawValue:))
+        mode = Self.modes.map(\.mode).first { $0 == storedMode } ?? .correct
+        let storedProfile = defaults.string(forKey: Key.profile)
+        profile = Self.profiles.map(\.name).first { $0 == storedProfile } ?? "writing"
+        let storedModel = defaults.string(forKey: Key.model)
+        model = models.map(\.name).first { $0 == storedModel } ?? defaultModel
+        trigger = Trigger.stored(in: defaults)
+        let uid = defaults.string(forKey: Key.microphoneUID)
+        microphoneUID = uid?.isEmpty == false ? uid : nil
+        microphoneName = defaults.string(forKey: Key.microphoneName)
+        showsResults = defaults.object(forKey: Key.showsResults) as? Bool ?? true
+        showsLivePreview = defaults.object(forKey: Key.showsLivePreview) as? Bool ?? true
+    }
+
+    /// Names the microphone to record from, or nil to follow the system's input.
+    package func chooseMicrophone(_ device: InputDevice?) {
+        guard device?.uid != microphoneUID else { return }
+        microphoneUID = device?.uid
+        microphoneName = device?.name
+        if let device {
+            defaults.set(device.uid, forKey: Key.microphoneUID)
+            defaults.set(device.name, forKey: Key.microphoneName)
+        } else {
+            defaults.removeObject(forKey: Key.microphoneUID)
+            defaults.removeObject(forKey: Key.microphoneName)
+        }
+        onChange?(.microphone)
+    }
+
+    package var modeTitle: String {
+        Self.modes.first { $0.mode == mode }?.title ?? mode.rawValue
+    }
+
+    package var profileTitle: String {
+        Self.profiles.first { $0.name == profile }?.title ?? profile
+    }
+}
+
+/// What the controller is doing, for anything on screen that describes it.
+@MainActor @Observable
+package final class DictationStatus {
+
+    package enum State: Equatable, Sendable {
+        case loading
+        case ready
+        case recording
+        case thinking
+        case failed(String)
+    }
+
+    package var state: State = .loading
+    /// One line saying how to dictate with whichever trigger is live right now.
+    package var triggerHint = ""
+    /// False for an engine that cannot show words while they are said.
+    package var canPreview = true
+    /// True while right Command is chosen but cannot be watched yet, for want of the
+    /// Accessibility permission.
+    package var isWaitingForHoldPermission = false
+    /// False while the chosen model has still to be downloaded.
+    package var modelIsInstalled = true
+
+    package init() {}
+}

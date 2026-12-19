@@ -9,10 +9,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `SayingType.app` with the placeholder identifier `dev.sayingtype.SayingType`, which needs
 settling before anyone else builds it because TCC grants are keyed to it.
 
-**Interface: SwiftUI.** Decided, and unblocked on 2026-12-16 when Xcode 27.3 was installed:
-`@State` compiles now. `SayingTypeApp` is still AppKit. Moving it, with a rebuilt recording
-indicator and a settings window, is the next piece of app work. The indicator must stay in a
-non-activating panel, so that showing it never takes focus from the app being typed into.
+**Interface: SwiftUI, inside AppKit windows.** Done on 2026-12-18. What is drawn is SwiftUI
+and lives in `SayingTypeInterface`: the recording indicator, the result panel and the
+settings window. The windows, the menu and the app delegate are AppKit, because a panel that
+must not take focus and a menu-bar item are the parts SwiftUI cannot state. The indicator
+must stay in a non-activating panel, so that showing it never takes focus from the app being
+typed into; `OnScreenTests` checks exactly that on the real screen when asked.
 
 Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global push-to-talk key, speak, release: audio is transcribed on-device (WhisperKit), corrected deterministically, and inserted at the cursor of the frontmost app. Output is Traditional Chinese (Taiwan). Nothing leaves the machine.
 
@@ -22,12 +24,14 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-16)
+## Status (2026-12-18)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 231 core tests in
-25 suites, 51 platform tests in 5 and 78 Qwen3-ASR engine tests in 7 pass. Five of the last
-run the real model and are skipped on a machine that does not have it, CI included.
+25 suites, 56 platform tests in 6, 21 interface tests in 5 and 78 Qwen3-ASR engine tests in
+7 pass. Five of the last run the real model and are skipped on a machine that does not have
+it, CI included. Five of the interface tests draw the screens or show the real panels, and
+run only when asked.
 
 Built and covered by tests:
 
@@ -51,8 +55,8 @@ Built and covered by tests:
 - `Qwen3ASREngine`, the second engine: Qwen3-ASR 1.7B (8-bit, 2.5 GB) on MLX, written in
   this repository against mlx-swift's array operations and not wrapped. Tokenizer, log-mel
   features, audio encoder, language model, and a download from a pinned commit checked by
-  SHA-256 are all in the target. Chosen with `--model qwen3-asr` or from the app's Model
-  menu, which now remembers the choice. On the 25 bench recordings it is as accurate as the
+  SHA-256 are all in the target. Chosen with `--model qwen3-asr` or in the app's settings,
+  which remember the choice. On the 25 bench recordings it is as accurate as the
   default Whisper (16.4% against 15.8%, not a real difference) and answers in 0.23 s
   against 0.87 s. **Whisper is still the default**: one voice has been measured, and the
   first run downloads 2.5 GB with nothing on screen. It sends no vocabulary by default,
@@ -74,9 +78,9 @@ Built and covered by tests:
   as the final text, and drops the full stop an engine puts on an unfinished sentence.
   `sayingtype live file.wav` plays a recording at speaking speed and prints what the
   preview showed and when: run it after any change here, it is the only end-to-end check
-  short of a person. The menu item is "Show Words While Speaking". The user has not yet
+  short of a person. The setting is 說話時顯示文字. The user has not yet
   dictated with it; `docs/measurements.md` section 26
-- `DictationHistory`, the last twenty results, in the menu under History, where choosing
+- `DictationHistory`, the last twenty results, in the menu under 歷史記錄, where choosing
   one copies it. In memory only and gone when the app quits: writing dictated text to disk
   is a setting to be asked for, not a default. It exists because the panel that shows each
   result now leaves after 1.5 s (4 s when something went wrong; the pointer resting on it
@@ -90,11 +94,12 @@ Built and covered by tests:
   recordings. Run `bench` after any change to the engine; it is the only test the engine has
 - `PhoneticMatcher` and `Pinyin`, pronunciation matching behind per-entry opt-in and four
   further guards, producing a suggestion rather than an edit whenever any guard fails
-- `SayingType.app`, an AppKit menu-bar app with push-to-talk wired end to end: the
+- `SayingType.app`, a menu-bar app with push-to-talk wired end to end: the
   trigger, `AVAudioEngine` capture resampled to 16 kHz, recognition, the text pipeline, and
   insertion at the cursor with a pasteboard fallback. The default trigger is right Command
   held alone for 0.5 s and released to finish (`ModifierHoldPolicy`, `ModifierHoldMonitor`,
-  a listen-only event tap); the Carbon chords remain in the menu as toggles. It builds, runs and stays resident.
+  a listen-only event tap); the Carbon chords remain in the settings as toggles. It builds,
+  runs and stays resident.
   The user has held the key and recorded with it, and the same capture code made the 25
   bench recordings. Whether the text then arrives at the cursor has not been confirmed
 - `AudioRecorder`, which is the recording, and `MicrophoneRun`, which is one
@@ -106,13 +111,33 @@ Built and covered by tests:
   their format, the engine refused, and the app called that a failed engine for good. **A
   recording that will not start is said and forgotten; only a model that will not load
   sets `.failed`.** Not re-run with headphones since; `docs/measurements.md` section 27
+- A microphone that stays put (`InputDevices`, `MicrophoneChoice`, `DeviceRun`,
+  2026-12-18). The settings offer every input device; the choice is kept by its Core Audio
+  UID and the default is to follow the system. A chosen device is read straight from Core
+  Audio with an IOProc and no `AVAudioEngine`, so the system's default devices are never
+  touched and Bluetooth headphones stay in their music mode: this, and not the retry, is the
+  real answer to the 19-second failure. It opens in 0.47 s, against 0.6 s or more through
+  the engine. A chosen device that is not connected falls back to the system's and is used
+  again when it returns. The user's is set to their display's microphone
+- `SayingTypeInterface`, what a person sees (step 4 of the plan, 2026-12-18). `AppSettings`
+  is the one place a choice is kept and saved, and it tells the controller what changed;
+  `DictationStatus` is what the controller is doing, for views to read. The menu is short
+  now: warnings, how to dictate, 歷史記錄, the last result, Correct Clipboard, 設定…. All
+  that is chosen once and left is in the settings window, which also opens when the app is
+  opened a second time. Polish is not offered there, because it is not built. **A panel is
+  sized by asking SwiftUI (`NSHostingController.sizeThatFits`), never from the hosting
+  view's `fittingSize`**, which answered zero in the real window while every drawing of it
+  looked right. `SAYINGTYPE_SNAPSHOTS=folder` draws every screen to PNG, which is how to
+  look at an interface change without a person; `SAYINGTYPE_ONSCREEN=1` puts the real
+  panels on the real screen and checks where they went and that nothing lost focus. The
+  user has not seen any of it yet; `docs/measurements.md` section 28
 
 Acceptance case 001 passes from text. From its synthesised audio it passes when dictionary
 terms are sent to the recogniser (`--vocabulary-tokens 60`) and not with the default of none,
 where one name is misheard. Case 002, whose input is the literal output of a real recognition
 run, passes too.
 
-Not built: Polish mode, and a settings interface.
+Not built: Polish mode.
 
 Untested rather than unbuilt: everything that needs a key press or a focused text field.
 `afplay` could not play a system sound from this execution context, so the hold-and-speak
@@ -167,6 +192,8 @@ swift run -c release sayingtype live --model qwen3-asr path/to/audio.wav        
 swift run sayingtype import-vocabulary --terms a.yaml --corrections b.yaml   # personal dictionary
 swift run sayingtype bench-record                           # record yourself reading sentences
 swift run sayingtype bench --details                        # compare engines on those recordings
+SAYINGTYPE_SNAPSHOTS=/tmp/ui ./Scripts/test.sh --filter SnapshotTests   # draw every screen to PNG
+SAYINGTYPE_ONSCREEN=1 ./Scripts/test.sh --filter OnScreenTests           # the real panels, for a second
 ```
 
 Use `./Scripts/test.sh`. Under Xcode it is plain `swift test`, and it is what CI runs. It
@@ -194,9 +221,13 @@ Sources/
   WhisperKitEngine/           # the only target that may import WhisperKit
   Qwen3ASREngine/             # the only target that may import MLX
   SayingTypeCLI/               # `sayingtype correct` and `sayingtype transcribe`
-  SayingTypeApp/               # AppKit menu-bar app
+  SayingTypePlatform/         # AppKit, AVFoundation, Core Audio: recording, keys, insertion
+  SayingTypeInterface/        # SwiftUI in AppKit windows: indicator, result, settings
+  SayingTypeApp/               # the menu, and the controller that joins the rest together
 Tests/
   SayingTypeCoreTests/
+  SayingTypePlatformTests/    # the recorder with a scripted device, the key policies
+  SayingTypeInterfaceTests/   # settings and panels; draws or shows them only when asked
   Qwen3ASREngineTests/        # no model needed, except InstalledModelTests, which skips
   Fixtures/acceptance/        # acceptance cases as YAML data, not inline strings
   Fixtures/audio/             # generated by Scripts/make-fixture-audio.sh, git-ignored

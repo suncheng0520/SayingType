@@ -177,9 +177,9 @@ must not take focus anyway. Xcode removed the constraint on 2026-12-16.
 module, command and bundle names already reflect the first decision. The second became
 actionable on 2026-12-16, when Xcode 27.3 was installed: `@State` compiles, and the
 `SWIFTPM_CUSTOM_LIBS_DIR` workaround was deleted because Xcode ships an intact SwiftPM. The
-menu-bar shell is still AppKit. The trigger was written in the meantime, in platform code
-that does not depend on the interface framework, so what moves to SwiftUI is the indicator
-and the settings window that does not exist yet.
+trigger was written first, in platform code that does not depend on the interface
+framework. The indicator, the result panel and a settings window followed in SwiftUI on
+2026-12-18, in `SayingTypeInterface`. The menu, and the windows those sit in, stay AppKit.
 
 One thing still needs a human: the bundle identifier is `dev.sayingtype.SayingType`, which
 is a placeholder. Settle it before the first build anyone else runs, because macOS keys
@@ -194,7 +194,7 @@ five minutes. Download progress is now the thing to build. `docs/measurements.md
 **Qwen3-ASR as a second engine. Settled: built.** The dependency on MLX for Swift was
 approved on 2026-12-16 and the engine was written the same day. It matches the default
 Whisper's accuracy on the 25 recordings and answers in 0.23 s where Whisper takes 0.87 s.
-It is offered in the Model menu and is not the default. What remains for a human is which
+It is offered in the settings and is not the default. What remains for a human is which
 engine should be: the evidence is one voice, and the first run downloads 2.5 GB with nothing
 on screen. Recommended default: leave Whisper until download progress exists and a second
 person has tried both. `docs/measurements.md` section 25.

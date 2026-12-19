@@ -1,18 +1,15 @@
 import AppKit
 import SayingTypeCore
+import SayingTypeInterface
 import SayingTypePlatform
 
 // A menu-bar-only application. There is no main window and no Dock icon; LSUIElement in the
 // bundle's Info.plist is what makes that official, and `.accessory` is what makes it true
 // when the executable is run directly during development.
 //
-// AppKit rather than SwiftUI, for two reasons that are recorded in docs/measurements.md.
-// When this was written the toolchain was the Command Line Tools, which ship no
-// SwiftUIMacros plugin, so `@State` did not compile. That reason ended on 2026-12-16, when
-// Xcode was installed, and the interface is due to move. The second reason does not end: the
-// recording indicator must never take focus, because taking focus would move the insertion
-// point away from the application the user was typing into, which AppKit lets us state
-// directly with a non-activating panel.
+// The menu is AppKit and what it opens is SwiftUI, in SayingTypeInterface. The menu holds
+// what is wanted in passing: how to dictate, what was said, and the way to the settings.
+// Everything that is chosen once and left lives in the settings window.
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -27,17 +24,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var canType: Bool { Permissions.state(of: .accessibility) == .granted }
     private var canHear: Bool { Permissions.state(of: .microphone) == .granted }
     private var isReady: Bool { canType && canHear }
-    private var mode: Mode = .correct
-    private var profile = "writing"
-    private let dictation = DictationController()
+
+    private let settings = AppSettings(
+        models: DictationController.offeredModels,
+        defaultModel: DictationController.defaultModel
+    )
+    private lazy var dictation = DictationController(settings: settings)
+    private lazy var settingsWindow = SettingsWindow(
+        settings: settings, status: dictation.status)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        NSApp.mainMenu = Self.keyEquivalents()
         installStatusItem()
 
         dictation.onStateChange = { [weak self] _ in self?.refreshMenu() }
-        dictation.mode = mode
-        dictation.profile = profile
         dictation.start()
 
         // Accessibility cannot be granted in place: the system shows a prompt that sends the
@@ -59,6 +60,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         dictation.stop()
+    }
+
+    /// Opening the app again while it is running shows its settings.
+    ///
+    /// Somebody who double-clicks an app that lives in the menu bar otherwise sees nothing
+    /// happen at all, and the settings are what they were most likely looking for.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        settingsWindow.show()
+        return false
+    }
+
+    /// A menu bar that is never seen, for the two keys a window expects to work.
+    ///
+    /// An app without a Dock icon shows no menu bar of its own, but while one of its
+    /// windows is in front its main menu is still where key presses are looked up. Without
+    /// this, Command-W does nothing in the settings window.
+    private static func keyEquivalents() -> NSMenu {
+        let bar = NSMenu()
+        let item = NSMenuItem()
+        let menu = NSMenu(title: "SayingType")
+        menu.addItem(
+            withTitle: "關閉視窗", action: #selector(NSWindow.performClose(_:)),
+            keyEquivalent: "w")
+        menu.addItem(
+            withTitle: "結束 SayingType", action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q")
+        item.submenu = menu
+        bar.addItem(item)
+        return bar
     }
 
     private func installStatusItem() {
@@ -93,22 +123,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
 
         if !canHear {
-            let warning = NSMenuItem(
-                title: "⚠ 沒有麥克風權限 — 點此開啟設定",
-                action: #selector(openMicrophoneSettings),
-                keyEquivalent: ""
-            )
-            warning.target = self
-            menu.addItem(warning)
+            menu.addItem(
+                item("⚠ 沒有麥克風權限 — 點此開啟設定", #selector(openMicrophoneSettings)))
         }
         if !canType {
-            let warning = NSMenuItem(
-                title: "⚠ 沒有輔助使用權限 — 點此開啟設定",
-                action: #selector(openAccessibilitySettings),
-                keyEquivalent: ""
-            )
-            warning.target = self
-            menu.addItem(warning)
+            menu.addItem(
+                item("⚠ 沒有輔助使用權限 — 點此開啟設定", #selector(openAccessibilitySettings)))
         }
         if !isReady { menu.addItem(.separator()) }
 
@@ -117,147 +137,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(status)
         menu.addItem(.separator())
 
-        // Works today and needs no permissions, so the skeleton is something you can
-        // actually verify rather than an empty shell. Push-to-talk replaces this as the
-        // primary path once audio capture and the hotkey land.
-        let correct = NSMenuItem(
-            title: "Correct Clipboard",
-            action: #selector(correctClipboard),
-            keyEquivalent: "c"
-        )
-        correct.keyEquivalentModifierMask = [.command, .shift]
-        correct.target = self
-        menu.addItem(correct)
-        menu.addItem(.separator())
-
-        let modeItem = NSMenuItem(title: "Mode", action: nil, keyEquivalent: "")
-        let modeMenu = NSMenu()
-        for candidate in Mode.allCases {
-            let entry = NSMenuItem(
-                title: candidate.rawValue.capitalized,
-                action: #selector(selectMode(_:)),
-                keyEquivalent: ""
-            )
-            entry.target = self
-            entry.representedObject = candidate.rawValue
-            entry.state = candidate == mode ? .on : .off
-            modeMenu.addItem(entry)
-        }
-        modeItem.submenu = modeMenu
-        menu.addItem(modeItem)
-
-        let profileItem = NSMenuItem(title: "Profile", action: nil, keyEquivalent: "")
-        let profileMenu = NSMenu()
-        for candidate in ["default", "writing", "coding", "chat"] {
-            let entry = NSMenuItem(
-                title: candidate.capitalized,
-                action: #selector(selectProfile(_:)),
-                keyEquivalent: ""
-            )
-            entry.target = self
-            entry.representedObject = candidate
-            entry.state = candidate == profile ? .on : .off
-            profileMenu.addItem(entry)
-        }
-        profileItem.submenu = profileMenu
-        menu.addItem(profileItem)
-
-        // The model submenu had a handler and no menu to call it, so the engine could not in
-        // fact be changed from the interface.
-        let modelItem = NSMenuItem(title: "Model", action: nil, keyEquivalent: "")
-        let modelMenu = NSMenu()
-        for option in DictationController.offeredModels {
-            let entry = NSMenuItem(
-                title: option.title,
-                action: #selector(selectModel(_:)),
-                keyEquivalent: ""
-            )
-            entry.target = self
-            entry.representedObject = option.name
-            entry.state = option.name == dictation.model ? .on : .off
-            modelMenu.addItem(entry)
-        }
-        modelItem.submenu = modelMenu
-        menu.addItem(modelItem)
-
-        let shortcutItem = NSMenuItem(title: "快捷鍵", action: nil, keyEquivalent: "")
-        let shortcutMenu = NSMenu()
-        for option in DictationController.offeredTriggers {
-            let entry = NSMenuItem(
-                title: option.title,
-                action: #selector(selectShortcut(_:)),
-                keyEquivalent: ""
-            )
-            entry.target = self
-            entry.representedObject = option.trigger
-            entry.state = dictation.trigger == option.trigger ? .on : .off
-            shortcutMenu.addItem(entry)
-        }
-        shortcutItem.submenu = shortcutMenu
-        menu.addItem(shortcutItem)
-
-        let lastResult = NSMenuItem(
-            title: "Show Last Result",
-            action: #selector(showLastResult),
-            keyEquivalent: "l"
-        )
+        menu.addItem(historyItem())
+        let lastResult = item("顯示上一句的結果", #selector(showLastResult), key: "l")
         lastResult.keyEquivalentModifierMask = [.command, .shift]
-        lastResult.target = self
         lastResult.isEnabled = dictation.hasLastResult
         menu.addItem(lastResult)
 
-        menu.addItem(historyItem())
-
-        let showResults = NSMenuItem(
-            title: "Show What Was Dictated",
-            action: #selector(toggleResults),
-            keyEquivalent: ""
-        )
-        showResults.target = self
-        showResults.state = dictation.showsResults ? .on : .off
-        menu.addItem(showResults)
-
-        // Said plainly when the chosen engine cannot do it, so that a tick beside a
-        // setting that does nothing is never what the menu shows.
-        let livePreview = NSMenuItem(
-            title: dictation.canPreview || dictation.state == .loading
-                ? "Show Words While Speaking"
-                : "Show Words While Speaking (not with this model)",
-            action: #selector(toggleLivePreview),
-            keyEquivalent: ""
-        )
-        livePreview.target = self
-        livePreview.state = dictation.showsLivePreview ? .on : .off
-        menu.addItem(livePreview)
-
-        let permissions = NSMenuItem(
-            title: "Permissions…",
-            action: #selector(showPermissions),
-            keyEquivalent: ""
-        )
-        permissions.target = self
-        menu.addItem(permissions)
-
+        // Needs no microphone and no permission: whatever is on the clipboard goes
+        // through the dictionary and the rules and comes back.
+        let correct = item("校正剪貼簿裡的文字", #selector(correctClipboard), key: "c")
+        correct.keyEquivalentModifierMask = [.command, .shift]
+        menu.addItem(correct)
         menu.addItem(.separator())
-        let quit = NSMenuItem(
-            title: "Quit",
-            action: #selector(NSApplication.terminate(_:)),
-            keyEquivalent: "q"
-        )
-        menu.addItem(quit)
+
+        menu.addItem(item("設定…", #selector(showSettings), key: ","))
+        menu.addItem(.separator())
+        menu.addItem(
+            NSMenuItem(
+                title: "結束 SayingType",
+                action: #selector(NSApplication.terminate(_:)),
+                keyEquivalent: "q"
+            ))
         return menu
     }
 
+    private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.target = self
+        return item
+    }
+
     private var statusLine: String {
-        let activity =
-            switch dictation.state {
-            case .loading: "loading the model"
-            case .ready: dictation.triggerHint
-            case .recording: "listening"
-            case .thinking: "transcribing"
-            case .failed(let reason): reason
-            }
-        return "\(mode.rawValue.capitalized) · \(profile.capitalized) · \(activity)"
+        switch dictation.state {
+        case .loading: "正在載入語音模型…"
+        case .ready: dictation.triggerHint
+        case .recording: "聽寫中"
+        case .thinking: "辨識中"
+        case .failed(let reason): "無法使用：\(reason.prefix(60))"
+        }
     }
 
     @objc private func openMicrophoneSettings() {
@@ -279,34 +196,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem?.menu = buildMenu()
     }
 
-    @objc private func selectMode(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String,
-            let chosen = Mode(rawValue: raw)
-        else { return }
-        mode = chosen
-        dictation.mode = chosen
-        refreshMenu()
-    }
-
-    @objc private func selectProfile(_ sender: NSMenuItem) {
-        guard let chosen = sender.representedObject as? String else { return }
-        profile = chosen
-        dictation.profile = chosen
-        refreshMenu()
-    }
-
-    @objc private func selectShortcut(_ sender: NSMenuItem) {
-        guard let chosen = sender.representedObject as? DictationController.Trigger else {
-            return
-        }
-        dictation.trigger = chosen
-        refreshMenu()
-    }
-
-    @objc private func selectModel(_ sender: NSMenuItem) {
-        guard let name = sender.representedObject as? String else { return }
-        dictation.model = name
-        refreshMenu()
+    @objc private func showSettings() {
+        settingsWindow.show()
     }
 
     @objc private func showLastResult() {
@@ -318,7 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// This is where a sentence that did not reach the cursor is fetched from, now that
     /// the panel showing each result leaves after a moment.
     private func historyItem() -> NSMenuItem {
-        let item = NSMenuItem(title: "History", action: nil, keyEquivalent: "")
+        let item = NSMenuItem(title: "歷史記錄", action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         let entries = dictation.history.entries
         if entries.isEmpty {
@@ -334,23 +225,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             for entry in entries {
                 // Marked when it went to the clipboard and not to the cursor, since those
                 // are the ones somebody comes here looking for.
-                let line = NSMenuItem(
-                    title: "\(clock.string(from: entry.date))  "
+                let line = self.item(
+                    "\(clock.string(from: entry.date))  "
                         + (entry.reachedCursor ? "" : "⚠ 未輸入  ")
                         + DictationHistory.beginning(of: entry.text, columns: 48),
-                    action: #selector(copyFromHistory(_:)),
-                    keyEquivalent: ""
-                )
-                line.target = self
+                    #selector(copyFromHistory(_:)))
                 line.representedObject = entry.id
                 line.toolTip = entry.text
                 submenu.addItem(line)
             }
             submenu.addItem(.separator())
-            let clear = NSMenuItem(
-                title: "清除歷史記錄", action: #selector(clearHistory), keyEquivalent: "")
-            clear.target = self
-            submenu.addItem(clear)
+            submenu.addItem(self.item("清除歷史記錄", #selector(clearHistory)))
         }
         item.submenu = submenu
         return item
@@ -365,53 +250,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dictation.clearHistory()
     }
 
-    @objc private func toggleResults() {
-        dictation.showsResults.toggle()
-        refreshMenu()
-    }
-
-    @objc private func toggleLivePreview() {
-        dictation.showsLivePreview.toggle()
-        refreshMenu()
-    }
-
-    @objc private func showPermissions() {
-        let missing = Permissions.missing
-        let alert = NSAlert()
-        if missing.isEmpty {
-            alert.messageText = "All set"
-            alert.informativeText = Permissions.report()
-        } else {
-            alert.messageText = "SayingType needs \(missing.count) more permission(s)"
-            alert.informativeText =
-                missing.map { "\($0.title): \($0.consequence)" }.joined(separator: "\n\n")
-            alert.addButton(withTitle: "Open Settings")
-            alert.addButton(withTitle: "Later")
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn, let first = missing.first {
-            Permissions.openSettings(for: first)
-        }
-    }
-
     @objc private func correctClipboard() {
         let pasteboard = NSPasteboard.general
         guard let input = pasteboard.string(forType: .string), !input.isEmpty else {
-            notify("Clipboard is empty", "Copy some text first.")
+            notify("剪貼簿是空的", "先複製一段文字。")
             return
         }
         do {
-            let pipeline = try Configuration.loadPipeline(mode: mode, profile: profile)
+            let pipeline = try Configuration.loadPipeline(
+                mode: settings.mode, profile: settings.profile)
             let result = try pipeline.run(input)
             pasteboard.clearContents()
             pasteboard.setString(result.rendered, forType: .string)
             let changes = result.segments.filter(\.isChange).count
             notify(
-                changes == 0 ? "Nothing to change" : "Corrected \(changes) span(s)",
+                changes == 0 ? "沒有需要修正的地方" : "修正了 \(changes) 處，已放回剪貼簿",
                 result.rendered
             )
         } catch {
-            notify("Could not correct", "\(error)")
+            notify("無法校正", "\(error)")
         }
     }
 

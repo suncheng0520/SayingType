@@ -3,6 +3,7 @@ import AppleSpeechEngine
 import Foundation
 import Qwen3ASREngine
 import SayingTypeCore
+import SayingTypeInterface
 import SayingTypePlatform
 import WhisperKitEngine
 import os
@@ -16,13 +17,7 @@ import os
 @MainActor
 final class DictationController {
 
-    enum State: Equatable {
-        case loading
-        case ready
-        case recording
-        case thinking
-        case failed(String)
-    }
+    typealias State = DictationStatus.State
 
     private(set) var state: State = .loading {
         didSet {
@@ -32,16 +27,74 @@ final class DictationController {
             if case .failed(let reason) = state {
                 Self.log.error("failed: \(reason, privacy: .public)")
             }
-            onStateChange?(state)
+            announce()
         }
     }
     private static let log = Logger(subsystem: "dev.sayingtype.SayingType", category: "app")
     var onStateChange: ((State) -> Void)?
 
-    var mode: Mode = .correct
-    var profile = "writing" {
-        didSet { pipeline = nil }
+    /// What a person has chosen. The settings window and the menu change it; this class
+    /// hears of each change through `settingsChanged` and acts on it.
+    let settings: AppSettings
+    /// What this class is doing, for anything on screen that describes it.
+    let status = DictationStatus()
+
+    var mode: Mode { settings.mode }
+    var profile: String { settings.profile }
+    var model: String { settings.model }
+    var trigger: Trigger { settings.trigger }
+    private var showsResults: Bool { settings.showsResults }
+    private var showsLivePreview: Bool { settings.showsLivePreview }
+
+    init(settings: AppSettings) {
+        self.settings = settings
+        recorder.microphoneUID = settings.microphoneUID
+        settings.onChange = { [weak self] change in self?.settingsChanged(change) }
     }
+
+    private func settingsChanged(_ change: AppSettings.Change) {
+        switch change {
+        case .model:
+            // The settings window stays open while the keys still work, so a recording
+            // may be under way. Dropped first, or it would be left with nothing to end it:
+            // the state it ends from is about to become "loading".
+            cancelRecording()
+            engine = nil
+            Task { await loadModel() }
+        case .trigger:
+            cancelRecording()
+            // A shortcut some other program owns is a failure a person can undo where
+            // they made it, so choosing again starts clean and does not stay failed.
+            let hadFailed = isFailed
+            registerTrigger()
+            if hadFailed, !shortcutWasRefused {
+                if engine == nil {
+                    Task { await loadModel() }
+                } else {
+                    state = .ready
+                }
+            }
+        case .profile, .mode:
+            pipeline = nil
+        case .microphone:
+            // Takes effect at the next recording, which is also when it is first needed.
+            recorder.microphoneUID = settings.microphoneUID
+        case .display:
+            break
+        }
+        announce()
+    }
+
+    /// Tells the menu and the settings window that what they describe has changed.
+    private func announce() {
+        status.state = state
+        status.triggerHint = triggerHint
+        // Unknown until a model has loaded, and then it is the model that says.
+        status.canPreview = engine?.previewsWhileSpeaking ?? true
+        status.isWaitingForHoldPermission = isWaitingForHoldPermission
+        onStateChange?(state)
+    }
+
     /// Models offered in the menu, with what each costs.
     ///
     /// Large v3 turbo is the default on measurement: on a real voice it made a third fewer
@@ -56,13 +109,16 @@ final class DictationController {
     /// accurate as turbo within what twenty-five sentences can show and took a quarter of
     /// the time, 0.23 s against 0.87 s. It is offered and not yet the default because it is
     /// new here: nobody has dictated a day's work with it. `Qwen3ASREngine` has the rest.
-    static let offeredModels: [(name: String, title: String)] = [
-        (appleSpeech, "Apple 內建 · 繁體中文 · 不下載模型"),
-        (WhisperKitEngine.defaultModel, "Large v3 turbo · 1.5 GB · recommended"),
-        (Qwen3ASREngine.engineName, "Qwen3-ASR 1.7B · 2.5 GB · fastest"),
-        ("openai_whisper-small", "Small · 477 MB · lighter, less accurate"),
-        ("openai_whisper-base", "Base · 146 MB · fastest, least accurate"),
+    static let offeredModels: [AppSettings.Model] = [
+        .init(name: WhisperKitEngine.defaultModel, title: "Whisper large-v3-turbo・1.5 GB・建議"),
+        .init(name: Qwen3ASREngine.engineName, title: "Qwen3-ASR 1.7B・2.5 GB・最快"),
+        .init(name: appleSpeech, title: "Apple 內建・繁體中文・不必下載"),
+        .init(name: "openai_whisper-small", title: "Whisper small・477 MB・較輕，較不準"),
+        .init(name: "openai_whisper-base", title: "Whisper base・146 MB・最輕，最不準"),
     ]
+
+    /// What is loaded until a person chooses otherwise.
+    static let defaultModel = WhisperKitEngine.defaultModel
 
     /// Selects the system recogniser rather than a Whisper model.
     ///
@@ -71,42 +127,6 @@ final class DictationController {
     /// trained on this variety and returns less, or nothing. For a tool that promises to
     /// write what was said, returning nothing is the better failure.
     static let appleSpeech = "apple-speech"
-
-    /// Stored for the same reason as the trigger: with two engines to compare, a model
-    /// someone had to pick again after every launch is not a choice.
-    var model = WhisperKitEngine.defaultModel {
-        didSet {
-            guard model != oldValue else { return }
-            UserDefaults.standard.set(model, forKey: "model.name")
-            engine = nil
-            Task { await loadModel() }
-        }
-    }
-
-    /// The model last chosen from the menu, while the menu still offers it. A name a later
-    /// build has dropped falls back to the default, so the app is never left loading
-    /// something nobody can select or deselect.
-    static func storedModel() -> String {
-        let stored = UserDefaults.standard.string(forKey: "model.name")
-        return offeredModels.map(\.name).first { $0 == stored } ?? WhisperKitEngine.defaultModel
-    }
-
-    /// Whether to show what was dictated after every utterance.
-    ///
-    /// On by default, and it should stay that way until insertion is trustworthy. A person
-    /// cannot tell a misheard word from a failed insertion without seeing the text, and
-    /// without that they also cannot get back a sentence that went nowhere.
-    var showsResults = true
-
-    /// Whether to show the words in the indicator while they are being said.
-    ///
-    /// On unless turned off, and only with an engine quick enough to be asked several
-    /// times a second; see `TranscriptionEngine.previewsWhileSpeaking`. What is shown is a
-    /// preview. The text typed at the cursor is still recognised once, from the whole
-    /// recording, after the key is released.
-    var showsLivePreview = UserDefaults.standard.object(forKey: "preview.live") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(showsLivePreview, forKey: "preview.live") }
-    }
 
     /// False for an engine that cannot preview, so the menu can say so instead of
     /// offering a setting that does nothing.
@@ -131,58 +151,12 @@ final class DictationController {
     private var levelTimer: Timer?
     private var policy = PushToTalkPolicy(style: .toggle)
 
-    /// What starts and ends a dictation.
-    enum Trigger: Equatable {
-        /// Hold right Command for half a second, speak, let go.
-        case holdRightCommand
-        /// A key with modifiers: press to start, press again to stop.
-        case chord(PushToTalkHotkey.Shortcut)
-    }
-
-    /// The triggers offered in the menu, the default first.
-    static let offeredTriggers: [(trigger: Trigger, title: String)] =
-        [(.holdRightCommand, "按住\(ModifierHoldMonitor.keyTitle)說話，放開結束")]
-        + PushToTalkHotkey.Shortcut.offered.map {
-            (.chord($0.shortcut), "\($0.title)・按一下開始，再按一下結束")
-        }
-
-    /// Changeable from the menu. Stored so it survives a relaunch, because a shortcut
-    /// someone had to pick again after every build is not a setting.
-    var trigger: Trigger = .holdRightCommand {
-        didSet {
-            guard trigger != oldValue else { return }
-            let defaults = UserDefaults.standard
-            switch trigger {
-            case .holdRightCommand:
-                defaults.set("hold.rightCommand", forKey: "trigger.kind")
-            case .chord(let shortcut):
-                defaults.set("chord", forKey: "trigger.kind")
-                defaults.set(Int(shortcut.keyCode), forKey: "shortcut.keyCode")
-                defaults.set(Int(shortcut.modifiers), forKey: "shortcut.modifiers")
-            }
-            registerTrigger()
-        }
-    }
-
-    /// Holding right Command unless a chord was chosen from the menu since this trigger
-    /// existed. A chord stored by an earlier build was only ever the fallback to a default
-    /// that has now changed, so it does not count as a choice.
-    static func storedTrigger() -> Trigger {
-        let defaults = UserDefaults.standard
-        guard defaults.string(forKey: "trigger.kind") == "chord",
-            defaults.object(forKey: "shortcut.keyCode") != nil
-        else { return .holdRightCommand }
-        return .chord(
-            PushToTalkHotkey.Shortcut(
-                keyCode: UInt32(defaults.integer(forKey: "shortcut.keyCode")),
-                modifiers: UInt32(defaults.integer(forKey: "shortcut.modifiers"))
-            ))
-    }
-
     /// True while right Command is the chosen trigger but cannot be watched yet, because
     /// Accessibility has not been granted. The default chord stands in until it is, so
     /// there is never a moment when no key starts a dictation.
     private(set) var isWaitingForHoldPermission = false
+    /// Whether the last attempt to register a shortcut was turned down.
+    private var shortcutWasRefused = false
     private var holdRetry: Timer?
     private var recordingStartedAt: TimeInterval = 0
     private var runawayTimer: Timer?
@@ -229,13 +203,13 @@ final class DictationController {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(entry.text, forType: .string)
         guard state != .recording, state != .thinking else { return }
-        indicator.show(message: "已複製到剪貼簿")
+        indicator.show(message: "已複製到剪貼簿", tone: .good)
         hideIndicator(after: 1.2)
     }
 
     func clearHistory() {
         history.clear()
-        onStateChange?(state)
+        announce()
     }
 
     private func remember(
@@ -252,18 +226,18 @@ final class DictationController {
     /// One line saying how to dictate with whichever trigger is live right now.
     var triggerHint: String {
         if holdMonitor.isRunning {
-            return "按住\(ModifierHoldMonitor.keyTitle)說話，放開結束"
+            return "按住\(ModifierHoldMonitor.keyTitle) 說話，放開結束"
         }
         let chord = hotkey.shortcut?.description ?? PushToTalkHotkey.Shortcut.default.description
         if isWaitingForHoldPermission {
-            return "\(ModifierHoldMonitor.keyTitle)需要輔助使用權限，暫時用 \(chord)"
+            return "\(ModifierHoldMonitor.keyTitle) 需要輔助使用權限，暫時用 \(chord)"
         }
         return "按 \(chord) 開始，再按一次結束"
     }
 
     /// How to end the recording in progress, for the indicator.
     private var endingHint: String {
-        if holdMonitor.isRunning { return "放開\(ModifierHoldMonitor.keyTitle)結束" }
+        if holdMonitor.isRunning { return "放開\(ModifierHoldMonitor.keyTitle) 結束" }
         let chord = hotkey.shortcut?.description ?? PushToTalkHotkey.Shortcut.default.description
         return "\(chord) 結束"
     }
@@ -271,22 +245,15 @@ final class DictationController {
     // MARK: - Lifecycle
 
     func start() {
-        trigger = Self.storedTrigger()
-        registerTrigger()
-        guard !isFailed else { return }
         results.onOpenSettings = { Permissions.openSettings(for: .accessibility) }
         results.onInsertAgain = { text in
             // The panel never takes focus, so the insertion point is still wherever the
             // person was typing when they pressed the button.
             try? TextInserter.insert(text)
         }
-        // Changing the model loads it. The same model has to be asked for.
-        let stored = Self.storedModel()
-        if stored == model {
-            Task { await loadModel() }
-        } else {
-            model = stored
-        }
+        registerTrigger()
+        guard !isFailed else { return }
+        Task { await loadModel() }
     }
 
     func stop() {
@@ -306,6 +273,12 @@ final class DictationController {
     }
 
     private func loadModel() async {
+        // The model may be changed again before this one has loaded. Whichever was asked
+        // for last is the one that counts, so an earlier load that finishes later is
+        // dropped and not installed over it.
+        let model = self.model
+        status.modelIsInstalled =
+            !Qwen3ASREngine.handles(model) || Qwen3ASREngine.isInstalled(model)
         state = .loading
         let engine: any TranscriptionEngine =
             if model == Self.appleSpeech {
@@ -334,9 +307,12 @@ final class DictationController {
             try await Self.withTimeout(seconds: limit) {
                 try await engine.prepare { _ in }
             }
+            guard model == self.model else { return }
             self.engine = engine
+            status.modelIsInstalled = true
             state = .ready
         } catch is TimedOut {
+            guard model == self.model else { return }
             state = .failed(
                 model == Self.appleSpeech
                     ? "系統語音辨識沒有回應。可能是尚未允許「語音辨識」權限，"
@@ -344,6 +320,7 @@ final class DictationController {
                     : "模型載入逾時。"
             )
         } catch {
+            guard model == self.model else { return }
             state = .failed("\(error)")
         }
     }
@@ -378,6 +355,7 @@ final class DictationController {
         holdRetry?.invalidate()
         holdRetry = nil
         isWaitingForHoldPermission = false
+        shortcutWasRefused = false
 
         switch trigger {
         case .chord(let shortcut):
@@ -401,7 +379,7 @@ final class DictationController {
                     self.hotkey.unregister()
                     self.policy.reset()
                     // Nothing about `state` changed, but the menu describes the trigger.
-                    self.onStateChange?(self.state)
+                    self.announce()
                 }
             }
         }
@@ -431,6 +409,7 @@ final class DictationController {
             // Almost always because something else owns the chord already. Naming it is the
             // difference between a user changing the shortcut and concluding the app is
             // broken.
+            shortcutWasRefused = true
             state = .failed("無法註冊快捷鍵 \(shortcut.description)，可能已被其他程式佔用。")
         }
     }
@@ -454,7 +433,7 @@ final class DictationController {
         case .stop:
             endRecording()
         case .latch:
-            indicator.setStatus("聽寫中・再按一次結束")
+            indicator.setStatus("再按一次結束・Esc 取消")
         case .start, .ignore:
             break
         }
@@ -475,7 +454,7 @@ final class DictationController {
                 indicator.show(message: "還在辨識上一句")
                 hideIndicator(after: 2)
             case .failed(let reason):
-                indicator.show(message: "引擎無法使用：\(reason.prefix(60))")
+                indicator.show(message: "引擎無法使用：\(reason.prefix(60))", tone: .warning)
                 hideIndicator(after: 6)
             case .ready, .recording:
                 break
@@ -490,7 +469,7 @@ final class DictationController {
             // headphones were connecting left every later press answering "the engine
             // cannot be used" until the app was relaunched. A microphone that would not
             // start is a fact about this moment. The next press tries again.
-            indicator.show(message: Self.reason(forRecording: error))
+            indicator.show(message: Self.reason(forRecording: error), tone: .warning)
             hideIndicator(after: 2.5)
             return false
         }
@@ -514,7 +493,7 @@ final class DictationController {
                     let seconds = Int(
                         ProcessInfo.processInfo.systemUptime - self.recordingStartedAt)
                     self.indicator.setStatus(
-                        "聽寫中 \(seconds / 60):\(String(format: "%02d", seconds % 60))"
+                        "\(seconds / 60):\(String(format: "%02d", seconds % 60))"
                             + "・再按一次結束・Esc 取消")
                 }
             }
@@ -598,7 +577,7 @@ final class DictationController {
 
         state = .thinking
         // The words stay on screen while the real answer is worked out.
-        indicator.setStatus("辨識中…")
+        indicator.setWorking("辨識中…")
 
         // The frontmost application is captured now, before any of our own windows could
         // change it, both for the per-app profile later and so insertion goes to the right
@@ -657,7 +636,7 @@ final class DictationController {
                 presentLastResult()
             }
         } catch {
-            indicator.show(message: "辨識失敗")
+            indicator.show(message: "辨識失敗", tone: .warning)
             hideIndicator(after: 3)
         }
     }
@@ -740,9 +719,20 @@ final class DictationController {
         return built
     }
 
+    /// Takes a notice away after it has been read.
+    ///
+    /// Only the notice it was asked about. A press made while "cancelled" is still showing
+    /// starts a recording in the same panel, and the timer left over from the notice must
+    /// not take that away half a second into the sentence; nor may an earlier notice's
+    /// timer cut a later notice short.
     private func hideIndicator(after seconds: Double) {
+        notices += 1
+        let mine = notices
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
-            self?.indicator.hide()
+            guard let self, self.notices == mine else { return }
+            guard self.state != .recording, self.state != .thinking else { return }
+            self.indicator.hide()
         }
     }
+    private var notices = 0
 }

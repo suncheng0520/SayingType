@@ -1483,3 +1483,106 @@ audio, letting a retry outlive its recording, letting it outlive the stop.
   left the headphones in their music mode. Backlog 18b.
 - A retry of a failed start is immediate and single. Whether headphones need longer was
   not measured.
+
+## 28. The interface in SwiftUI, and a microphone that stays put
+
+2026-12-18. Step 4 of the plan: the indicator, the result panel and a settings window, in
+SwiftUI. With it, the choice of microphone that section 27 left open.
+
+### A chosen microphone is read without `AVAudioEngine`
+
+Section 27 found the 19 seconds inside the aggregate device `AVAudioEngine` builds from the
+system's default output and input, with Bluetooth headphones as both. The plan was to point
+the engine's input unit at another device. That leaves the aggregate being built: it is
+made when the input node is first touched, before any device can be named.
+
+So a chosen device is not given to the engine at all. `DeviceRun` asks Core Audio for the
+device's own input stream, registers an IOProc on it, and resamples what arrives with the
+same `AudioResampler`. The system's default devices are not involved.
+
+Opening the microphone five times for 0.8 s each, same display microphone and same small
+program as section 27, both ways in one run:
+
+| | time for `start()` to return | captured | dropped |
+|---|---|---|---|
+| through `AVAudioEngine`, following the system | 0.60 to 0.68 s | 0.79 s | 0 |
+| straight from the device | 0.47 s, all five within 4 ms | 0.81 s | 0 |
+
+The unified log for the same run has Core Audio creating a `DefaultDeviceAggregate` for
+each engine run and none for the direct ones. That absence is the point, more than the
+0.15 s: nothing here wakes headphones or changes their mode.
+
+The choice is kept by the device's UID, with its name beside it so that a device that is
+not connected can still be named in the settings. Missing, it falls back to the system's
+input for that recording and is looked for again at the next. If the chosen device will
+not open, the same fallback, and the log says which happened. A device that changes its
+format or goes away mid-recording reports it the way the engine does, and `AudioRecorder`
+follows it as in section 27; it asks for the chosen device again each time.
+
+### A panel that was in the right place and had no size
+
+The first version sized each panel from its hosting view's `fittingSize`. Every screen had
+been drawn to a PNG by then and looked right. Shown in the real panel:
+
+| asked of | indicator with words | notice | result |
+|---|---|---|---|
+| the hosting view, `fittingSize` | 0 × 0 | 0 × 0 | 0 × 0 |
+| the hosting view, `intrinsicContentSize` | none | none | none |
+| `NSHostingController.sizeThatFits` | 440 × 67 | 280 × 44 | 420 × 122 |
+
+The panel's hosting view is told to install no sizing constraints, because left to itself
+it also tries to size the window. `fittingSize` is worked out from constraints, so with
+none it is zero. The drawings were made by a different hosting view with the default
+options, which is why they were right. The panel now asks SwiftUI through a hosting
+controller kept for the purpose.
+
+It was found by the test described next, a minute after the build with the fault had been
+installed. Had it not been, the first press of the key would have shown nothing at all.
+
+### Tested
+
+Without anything on screen, in every run: what `AppSettings` saves and restores and that
+each change is announced once (8 tests); the indicator's widths, the size a panel is
+given, the height of the level bars; what a result says for each outcome and how long it
+stays (8 tests). The recorder asks for the chosen device at the start and again after a
+change, and goes back to following the system when the choice is cleared; the choice
+resolves to a device, to the system, or to a named missing device (5 tests).
+
+Drawn to PNG when `SAYINGTYPE_SNAPSHOTS` names a folder: the indicator in nine states,
+the result in four, the settings window untroubled and with everything wrong at once,
+light and dark. Twenty-nine pictures. Looked at: the indicator in both appearances, the
+result in dark, the settings in light.
+
+On the real screen when `SAYINGTYPE_ONSCREEN` is set, each panel for about a second:
+
+- it is visible, as wide as its content, centred, 120 points above the bottom of the
+  screen the pointer is on;
+- the test process has no key window and is not active, and **the application that was in
+  front is still in front**;
+- the result panel is gone within 1.8 s of a result that reached the cursor.
+
+In the running app: opened a second time, it shows one window of 520 × 748 points, which
+is the settings window with its title bar. The log has no fault and there is no crash
+report. With the choice set to the display's microphone, the app was not asked to record:
+that needs the key.
+
+### Not done
+
+- **Nobody has seen it.** Sizes and positions are measured and drawings were looked at.
+  What the panels look like over a real window, with the blur behind them, was not: the
+  context the tests run in may not photograph the screen (`screencapture` answered `could
+  not create image from window`).
+- No button in the result panel has been clicked. It never becomes the key window, so its
+  hosting view accepts the first click; that is the reasoning, and it is untested.
+- The pointer resting on the result panel holding it open, likewise.
+- Dictation through the chosen microphone in the app, and the case all of this is for:
+  Bluetooth headphones on, display microphone chosen.
+- `start()` is still called on the main thread (backlog 18c). On the direct path it waits
+  for the first buffer, 0.47 s here and at most 2 s before it gives up.
+- The settings offer a fixed list of shortcuts, and a model that is downloading says so
+  without saying how far it has got (backlog 34a, 12).
+- At two of four launches today, one of them before any of this was written, AppKit logged
+  `It's not legal to call -layoutSubtreeIfNeeded on a view which is already being laid
+  out`, once, 11 ms after an update to the status item's scene. It did not happen under
+  the debugger, nor in a twenty-line program with only a status item and a menu. Nothing
+  visibly follows from it. Noted in case it stops being harmless.

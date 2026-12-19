@@ -1,0 +1,137 @@
+import Foundation
+import SayingTypeCore
+import SayingTypePlatform
+import Testing
+
+@testable import SayingTypeInterface
+
+/// A settings store of its own for each test, so nothing here reads or writes what the
+/// app keeps for the person running the tests.
+@MainActor
+private func scratchDefaults() -> UserDefaults {
+    let name = "dev.sayingtype.tests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: name)!
+    defaults.removePersistentDomain(forName: name)
+    return defaults
+}
+
+@MainActor
+private let offered = [
+    AppSettings.Model(name: "first", title: "First"),
+    AppSettings.Model(name: "second", title: "Second"),
+]
+
+@MainActor
+private func settings(_ defaults: UserDefaults) -> AppSettings {
+    AppSettings(defaults: defaults, models: offered, defaultModel: "first")
+}
+
+@Suite("Settings")
+@MainActor
+struct AppSettingsTests {
+
+    @Test("a first launch has the defaults")
+    func firstLaunch() {
+        let fresh = settings(scratchDefaults())
+        #expect(fresh.mode == .correct)
+        #expect(fresh.profile == "writing")
+        #expect(fresh.model == "first")
+        #expect(fresh.trigger == .holdRightCommand)
+        #expect(fresh.microphoneUID == nil)
+        #expect(fresh.showsResults)
+        #expect(fresh.showsLivePreview)
+    }
+
+    @Test("every setting survives a relaunch")
+    func survivesRelaunch() {
+        let defaults = scratchDefaults()
+        let before = settings(defaults)
+        let chord = Trigger.chord(PushToTalkHotkey.Shortcut(keyCode: 96, modifiers: 0))
+        before.mode = .raw
+        before.profile = "coding"
+        before.model = "second"
+        before.trigger = chord
+        before.showsResults = false
+        before.showsLivePreview = false
+        before.chooseMicrophone(
+            InputDevice(deviceID: 7, uid: "a-microphone", name: "A Microphone", transport: .usb))
+
+        let after = settings(defaults)
+        #expect(after.mode == .raw)
+        #expect(after.profile == "coding")
+        #expect(after.model == "second")
+        #expect(after.trigger == chord)
+        #expect(!after.showsResults)
+        #expect(!after.showsLivePreview)
+        #expect(after.microphoneUID == "a-microphone")
+        #expect(after.microphoneName == "A Microphone")
+    }
+
+    @Test("a stored model that is no longer offered gives way to the default")
+    func droppedModel() {
+        let defaults = scratchDefaults()
+        defaults.set("withdrawn", forKey: "model.name")
+        #expect(settings(defaults).model == "first")
+    }
+
+    @Test("a stored mode that is not offered gives way to Correct")
+    func polishIsNotOffered() {
+        let defaults = scratchDefaults()
+        defaults.set("polish", forKey: "mode")
+        #expect(settings(defaults).mode == .correct)
+        defaults.set("nonsense", forKey: "mode")
+        #expect(settings(defaults).mode == .correct)
+    }
+
+    @Test("a stored profile that does not exist gives way to writing")
+    func unknownProfile() {
+        let defaults = scratchDefaults()
+        defaults.set("poetry", forKey: "profile")
+        #expect(settings(defaults).profile == "writing")
+    }
+
+    /// An earlier build stored the fallback chord without anybody having chosen it.
+    @Test("a chord nobody chose is not a choice")
+    func chordWithoutAKind() {
+        let defaults = scratchDefaults()
+        defaults.set(49, forKey: "shortcut.keyCode")
+        defaults.set(2048, forKey: "shortcut.modifiers")
+        #expect(settings(defaults).trigger == .holdRightCommand)
+    }
+
+    @Test("going back to the system's microphone forgets the chosen one")
+    func followsTheSystemAgain() {
+        let defaults = scratchDefaults()
+        let chosen = settings(defaults)
+        chosen.chooseMicrophone(
+            InputDevice(deviceID: 7, uid: "a-microphone", name: "A Microphone", transport: .usb))
+        chosen.chooseMicrophone(nil)
+
+        #expect(chosen.microphoneUID == nil)
+        #expect(chosen.microphoneName == nil)
+        #expect(settings(defaults).microphoneUID == nil)
+        #expect(defaults.object(forKey: "microphone.uid") == nil)
+    }
+
+    @Test("a change is announced once, and setting the same value is not a change")
+    func announcesChanges() {
+        let changing = settings(scratchDefaults())
+        var heard: [AppSettings.Change] = []
+        changing.onChange = { heard.append($0) }
+        let microphone = InputDevice(
+            deviceID: 7, uid: "a-microphone", name: "A Microphone", transport: .usb)
+
+        changing.model = "second"
+        changing.model = "second"
+        changing.mode = .raw
+        changing.mode = .raw
+        changing.profile = "chat"
+        changing.trigger = .holdRightCommand
+        changing.chooseMicrophone(microphone)
+        changing.chooseMicrophone(microphone)
+        changing.showsLivePreview = false
+        changing.showsResults = true
+
+        #expect(heard == [.model, .mode, .profile, .microphone, .display])
+    }
+}

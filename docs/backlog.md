@@ -101,7 +101,7 @@ OpenAI's large-v3-turbo, unquantised, on one person's real voice. Section 24.
 **13a. Qwen3-ASR engine** `area:asr` **done**
 `Qwen3ASREngine`, on mlx-swift, the dependency approved on 2026-12-16. The same accuracy as
 the default Whisper on the 25 recordings and a quarter of the wait, 0.23 s. Offered in the
-Model menu and as `--model qwen3-asr`; not the default. Section 25.
+settings and as `--model qwen3-asr`; not the default. Section 25.
 
 **13e. Which engine should be the default** `area:asr` `kind:decision`
 Qwen3-ASR is four times quicker and no less accurate on one voice. Before it replaces
@@ -170,7 +170,7 @@ because they prompt for a password.
 
 **17. Global push-to-talk** `area:app` **done, untested on hardware**
 Carbon `RegisterEventHotKey`, which delivers both edges, works under any frontmost
-application and needs no permission. Offered in the menu as toggles; the default trigger is
+application and needs no permission. Offered in the settings as toggles; the default trigger is
 now 17a. Key repeat is
 suppressed so a held key cannot start a second recording.
 
@@ -204,11 +204,15 @@ mid-recording, and is tested with a scripted device (13 tests); the app says a r
 did not start and forgets it. `docs/measurements.md` section 27. No headphones were
 connected when this was written, so the original case has not been repeated.
 
-**18b. Choosing the microphone** `area:app`
+**18b. Choosing the microphone** `area:app` **done, not tried with headphones on**
 The system's input is whatever connected last, and headphones in call mode are a poor
 microphone that takes seconds to wake and lowers the quality of whatever is playing through
-them. A choice in the settings, defaulting to the system's, set on the engine's input unit
-with `kAudioOutputUnitProperty_CurrentDevice`. Belongs with the settings window.
+them. The settings now offer every input device, kept by its Core Audio UID, defaulting to
+the system's. It was not done by pointing `AVAudioEngine` at the device, as first planned:
+the engine goes on building an aggregate of the system's default devices, which is the
+slow part. `DeviceRun` reads the chosen device from Core Audio directly, and the log shows
+no aggregate being made. 0.47 s to open, against 0.6 s or more. A chosen device that is missing
+falls back to the system's. `docs/measurements.md` section 28.
 
 **18c. Opening the microphone off the main thread** `area:app`
 `AudioRecorder.start()` is called on the main thread and returns when the device is
@@ -230,10 +234,13 @@ delay, and skipping the restore if something else wrote to the clipboard meanwhi
 password fields, and treats an element that will not report its role as secure rather than
 as safe.
 
-**21. Recording indicator** `area:app` **done, untested on hardware**
+**21. Recording indicator** `area:app` **done, checked on screen, not yet seen by a person**
 A non-activating `NSPanel` that returns false from `canBecomeKey`, ignores mouse events and
 floats below the menu bar. All three together are what keep it from taking focus, which
-would move the insertion point away from the application the user was typing into.
+would move the insertion point away from the application the user was typing into. Redrawn
+in SwiftUI on 2026-12-18 (item 34): level bars, the words as they are said, a spinner while
+the answer is worked out, and notices with a tone. `OnScreenTests` shows the real panel and
+checks that the application in front stays in front.
 
 **22. End-to-end in Cursor** `area:app` **needs a human**
 Hold the key, speak, release, corrected Traditional Chinese appears at the cursor. Every
@@ -303,12 +310,19 @@ SayingType. Modules, command and bundle renamed. The bundle identifier
 `dev.sayingtype.SayingType` is still a placeholder and should be settled before anyone else
 builds the app, because TCC grants are keyed to it.
 
-**34. Move the interface to SwiftUI** `area:app`
-Decided, and unblocked on 2026-12-16: Xcode 27.3 is installed and `@State` compiles. The
-menu-bar shell is still AppKit. The trigger landed first, in platform code that does not care
-which interface framework sits above it, so this is the indicator and a settings window. The
-indicator has to stay in a non-activating panel, or showing it takes the insertion point
-away from the application being typed into.
+**34. Move the interface to SwiftUI** `area:app` **done, not yet seen by a person**
+Done 2026-12-18, in a new target, `SayingTypeInterface`: the indicator, the result panel
+and a settings window, all SwiftUI inside AppKit windows. `AppSettings` holds every choice
+and saves it; the menu shrank to what is wanted in passing. The indicator is still in a
+non-activating panel, or showing it would take the insertion point away from the
+application being typed into. Every screen can be drawn to a PNG and the real panels shown
+and checked, both from the tests. `docs/measurements.md` section 28.
+
+**34a. What the settings window does not have** `area:app`
+A way to record a shortcut of one's own: the chords offered are a fixed list. Progress
+while a model downloads (item 12): the status line says it is downloading and no more. The
+history as a window. Launching at login. Polish mode, which is not offered because it is
+not built.
 
 **35. Retire the SwiftPM toolchain workaround** `area:ci` **done**
 Done 2026-12-16 with Xcode 27.3. `swift build` works unaided, so `Scripts/env.sh`,
