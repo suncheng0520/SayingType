@@ -307,3 +307,103 @@ struct AnnotatedTextTests {
         #expect(Layer.llm < Layer.dictionary)
     }
 }
+
+@Suite("Text that was taken out")
+struct RemovalRecordTests {
+
+    @Test("leaves a record with nothing in it, and the recognised text can still be had")
+    func recorded() throws {
+        var text = AnnotatedText(raw: "好，嗯，走吧")
+        try text.replace(2..<4, with: "", edit: ruleEdit("drop"))
+        #expect(text.rendered == "好，走吧")
+        #expect(text.original == "好，嗯，走吧")
+        #expect(text.count == 4)
+        #expect(text.segments.map(\.text) == ["好，", "", "走吧"])
+        #expect(text.segments.map(\.isRemoval) == [false, true, false])
+        #expect(text.segments.filter(\.isChange).map { $0.edit?.original } == ["嗯，"])
+
+        // Tidying up does not close the gap over the record, and it survives being stored.
+        text.coalesce()
+        #expect(text.segments.count == 3)
+        let decoded = try JSONDecoder().decode(
+            AnnotatedText.self, from: JSONEncoder().encode(text))
+        #expect(decoded == text)
+    }
+
+    @Test("is nobody's neighbour: what stands either side of the gap sees the other")
+    func notANeighbour() throws {
+        var text = AnnotatedText(raw: "好嗯走")
+        try text.replace(1..<2, with: "", edit: ruleEdit("drop"))
+        #expect(text.neighbours(of: 0..<1).after?.text == "走")
+        #expect(text.neighbours(of: 1..<2).before?.text == "好")
+        #expect(text.segmentIndex(at: 1) == 2)
+    }
+
+    @Test("something written where it was keeps the record")
+    func insertionAtTheGap() throws {
+        var text = AnnotatedText(raw: "好嗯走")
+        try text.replace(1..<2, with: "", edit: ruleEdit("drop"))
+        try text.replace(1..<1, with: "，", edit: ruleEdit("comma"))
+        #expect(text.rendered == "好，走")
+        #expect(text.original == "好嗯走")
+        #expect(text.segments.filter(\.isRemoval).map { $0.edit?.original } == ["嗯"])
+    }
+
+    @Test("a later edit across the gap takes what was removed into its own origin")
+    func replacementAcrossTheGap() throws {
+        var text = AnnotatedText(raw: "明天嗯在見")
+        try text.replace(2..<3, with: "", edit: ruleEdit("drop"))
+        try text.replace(1..<3, with: "日再", edit: ruleEdit("word"))
+        #expect(text.rendered == "明日再見")
+        #expect(text.original == "明天嗯在見")
+        #expect(text.segments.filter(\.isChange).map { $0.edit?.original } == ["天嗯在"])
+        #expect(text.segments.filter(\.isRemoval).isEmpty)
+    }
+
+    @Test("a later edit that begins or ends at the gap leaves the record as it is")
+    func replacementBesideTheGap() throws {
+        var after = AnnotatedText(raw: "明天嗯在見")
+        try after.replace(2..<3, with: "", edit: ruleEdit("drop"))
+        try after.replace(2..<3, with: "再", edit: ruleEdit("word"))
+        #expect(after.rendered == "明天再見")
+        #expect(after.original == "明天嗯在見")
+        #expect(after.segments.filter(\.isChange).map { $0.edit?.original } == ["嗯", "在"])
+
+        var before = AnnotatedText(raw: "明天嗯在見")
+        try before.replace(2..<3, with: "", edit: ruleEdit("drop"))
+        try before.replace(1..<2, with: "日", edit: ruleEdit("word"))
+        #expect(before.rendered == "明日在見")
+        #expect(before.original == "明天嗯在見")
+        #expect(before.segments.filter(\.isChange).map { $0.edit?.original } == ["天", "嗯"])
+    }
+
+    @Test("a lower layer may write across a gap a higher one left: nothing is there to protect")
+    func nothingToProtect() throws {
+        var text = AnnotatedText(raw: "甲乙丙丁")
+        try text.replace(1..<2, with: "", edit: dictionaryEdit("books"))
+        try text.replace(0..<2, with: "戊", edit: ruleEdit("word"))
+        #expect(text.rendered == "戊丁")
+        #expect(text.original == "甲乙丙丁")
+    }
+
+    @Test("taking out what an earlier edit put in leaves no record: nothing heard was removed")
+    func removingAnInsertion() throws {
+        var text = AnnotatedText(raw: "用AI")
+        try text.replace(1..<1, with: " ", edit: ruleEdit("space"))
+        try text.replace(1..<2, with: "", edit: ruleEdit("unspace"))
+        #expect(text.rendered == "用AI")
+        #expect(text.original == "用AI")
+        #expect(text.segments.filter(\.isChange).isEmpty)
+    }
+
+    @Test("everything can be taken out, and something written where it was")
+    func everythingRemoved() throws {
+        var text = AnnotatedText(raw: "嗯")
+        try text.replace(0..<1, with: "", edit: ruleEdit("drop"))
+        #expect(text.rendered.isEmpty)
+        #expect(text.original == "嗯")
+        try text.replace(0..<0, with: "好", edit: ruleEdit("add"))
+        #expect(text.rendered == "好")
+        #expect(text.original == "嗯")
+    }
+}

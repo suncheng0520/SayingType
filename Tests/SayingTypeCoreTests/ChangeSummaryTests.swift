@@ -38,6 +38,16 @@ struct ChangeSummaryTests {
         #expect(summary.suggestions.isEmpty)
     }
 
+    @Test("a space taken out is counted with the spaces put in, and what was heard is kept")
+    func removedSpacesAreCounted() throws {
+        let result = try pipeline().run("你好 ，世界  和平")
+        #expect(result.rendered == "你好，世界 和平")
+        #expect(result.original == "你好 ，世界  和平")
+        let summary = ChangeSummary(result)
+        #expect(summary.changes.isEmpty)
+        #expect(summary.routine == [.spacing: 2])
+    }
+
     @Test("what is done the same way in every sentence is counted and not listed")
     func routineIsCounted() throws {
         // As an engine that writes Simplified returns it, half-width comma and all.

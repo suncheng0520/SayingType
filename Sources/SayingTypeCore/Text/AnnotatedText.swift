@@ -39,6 +39,11 @@ public struct Segment: Sendable, Codable, Hashable {
         guard let edit else { return text }
         return continuesPrevious ? "" : edit.original
     }
+
+    /// Whether this is the record of text that was taken out: nothing now, something
+    /// before. It has no place in `rendered` and no neighbours, and exists so that what was
+    /// removed can be shown and put back.
+    public var isRemoval: Bool { text.isEmpty && !originalText.isEmpty }
 }
 
 /// An edit the system declined to apply, offered to the user instead.
@@ -170,7 +175,10 @@ public struct AnnotatedText: Sendable, Codable, Hashable {
 
             // A pure insertion lands on a boundary inside or at the end of this segment.
             if offsets.isEmpty {
-                guard insertedIndex == nil, offsets.lowerBound >= start, offsets.lowerBound <= end
+                // Not on the record of something removed, which has no inside and no end;
+                // taking the insertion here would drop the record.
+                guard insertedIndex == nil, !chars.isEmpty, offsets.lowerBound >= start,
+                    offsets.lowerBound <= end
                 else {
                     rebuilt.append(segment)
                     continue
@@ -222,7 +230,10 @@ public struct AnnotatedText: Sendable, Codable, Hashable {
             let localLower = max(offsets.lowerBound, start) - start
             let localUpper = min(offsets.upperBound, end) - start
 
-            if let existing = segment.edit, existing.layer > edit.layer {
+            // The record of something removed has no text to protect. Lying strictly inside
+            // the range, it is taken up below like any run consumed whole, and what it
+            // removed joins the origin of the new edit in its place.
+            if !chars.isEmpty, let existing = segment.edit, existing.layer > edit.layer {
                 throw EditError.protectedSpan(
                     attempted: edit.layer,
                     protectedBy: existing.layer,
@@ -277,7 +288,12 @@ public struct AnnotatedText: Sendable, Codable, Hashable {
             rebuilt[index].edit?.original = covered
         }
 
-        segments = rebuilt.filter { !$0.text.isEmpty }
+        // A run with no text is kept when it is the record of something removed: an
+        // edit whose origin is what is no longer there. It used to be dropped with every
+        // other empty run, and a rule that took a word out left nothing to show for it:
+        // `--explain` said nothing had changed, and `original` no longer gave back what
+        // was recognised.
+        segments = rebuilt.filter { !$0.text.isEmpty || $0.isRemoval }
     }
 
     /// Records an edit the system is not confident enough to apply.
