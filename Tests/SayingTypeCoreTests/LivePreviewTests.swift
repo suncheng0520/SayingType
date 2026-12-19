@@ -191,9 +191,85 @@ struct LivePreviewTests {
         // The cut is in the pause, so the two halves the engine saw add up to the whole.
         #expect((5000...5400).contains(preview.settledCount))
         #expect(await engine.asked == [preview.settledCount, 12_000 - preview.settledCount])
-        // The settled part keeps its full stop: a pause is where a sentence ends.
-        #expect(preview.settledText == "前半。")
-        #expect(text == "前半。後半")
+        // The full stop is the engine closing what it was given, and says nothing. With
+        // no earlier attempt to go by, a pause is written as a comma.
+        #expect(preview.settledText == "前半，")
+        #expect(text == "前半，後半")
+    }
+
+    // MARK: - Where two pieces meet
+
+    /// Ten seconds heard whole, then twelve, of which the first five are settled.
+    private func settling(
+        whole: String, piece: String, rest: String
+    ) async throws -> String? {
+        let engine = ScriptedEngine { _, attempt in [whole, piece, rest][attempt - 1] }
+        var preview = LivePreview(pace: pace)
+        let context = RecognitionContext()
+        let recording = sound(12, quietFrom: 5)
+        _ = try await preview.advance(
+            unsettled: Array(recording[..<10_000]), engine: engine, context: context)
+        #expect(preview.settledCount == 0)
+        return try await preview.advance(unsettled: recording, engine: engine, context: context)
+    }
+
+    @Test("a pause in the middle of a sentence does not become a full stop")
+    func pauseInASentence() async throws {
+        // The person stopped to think after 的時候. Heard whole, it is one sentence.
+        let text = try await settling(
+            whole: "這本書，我昨天讀的時候想到一件事。",
+            piece: "這本書，我昨天讀的時候。",
+            rest: "想到一件事，後來就忘了。")
+        #expect(text == "這本書，我昨天讀的時候想到一件事，後來就忘了")
+    }
+
+    @Test("the mark at the join is the one the engine wrote when it heard both sides")
+    func markFromTheWhole() async throws {
+        #expect(
+            try await settling(
+                whole: "我昨天讀了奧德賽，今天讀鼠疫。", piece: "我昨天讀了奧德賽。", rest: "今天讀鼠疫。")
+                == "我昨天讀了奧德賽，今天讀鼠疫")
+        #expect(
+            try await settling(
+                whole: "我昨天讀了奧德賽。今天讀。", piece: "我昨天讀了奧德賽。", rest: "今天讀鼠疫跟異鄉人。")
+                == "我昨天讀了奧德賽。今天讀鼠疫跟異鄉人")
+    }
+
+    @Test(
+        "the place is found by the piece's last words, though the two attempts differ",
+        arguments: [
+            // Agreeing throughout, and running straight on.
+            ("我想這本書。", "我想這本書明天再讀。", "我想這本書"),
+            // An earlier word heard differently.
+            ("我決得這本書。", "我覺得這本書，明天再讀。", "我決得這本書，"),
+            // A word more in one than in the other.
+            ("嗯我覺得這本書。", "我覺得這本書。明天再讀。", "嗯我覺得這本書。"),
+            // Nothing said since: the earlier attempt closed it too.
+            ("明天再讀一次。", "明天再讀一次。", "明天再讀一次。"),
+            // An opening bracket belongs to what follows.
+            ("我昨天讀。", "我昨天讀《奧德賽》。", "我昨天讀"),
+            // Not the same words at all, so nothing to go by.
+            ("完全不一樣的話。", "我覺得這本書明天再讀。", "完全不一樣的話，"),
+            ("", "我覺得。", ""),
+            ("前半。", "", "前半，"),
+            ("the first part.", "the first part and the second.", "the first part"),
+            ("the first part.", "something else entirely.", "the first part,"),
+            // Not a full stop, so it was heard and it stays.
+            ("真的嗎？", "真的嗎我不知道。", "真的嗎？"),
+            ("然後……", "然後我就走了。", "然後……"),
+        ])
+    func joins(piece: String, earlier: String, settled: String) {
+        #expect(LivePreview.settled(piece, within: earlier) == settled)
+    }
+
+    @Test("a repeated phrase is matched where the piece ends, not where it first occurs")
+    func repeatedWords() {
+        // 這本書的結尾 is said twice; the piece ends at the second.
+        let earlier = "這本書的結尾，我說這本書的結尾我想再讀一次。"
+        #expect(
+            LivePreview.settled("這本書的結尾，我說這本書的結尾。", within: earlier)
+                == "這本書的結尾，我說這本書的結尾")
+        #expect(LivePreview.settled("這本書的結尾。", within: earlier) == "這本書的結尾，")
     }
 
     @Test("what was settled is not decoded again")
@@ -211,7 +287,7 @@ struct LivePreviewTests {
         let text = try await preview.advance(
             unsettled: Array(recording[settled...]), engine: engine, context: context)
         #expect(preview.settledCount == settled)
-        #expect(text == "前半。\(14_000 - settled)")
+        #expect(text == "前半，\(14_000 - settled)")
         #expect(await engine.asked.last == 14_000 - settled)
     }
 
@@ -259,7 +335,7 @@ struct LivePreviewTests {
         var preview = LivePreview(pace: pace, language: "en")
         let text = try await preview.advance(
             unsettled: sound(12, quietFrom: 5), engine: engine, context: RecognitionContext())
-        #expect(text == "first part. second part")
+        #expect(text == "first part, second part")
     }
 
     @Test(

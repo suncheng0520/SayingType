@@ -2129,3 +2129,71 @@ changed.
 - OpenCC's other tables are not used. `TWPhrases` changes words (软件 to 軟體), which
   is rewriting what was said; `STCharacters` would replace the system's choice for every
   single character, and nothing measured asks for that.
+
+---
+
+## 34. A pause while speaking
+
+2026-12-19. Reported by the person using the app: when they stop to think in the middle
+of a sentence, what comes out is not one sentence, and the comma is gone.
+
+### Where it was
+
+Not in what is typed. In the preview (section 26). Past ten seconds the preview settles
+the beginning: it decodes the recording up to a quiet moment one last time and keeps
+that text. The quiet moment is, more often than not, where the person stopped to think.
+And an engine given a stretch of sound closes it with a full stop, whatever it is, so
+the settled text ended in one. The preview drops that full stop from the end of what it
+shows, for exactly this reason, and did not drop it from what it settled. A test said
+why not: "a pause is where a sentence ends".
+
+Five of the bench recordings run together into one, with a two-second pause inside each
+sentence, through `sayingtype live` with Qwen3-ASR. The last preview had ten full stops,
+six of them in the middle of sentences, of the shape 我昨天讀。這本書的時候。想到一件事
+(not the words that were said, which are the person's own). What was typed after
+release had five, all at the ends of sentences.
+
+### What was done
+
+The full stop of a settled piece is no longer taken from the piece. It is taken from
+the attempt before, which heard at least two and a half seconds past that point: the
+last few characters of the piece are found in that earlier text, near where they are
+expected, and whatever follows them there is what is written, a comma, a full stop or
+nothing. The two attempts often differ in a word, so only the ending is looked for.
+When it cannot be found, a comma: a comma where a sentence ended is a small thing.
+
+The same recording afterwards: no full stop in the middle of a sentence. The last
+preview is punctuated as what was typed, but for two commas in its final sentence, the
+part still being decoded. A second recording, with pauses of a second and a half, had
+one such full stop before and none after. The preview was typically 0.32 s and 0.37 s
+behind on the two before, and 0.31 s and 0.34 s after; nothing more is decoded.
+
+### What was looked at on the way
+
+Whether a pause changes what is *typed*. The 25 bench recordings with a pause of one,
+two and four seconds put in at the quietest moment inside each, as noise at the level
+of the room, and five run together with pauses between and inside.
+
+| | full stops, no pause / 1 s / 2 s / 4 s | commas | no mark at all |
+|---|---|---|---|
+| Qwen3-ASR | 24 / 24 / 24 / 24 | 27 / 29 / 29 / 26 | 0 / 0 / 0 / 0 |
+| Whisper | 26 / 30 / 30 / 30 | 16 / 14 / 13 / 12 | 0 / 1 / 2 / 3 |
+
+Qwen3-ASR, which is what this person's app is set to, punctuates the same with a pause
+as without, and lost no text in any of 100 recordings. Whisper turns a pause into a
+full stop, loses its commas, and in three of 25 at four seconds wrote no punctuation at
+all. **In two of the 25 long recordings, of 40 s each, Whisper lost a third or more of
+what was said**, the end of it. That is the default engine dropping text, and it is
+backlog 18e. It has not been looked into.
+
+One thing about the method. The first pauses were made by playing the quietest fifth of
+a second of each recording forwards and backwards. Both engines heard that as a syllable
+said over and over, and wrote 謝謝啊 five times and sixty. A stretch that short,
+repeated, is not silence, and those results were thrown away.
+
+### What is not done
+
+- A recording over a minute is cut at quiet moments for the *final* text too, by
+  `AudioSplitting`, and each piece's full stop is kept. The same fault, in what is
+  typed, for a dictation longer than any yet made. Backlog 18f.
+- Not seen by the person: this was measured from recordings with pauses put in.
