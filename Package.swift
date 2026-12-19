@@ -29,9 +29,13 @@ let package = Package(
     targets: [
         // Pure text pipeline. No AppKit, no AVFoundation, no WhisperKit.
         // Everything here must run under `swift test` with no audio, no GUI and no permissions.
+        // The one resource is data, not code: OpenCC's table of Simplified phrases and the
+        // Traditional each is written as, unmodified, with its licence beside it. Copied as
+        // a folder, so the files keep their names and nothing is processed.
         .target(
             name: "SayingTypeCore",
-            dependencies: [.product(name: "Yams", package: "Yams")]
+            dependencies: [.product(name: "Yams", package: "Yams")],
+            resources: [.copy("Resources/opencc")]
         ),
         // The system's own recogniser, through the Speech framework. No model to download.
         .target(

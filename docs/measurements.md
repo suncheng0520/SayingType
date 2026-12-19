@@ -1845,3 +1845,287 @@ here asks for one, and the half second is one constant, `ModifierHoldPolicy.defa
 - Loudspeakers other than one display's. Through headphones the microphone does not
   hear the sound at all.
 - Whether the light, coming on for a shortcut, is something the person minds.
+
+## 31. Script conversion that leaves Traditional text alone
+
+2026-12-19. Step 6, backlog 27b. Section 22 found the fault and stopped, because the
+choice of rule depended on how often an engine writes Simplified at all, and that needed
+a person's recordings. There are 25 now.
+
+### What each engine writes
+
+What each engine heard was kept before anything was done to it, and every character the
+conversion then changed was checked against the sentence that had been read aloud.
+
+| | characters heard | changed by conversion | right | wrong |
+|---|---|---|---|---|
+| Whisper, large-v3-turbo | 570 | 3 | 0 | 3 |
+| Qwen3-ASR | 595 | 137, in 24 of 25 sentences | 133 | 4 |
+
+The two engines are opposite cases. Whisper, with its style sentence, wrote no Simplified
+character at all, so everything conversion did to its text was damage: 沉 to 沈, 干 to 乾
+in 干擾, 了 to 瞭 in 了解. Qwen3-ASR writes Simplified throughout, and conversion is what
+makes its text usable; its four wrong changes were 沉, 了, and 布 to 佈 twice. Neither
+"always convert" nor "never convert" is an answer.
+
+### Why ICU does it
+
+ICU's rules were read out of the system library to see what fires (`utrans_toRules`; for
+analysis only, nothing is copied from them). 3,848 rules: 2,884 for one character, and
+the rest phrases. Two facts explain everything in section 22.
+
+- **Its phrase rules are keyed on Simplified neighbours.** 干扰 is a rule and becomes 干擾.
+  干擾, with its 擾 already Traditional, matches no rule and falls to the default for 干
+  alone, which is 乾. A word an engine has already written correctly is exactly the word
+  the rules cannot see.
+- **44 of the 5,401 characters Taiwan uses most are converted when they stand alone**: 干,
+  后, 么, 几, 斗, 云, 舍, 征, 采, 范, 杰, 挽, 喂 and the rest. Each is a word in Taiwan.
+  And 393 phrase rules change text that has no Simplified-only character in it: 了解 to
+  瞭解, 公布 to 公佈, 家具 to 傢具, 相片 to 像片, 核算 to 覈算.
+
+726 everyday words were written the way Taiwan writes them, each built on such a
+character, and put through the conversion. 128 came back changed: 輓回, 徬彿, 淋灕, 天後,
+欄桿, 遠徵, 風採, 蝨目魚, 傢具, 像片. Two rules run the wrong way and write Simplified
+(剃髮 to 剃发).
+
+### What was changed
+
+`ScriptNormalizer` still asks ICU, and then decides which of its changes to make.
+
+1. **The text is asked which script it is in.** A character the opposite conversion would
+   change exists only in Traditional. A character ICU converts alone, and that is not
+   among Big5's 5,401 common characters, exists only in Simplified. A clause with at
+   least two more of the first kind than the second is Traditional, and in it only
+   Simplified-only characters are converted. A clause that says less goes with the whole
+   text, where any majority decides, and a text that says nothing is taken for
+   Simplified. One stray character is not enough to turn a clause, because a stray
+   Simplified character in a Traditional sentence is what has actually been seen.
+2. **A Traditional character is never rewritten.**
+3. **`ConversionGuards` objects to what Taiwan does not write**: eight changes of one
+   character (沉 to 沈, 了 to 瞭, 布 to 佈, 岩 to 巖, 彷 to 徬 never; 挽 to 輓, 漓 to 灕 and
+   舍 to 捨 only inside listed words), fourteen words (家具, 相片, 核算, 胡同, 辟邪,
+   山岳, 疏鬆, 老么, 佣金, 欄杆, 斗笠, 煙斗, 斗篷, 筋斗), and 喂 where it is a clause by
+   itself, which is someone being called and not something being fed. A guard can only
+   stop a change. Every character of the result is the one given or the one ICU offered,
+   and a test says so.
+
+Entries were dropped where the same characters can meet across a word boundary with the
+other meaning, because nothing here knows where words end: 天后, 影后 and 歌后 (三天后,
+看完電影后), 文采 (本文采用), 斗六 and 斗大 (奮鬥六年), 么女 and 么弟 (什么女生), 夸克 and
+夸父 (自夸克服). Surnames are not guarded: 范, 于, 朴 and 杰 are converted as the words
+they also are, and a name belongs in the dictionary, whose terms conversion cannot touch.
+The dictionary now indexes each term under every spelling conversion can leave it in
+(`spellings(of:)`), since that depends on the sentence around it.
+
+### After
+
+The same engine output, converted again. The engines were run a second time and heard
+exactly what they heard the first, so the difference is the conversion's alone.
+
+| | changed | right | wrong | recognised | typed | 
+|---|---|---|---|---|---|
+| Whisper | 0 | | 0 | 16.4% to 15.8% | 15.8% to 15.0% |
+| Qwen3-ASR | 133 | 133 | 0 | 17.2% to 16.6% | 16.4% to 15.6% |
+
+Two characters in the 25 sentences still differ from the reference in script alone, and
+both are an engine's own choice among Taiwan's spellings, left as written: 台北 where the
+sentence had 臺北, and a 公佈 that Whisper itself wrote.
+
+The word list, 714 words once duplicates, names of living people and one Simplified
+spelling were taken out, is `Tests/Fixtures/script/taiwan-words.txt`:
+
+| the word was written | wrong before | wrong now |
+|---|---|---|
+| in Traditional, inside a Traditional sentence | 123 | 0 |
+| in Traditional, alone, with nothing to tell the script by | 123 | 38 |
+| in Simplified, alone | 161 | 99 |
+| in Simplified, inside a Simplified sentence | 161 | 100 |
+
+640 characters take 0.8 ms, against 0.1 ms for ICU alone.
+
+### What is not fixed
+
+The last row is what someone using Qwen3-ASR still gets, and it is three different things.
+
+- **52 words ICU has no rule for.** A Simplified 复 is 復 or 複, and ICU writes 重復 for
+  重复, 農歷 for 农历, 泡面 for 泡面, 兩只 for 两只, 乾嘛 for 干嘛. Nothing that only stops
+  changes can repair these; it needs a table of phrases. OpenCC's is Apache-2.0 and has
+  about fifty thousand. That is a dependency, and so a decision: backlog 27e.
+- **34 defaults that could not be guarded safely**: 天后, 夸克, 文采, 遠征, the surnames.
+  They need to know where words end.
+- **14 where ICU's spelling is also Taiwan's**: 佔領, 慾望, 藉口, 兇手, 夥伴. Not errors.
+
+And one thing is given up. Where an engine writing Traditional chooses a spelling shared
+with Simplified, conversion used to move it to the other one, and now leaves it: Whisper
+wrote 周末 in a synthesised sentence, and it stays 周末 where it used to become 週末. The
+same rule that stops 了解 becoming 瞭解 stops that. A dictionary entry moves it back for
+anyone who minds.
+
+Not measured: a second voice; Whisper changing script in the middle of a long dictation,
+which the clause rule is there for and which has not been seen; ICU's rules in another
+release of the system. The guards name ICU's output, so a release that changes its rules
+could leave one idle, and the tests that convert Simplified sentences would say so.
+
+## 32. English inside Chinese
+
+2026-12-19. Asked by the person using the app: does a sentence with English words in it
+come out right?
+
+### The text pipeline
+
+Twelve mixed sentences through `sayingtype correct` under each profile. Nothing was
+damaged. English words keep their spelling and their capitals; a comma between two
+English words stays a comma and one before Chinese becomes ，; the point in 3.5 and in a
+file name is left; script conversion converts the Chinese around English and not the
+English; a dictionary term is found whatever its capitals.
+
+Two things it does not do:
+
+- **It does not put spaces between Chinese and English, or take them out.** The spacing
+  is the engine's: Qwen3-ASR writes `去 university 上課`, Whisper `去University上課`.
+  Whether to make that uniform is a matter of taste and is the user's: backlog 27g.
+- **A term is not found when its spacing differs.** A name written in camel case in the
+  dictionary, with no alias, was heard as two words (`Whisper Kit` for `WhisperKit` is
+  the shape of it) and left that way. `CLAUDE.md` said Latin terms match whatever their
+  spacing; they match whatever their capitals, and a different spacing has to be listed
+  as an alias. Backlog 27f.
+
+### The engines, on a person's recordings
+
+Eight of the 25 bench sentences have English in them: twelve terms, product names and
+programming words.
+
+| | mixed sentences | Chinese only | English terms heard |
+|---|---|---|---|
+| Whisper | 11.7% | 17.2% | 8 of 12 |
+| Qwen3-ASR | 15.2% | 15.9% | 7 of 12 |
+
+Characters wrong after the dictionary, capitals and spacing not counted. Mixing English
+in does not make a sentence worse for either engine. The terms that were missed were
+missed in three ways: as another English word that sounds like it (four times across
+the two engines), as Chinese characters (four, three of them Qwen3-ASR's), and as
+nonsense (once). Both engines split the same two camel-case names into two words, which
+is the dictionary matter above and is counted as heard.
+
+### The engines, on synthesised sentences
+
+Eight invented sentences with nineteen everyday English words (university, deadline,
+meeting, email, schedule), spoken by a system voice.
+
+| | words right | |
+|---|---|---|
+| Whisper | 17 of 19 | wrote 咖啡 for coffee, and Chinese characters for typo; capitalised eight words that had been written small |
+| Qwen3-ASR | 19 of 19 | wrote one as two words |
+
+Whisper translating a word is the engine rewriting what was said, and nothing after it
+can know. It happened once in nineteen.
+
+Not measured: a person saying these everyday words, since the bench sentences have
+technical terms and no others; longer stretches of English; English with numbers in it.
+
+---
+
+## 33. A table of phrases for Simplified text
+
+2026-12-19. Backlog 27e, which the user said to try. Section 31 left one thing undone:
+where ICU has no rule for a word, a Simplified character gets ICU's one spelling for it,
+and 重复 comes out 重復.
+
+### What was added
+
+OpenCC's `STPhrases.txt` and `TWVariants.txt`, from its tag `ver.1.4.2` (commit
+`025f371d`), unmodified, as a resource of the core: 49,238 Simplified phrases with the
+Traditional each is written as, and 39 characters of OpenCC's own standard with the one
+Taiwan writes (裏 and 裡). One megabyte. No code of OpenCC's: `PhraseTable` reads the
+two files and finds phrases the way OpenCC does, the longest first from the left. It
+loads in about 50 ms, once.
+
+It is a resource and not a folder at the repository root, unlike `dictionary/` and
+`rules/`, because it is not something a person edits and because every
+`ScriptNormalizer()` then has the same table without being handed one: the pipeline's
+and the one the dictionary lists its spellings with must agree. SwiftPM's own accessor
+for the bundle is not used. It stops the program when the bundle is missing, and a
+missing table is not worth stopping for.
+
+### Why it could not be taken as it is
+
+Three things, each measured.
+
+**It writes the spelling a dictionary gives first.** 平臺 for 平台, 傢俱 for 家具,
+剋制 for 克制, 丈母孃 for 丈母娘, 揹著 for 背著. Run over its own 49,238 phrases, the
+table changed what is written today in 7,912 of them, by 327 different changes of one
+character. All 327 were read. Most are what the table is for (髮 or 發, 幹 or 乾, 麵,
+複, 曆, 隻, 錶, 週). Thirteen are now guards in `ConversionGuards`, of which 台 to 臺 is
+by far the largest at 852 phrases; and a change to a character outside the 5,401 Taiwan
+uses most, in place of one inside them, is refused without being listed, which keeps out
+嫋, 淩, 闇, 鵰 and thirty more.
+
+**It has phrases so that a character is left alone, and finds them where there is no
+such word.** 影后, 天后, 海里 and 文采 are in it, to keep 后, 里 and 采. So
+看完电影后再说 came out 看完電影后再說, 在海里游泳 在海里游泳, 本文采用 本文采用, and
+今天后来 今天后來: a Simplified character left in a sentence the system alone had right,
+in the commonest construction there is. A phrase that changes nothing is therefore
+believed only at three characters or more (范仲淹, 一干人, 窗明几净). The two-character
+ones are given up: 天后 alone still comes out 天後 from Simplified text, as it did.
+
+**It reads a sentence one way.** 他钟 is in the table, for his clock, and 钟爱 is too.
+The longest phrase from the left takes 他钟, and 他钟爱这本书 came out 他鐘愛. Where
+the table's spelling differs from the system's, and some other phrase of the table
+lying over the same character writes what the system writes, the system's stands. This
+can only ever fall back to what was written before there was a table. It costs some of
+what the table would have fixed: 只有这只会叫 stays 這只會叫, because 只会 is a phrase.
+
+A phrase that changes one character and keeps another is taken whole. 烟斗 is 菸斗 in
+the table, and with only the change taken it was 菸鬥.
+
+Seven words go the other way, where the system has a rule of its own and it is Taiwan's:
+拉鍊, 鐵鍊, 鍊子, 干貝, 采風, 蛋捲, 春捲. And four characters: 嘆 not 歎, 濕 not 溼,
+槍 not 鎗, 桿 not 杆.
+
+### What it did
+
+714 everyday words (`Tests/Fixtures/script/taiwan-words.txt`), each folded into
+Simplified and converted back, counted wrong when it does not come back as Taiwan
+writes it:
+
+| | the system and guards | with the table |
+|---|---|---|
+| the word alone | 99 | 55 |
+| in a Simplified sentence | 100 | 56 |
+| written Traditional, in a Traditional sentence | 0 | 0 |
+
+Six words are newly counted wrong and are not: 兇殺, 吧檯, 僱傭, 回覆, 菸斗 and 搭夥 are
+all written in Taiwan, and the list happens to have the other spelling.
+
+231 invented everyday sentences that put those characters at the edges of words
+(`Tests/Fixtures/script/everyday-sentences.txt` holds the 212 that are right):
+
+| | wrong |
+|---|---|
+| the system and guards | 39 |
+| the table, believed entirely | 21, five of them sentences the system had right |
+| the table, as it is now used | 19, none of them a sentence the system had right |
+
+Two of the nineteen differ from the list only in a spelling Taiwan also writes (唸書,
+很兇). The seventeen that are wrong were wrong before: 不太后悔 (the system has 太后
+too), 包包里 and 公司里, 很准, 很困, 衝一杯咖啡.
+
+The 25 bench recordings:
+
+| | recognised | corrected | exact |
+|---|---|---|---|
+| Whisper, before and after | 15.8% | 15.0% | 2 of 25 |
+| Qwen3-ASR before | 16.6% | 15.6% | 6 of 25 |
+| Qwen3-ASR after | 16.4% | 15.4% | 7 of 25 |
+
+Whisper writes Traditional, and Traditional text is not looked up, so nothing of its
+changed.
+
+### What is not done
+
+- Seventeen of 231 everyday sentences, above. Most need to know where a word ends.
+- A name: 姓范 is still 姓範, 于先生 於先生. A name belongs in the dictionary.
+- 不准 and 不準 cannot be told apart, and are left as written.
+- OpenCC's other tables are not used. `TWPhrases` changes words (软件 to 軟體), which
+  is rewriting what was said; `STCharacters` would replace the system's choice for every
+  single character, and nothing measured asks for that.

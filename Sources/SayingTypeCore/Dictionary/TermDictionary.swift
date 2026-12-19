@@ -150,23 +150,24 @@ public struct TermDictionary: Sendable {
         }
 
         // The dictionary never sees a form as it was written here. It sees it after script
-        // conversion, and ICU's conversion rewrites some characters that were already
-        // Traditional: 沉 becomes 沈, and 舍 becomes 捨 unless it sits in a phrase ICU knows.
-        // So a term written `沉香木` arrives as `沈香木`, an alias containing 寒舍 arrives
-        // containing 寒捨, and neither is found. Measured on a real import: one of 84
-        // corrections never applied, and a canonical term containing 沉 changed on the
-        // second pass through the pipeline.
+        // conversion, and what conversion leaves depends on the script the engine wrote
+        // the form in and on the sentence around it. A term written `后里` arrives as
+        // `后里` out of a Traditional sentence and as `後里` out of a Simplified one, and
+        // an alias containing 天后 may arrive containing 天後. Measured on a real import,
+        // before conversion left Traditional text alone: one of 84 corrections never
+        // applied, and a canonical term changed on the second pass through the pipeline.
         //
-        // So each form is also indexed as conversion leaves it. A form somebody wrote always
-        // outranks one derived this way, whichever entry it belongs to.
+        // So each form is also indexed every way conversion can leave it. A form somebody
+        // wrote always outranks one derived this way, whichever entry it belongs to.
         let written = Set(index.keys)
         let normalizer = ScriptNormalizer()
         for entry in entries {
             for form in entry.matchableForms where !form.isEmpty {
-                let converted = normalizer.convert(form)
-                guard converted != form, !written.contains(Self.key(converted)) else { continue }
-                index[Self.key(converted)] = entry
-                longestForm = max(longestForm, converted.count)
+                for converted in normalizer.spellings(of: form).sorted()
+                where converted != form && !written.contains(Self.key(converted)) {
+                    index[Self.key(converted)] = entry
+                    longestForm = max(longestForm, converted.count)
+                }
             }
         }
     }

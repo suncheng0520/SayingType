@@ -127,43 +127,57 @@ struct DictionaryScriptConversionTests {
         )
     }
 
-    @Test("the conversion really does rewrite these, or the tests below prove nothing")
+    /// Conversion leaves Traditional text alone now, and still has to take a sentence
+    /// with nothing Traditional in it for Simplified. A term said in one of those comes
+    /// out of conversion changed.
+    @Test("conversion still rewrites these where it takes the text for Simplified")
     func conversionRewritesTraditionalCharacters() {
         let normalizer = ScriptNormalizer()
-        #expect(normalizer.convert("沉香木") == "沈香木")
-        #expect(normalizer.convert("寒舍花") == "寒捨花")
+        #expect(normalizer.convert("我住在后里") == "我住在後里")
+        #expect(normalizer.convert("今天的天后") == "今天的天後")
+        #expect(normalizer.convert("我現在住在后里") == "我現在住在后里")
     }
 
     @Test("a canonical term survives conversion, on the first pass and the second")
     func canonicalSurvives() throws {
         let pipeline = try pipeline([
-            DictionaryEntry(canonical: "沉香木", aliases: ["陳香木"], category: "books")
+            DictionaryEntry(canonical: "后里", aliases: ["厚里"], category: "places")
         ])
-        let once = try pipeline.run("我在讀陳香木").rendered
-        #expect(once == "我在讀沉香木")
+        let once = try pipeline.run("我住在厚里").rendered
+        #expect(once == "我住在后里")
         #expect(try pipeline.run(once).rendered == once)
         // Said correctly in the first place, it is damaged by conversion and then restored.
-        #expect(try pipeline.run("我在讀沉香木").rendered == "我在讀沉香木")
+        #expect(try pipeline.run("我住在后里").rendered == "我住在后里")
+    }
+
+    @Test("a term is found whichever script the engine wrote it in")
+    func eitherScript() throws {
+        let pipeline = try pipeline([
+            DictionaryEntry(canonical: "后里區", category: "places")
+        ])
+        #expect(try pipeline.run("我现在住在后里区").rendered == "我現在住在后里區")
+        #expect(try pipeline.run("我現在住在后里區").rendered == "我現在住在后里區")
     }
 
     @Test("an alias is found in the form conversion leaves it in")
     func aliasSurvives() throws {
         let pipeline = try pipeline([
-            DictionaryEntry(canonical: "含笑花", aliases: ["寒舍花"], category: "concepts")
+            DictionaryEntry(canonical: "天候", aliases: ["天后"], category: "concepts")
         ])
-        #expect(try pipeline.run("想到寒舍花這件事").rendered == "想到含笑花這件事")
+        #expect(try pipeline.run("今天的天后不好").rendered == "今天的天候不好")
+        #expect(try pipeline.run("這幾天的天后不好").rendered == "這幾天的天候不好")
     }
 
     @Test("a form somebody wrote outranks one derived by conversion")
     func writtenFormWins() {
-        // 沈香木 is what conversion makes of the first entry's canonical form, and it is
+        // 後里 is what conversion can make of the first entry's canonical form, and it is
         // also a term in its own right. The entry that says so must be the one found.
         let dictionary = TermDictionary(entries: [
-            DictionaryEntry(canonical: "沉香木", category: "books"),
-            DictionaryEntry(canonical: "沈香木", category: "other"),
+            DictionaryEntry(canonical: "后里", category: "places"),
+            DictionaryEntry(canonical: "後里", category: "other"),
         ])
-        #expect(dictionary.entry(for: "沈香木")?.category == "other")
-        #expect(dictionary.entry(for: "沉香木")?.category == "books")
+        #expect(dictionary.entry(for: "後里")?.category == "other")
+        #expect(dictionary.entry(for: "后里")?.category == "places")
     }
 }
 

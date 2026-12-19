@@ -274,6 +274,13 @@ final class DictationController {
         // The audio system takes seconds to answer the first question a process asks it.
         // Asked now, on the recorder's own queue, it has answered before any key is held.
         recorder.warmUp()
+        // Conversion still works without the table of phrases, by the system's rules
+        // alone, and nothing on screen would say why 重複 had become 重復. The log does.
+        if let phrases = PhraseTable.shipped {
+            Self.log.notice("the phrase table has \(phrases.count) phrases")
+        } else {
+            Self.log.error("the phrase table was not found; converting by the system's rules")
+        }
         guard !isFailed else { return }
         Task { await loadModel() }
     }

@@ -1,7 +1,8 @@
 # Third-party notices
 
-This project is MIT licensed. It depends on the software below. Every dependency is
-MIT or Apache-2.0, both of which are compatible with redistributing this project under MIT.
+This project is MIT licensed. It depends on the software below, and bundles one set of
+data files. Every one is MIT or Apache-2.0, both of which are compatible with
+redistributing this project under MIT.
 One of them, mlx-swift, contains a Fourier transform under the three-clause BSD licence,
 which is compatible in the same way; its notice is reproduced in the mlx-swift section.
 
@@ -15,6 +16,7 @@ argmax-oss-swift notice is reproduced in full below rather than summarised.
 | swift-numerics | 1.1.1 | Apache-2.0 with Runtime Library Exception |
 | swift-argument-parser | 1.8.2 | Apache-2.0 with Runtime Library Exception |
 | Yams | 5.4.0 | MIT, bundling libyaml under MIT |
+| OpenCC, two data files only | ver.1.4.2 | Apache-2.0 |
 
 Only the `WhisperKit` product of argmax-oss-swift is linked. The package also offers
 `ArgmaxOSS` and `TTSKit`; neither is used here. Only the `MLX` product of mlx-swift is
@@ -25,6 +27,10 @@ Speech models are downloaded at runtime from Hugging Face and are not redistribu
 project. Each model repository carries its own terms, which apply to the user who downloads
 it. Qwen3-ASR is published by Alibaba Cloud under Apache-2.0; the copy fetched is the MLX
 conversion at `mlx-community/Qwen3-ASR-1.7B-8bit`.
+
+OpenCC is not linked, built or fetched as a package. Two of its dictionary files are
+copied into this repository unmodified, and none of its code is used; see the OpenCC
+section at the end.
 
 mlx-audio (MIT) was read as the reference implementation of Qwen3-ASR and run beside this
 project's own to check that the two agree. No code was copied from it.
@@ -435,3 +441,29 @@ portions of this Software are embedded into the binary product as a result,
 you may redistribute such product without providing attribution as would
 otherwise be required by Sections 4(a), 4(b) and 4(d) of the License.
 ```
+
+---
+
+## OpenCC
+
+Open Chinese Convert, by Carbo Kuo (BYVoid) and its contributors,
+<https://github.com/BYVoid/OpenCC>. Apache License, Version 2.0, the full text of which
+is reproduced above under argmax-oss-swift. The project ships no NOTICE file.
+
+Two files of its `data/dictionary` folder are redistributed, from the tag `ver.1.4.2`
+(commit `025f371dc76b598d77384fbdab90c937471844d8`), in
+`Sources/SayingTypeCore/Resources/opencc/` and in the application's resources:
+
+| File | SHA-256 |
+|---|---|
+| `STPhrases.txt` | `f6eab5e5c6dd7640597878d3dfc6599ee1279d2bc91561eadd8e114194e2925a` |
+| `TWVariants.txt` | `e187278e119c427ca561180ac5da5b20e9f8681190458f35c327ce499e95a6a5` |
+
+**They are not modified.** A test compares them with these sums, so a change to either
+is a failed test and not a quiet edit. OpenCC's own `LICENSE` file travels beside them
+in the same folder.
+
+None of OpenCC's source code is used, copied or linked. The code that reads the two
+files (`PhraseTable.swift`) is this project's own, and this project does not write
+everything the tables say: which of their spellings are used, and why, is in
+`docs/measurements.md` section 33.

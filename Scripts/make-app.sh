@@ -91,6 +91,18 @@ ERR
 fi
 cp -R "$MLX_BUNDLE" "$OUT/Contents/Resources/"
 
+# The table of phrases that Simplified text is converted with is a resource of the core,
+# and the build puts its bundle beside the executable too. Without it the app still
+# converts, by the system's rules alone, and writes 重復 for 重複 with nothing to say why;
+# so its absence stops the build here.
+CORE_BUNDLE="$BIN_DIR/${APP_NAME}_${APP_NAME}Core.bundle"
+if [ ! -f "$CORE_BUNDLE/Contents/Resources/opencc/STPhrases.txt" ]; then
+    echo "error: the build produced no phrase table at $CORE_BUNDLE" >&2
+    rm -rf "$OUT"
+    exit 1
+fi
+cp -R "$CORE_BUNDLE" "$OUT/Contents/Resources/"
+
 cat > "$OUT/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
