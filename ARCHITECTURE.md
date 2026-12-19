@@ -59,7 +59,7 @@ running code on this machine.
   AnnotatedText(raw:)
         |
         v
-  1. ScriptNormalizer.normalize        layer .script       Simplified -> Traditional, ICU
+  1. ScriptNormalizer.normalize        layer .script       Simplified -> Traditional, ICU + phrases
         |
         v
   2. DictionaryResolver.resolve        layer .dictionary   longest exact alias match
@@ -83,6 +83,31 @@ otherwise Traditional output: a measured run returned `也是过` for `也試過
 first it would have to carry a Simplified alias for every entry, and every rule condition
 would have to test both scripts. Converting first means everything downstream can assume
 Traditional and stop thinking about it.
+
+**Conversion does not touch what is already Traditional.** ICU does the converting, and
+left to itself it rewrote one in six of the everyday words Taiwan writes with a character
+that is also a Simplified form: 干擾 to 乾擾, 挽回 to 輓回, 天后 to 天後. Its phrase rules
+are keyed on Simplified neighbours, so a word already written correctly is the word they
+cannot see. `ScriptNormalizer` therefore asks the text which script it is in, clause by
+clause, converts only Simplified-only characters where the answer is Traditional, and
+lets `ConversionGuards` stop the changes Taiwan does not write. A guard can only stop a
+change (`docs/measurements.md` section 31).
+
+**Where ICU has no rule, a table of phrases chooses.** A Simplified 复 is 復 or 複, and
+ICU writes 重復 for 重复. `PhraseTable` reads OpenCC's phrase table, which ships as data
+in the core's resources, and in a clause judged Simplified its spelling of a phrase is
+laid over ICU's. None of OpenCC's code is used; the matching, longest phrase first from
+the left, is thirty lines. The table is a second opinion and not an authority, because
+it was measured to be wrong in three ways: it writes the spelling a dictionary gives
+first (平臺, 傢俱), it finds its two-character protective entries across word boundaries
+(影后 in 看完电影后), and it reads a sentence one way (他钟 before 钟爱). So a guard can
+stop its changes as it stops ICU's, a phrase that changes nothing is believed only at
+three characters or more, and where another phrase of the table over the same character
+agrees with ICU, ICU's spelling stands. Every character that comes out is the one given,
+the one ICU offered, or the one the table writes for a phrase it is in. Traditional text
+is never looked up, so an engine that writes Traditional is untouched by all of this.
+When the resource cannot be found the conversion is ICU's alone and the app says so in
+its log; nothing stops (section 33).
 
 **The dictionary runs before the rules** for two independent reasons. It outranks them, so
 running it first means its output is already in place when the rules try to edit, and the
@@ -634,10 +659,12 @@ when it is run straight out of `.build`.
 Acceptance cases are data in `Tests/Fixtures/acceptance/*.yaml`, not inline strings, so a
 case can be read, added or disabled without touching Swift. A case declaring an unmet
 `requires:` is skipped and printed, never deleted and never marked expected-to-fail. All
-five dependencies are MIT or Apache-2.0: argmax-oss-swift, which vends WhisperKit, is MIT
+five package dependencies are MIT or Apache-2.0: argmax-oss-swift, which vends WhisperKit, is MIT
 with Apache-2.0 portions, Yams and mlx-swift are MIT, swift-argument-parser is Apache-2.0
 with the Runtime Library Exception, and swift-numerics, which mlx-swift brings, is
-Apache-2.0 with the same exception. `THIRD-PARTY-NOTICES.md` records them.
+Apache-2.0 with the same exception. A sixth thing is bundled that is data and not a
+package: OpenCC's phrase table, Apache-2.0, unmodified, with its licence beside it.
+`THIRD-PARTY-NOTICES.md` records them all.
 
 ## The macOS app layer: a skeleton, and a constraint set
 

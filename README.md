@@ -72,7 +72,7 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 413 tests in 44 suites pass. Five run only where the Qwen3-ASR model is installed, and
+- 449 tests in 46 suites pass. Five run only where the Qwen3-ASR model is installed, and
   seven that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.

@@ -22,13 +22,13 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Fixed priority: Dictionary > Rule Engine > LLM.** Deterministic layers always win over probabilistic ones. A later layer may not undo or alter what an earlier layer decided; if it does, its change is discarded.
 
-**Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
+**Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
 ## Status (2026-12-19)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 231 core tests in
-25 suites, 78 platform tests in 7, 26 interface tests in 5 and 78 Qwen3-ASR engine tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 267 core tests in
+27 suites, 78 platform tests in 7, 26 interface tests in 5 and 78 Qwen3-ASR engine tests in
 7 pass. Five of the last run the real model and are skipped on a machine that does not have
 it, CI included. Six of the interface tests draw the screens or show the real panels, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -40,11 +40,40 @@ Built and covered by tests:
   `replace` throwing rather than by convention
 - `DictionaryResolver`, exact longest-match, idempotent, annotating canonical terms so rules
   see the same structure however the user phrased something
-- `ScriptNormalizer`, ICU Simplified to Traditional. It does rewrite some text that is
-  already Traditional (沉默 to 沈默, 干擾 to 乾擾; `docs/measurements.md` section 22). Dictionary
-  terms are protected from that; ordinary words are not yet, and the fix waits on real
-  recordings
-- `RuleEngine`, YAML rules with span-aware conditions, profiles default/writing/coding/chat
+- `ScriptNormalizer`, Simplified to Traditional, which **leaves alone what is already
+  Traditional** (2026-12-19). ICU does the converting and this decides which of its
+  changes to make. The text is asked which script it is in, clause by clause: Whisper
+  writes Traditional and had every change made to it wrong, Qwen3-ASR writes Simplified
+  and needs nearly all of them. In Traditional text only characters that exist only in
+  Simplified are converted. `ConversionGuards` then stops the changes Taiwan does not
+  write (沉 to 沈, 了解 to 瞭解, 公布 to 公佈, 家具 to 傢具, 挽回 to 輓回). **A guard can
+  only stop a change**: every character that comes out is the one given or the one ICU
+  offered. Do not add a guard for two characters that can meet across a word boundary
+  with the other meaning (天后 in 三天后); nothing here knows where words end. On the 25
+  recordings conversion now makes no wrong change with either engine;
+  `docs/measurements.md` sections 22 and 31
+- `PhraseTable`, OpenCC's phrases laid over ICU where the text is Simplified
+  (2026-12-19, backlog 27e). ICU writes one spelling for a character where it has no
+  rule for the word, and 重复 came out 重復. The table is data in the core's resources,
+  read by code written here. **It is a second opinion, not an authority**, because it
+  measured wrong three ways: it writes 平臺 and 傢俱, it finds its two-character
+  protective entries across word boundaries (影后 in 看完电影后), and it reads a
+  sentence one way (他钟 before 钟爱). So `ConversionGuards.prefersSystem` says where
+  ICU's spelling stands, a phrase that changes nothing is believed only at three
+  characters or more, and where another phrase over the same character agrees with ICU,
+  ICU stands. Every character that comes out is the one given, ICU's, or the table's for
+  a phrase it is in. **Traditional text is never looked up**, so Whisper's output is
+  untouched. Everyday words wrong fell from 99 of 714 to 55, everyday sentences from 39
+  of 231 to 19, none made worse; `Tests/Fixtures/script/everyday-sentences.txt` holds
+  the sentences that are right and must stay right. Before believing the table about
+  anything new, run it over those. The bundle is found by `PhraseTable.shippedFolder`
+  and not by SwiftPM's `Bundle.module`, which stops the program when the bundle is
+  missing; without it conversion is ICU's alone and the app's log says so. Section 33
+- `RuleEngine`, YAML rules with span-aware conditions, profiles default/writing/coding/chat.
+  A space goes between Chinese and an English word, in every profile (backlog 27g,
+  decided by the user on 2026-12-19: 統一加). A number with no letter in it is left as
+  heard, nothing is put next to punctuation, and a dictionary term is never opened.
+  T恤 becomes T 恤 unless it is a dictionary term; section 35
 - `Pipeline`, script then dictionary then rules, with modes raw/correct/polish
 - `TranscriptionEngine` and `WhisperKitEngine`. The engine itself has no tests, because it
   cannot run without a model; what it decides is in `docs/measurements.md` section 24. The
@@ -79,8 +108,15 @@ Built and covered by tests:
   as the final text, and drops the full stop an engine puts on an unfinished sentence.
   `sayingtype live file.wav` plays a recording at speaking speed and prints what the
   preview showed and when: run it after any change here, it is the only end-to-end check
-  short of a person. The setting is 說話時顯示文字. The user has not yet
-  dictated with it; `docs/measurements.md` section 26
+  short of a person. The setting is 說話時顯示文字. `docs/measurements.md` section 26.
+  **The mark where a settled piece ends is not the piece's own** (2026-12-19). An engine
+  closes whatever it is given with a full stop, the quiet moment is where a person stops
+  to think, and the preview showed a full stop at every pause. It is taken from the
+  attempt before, which heard past that point: comma, full stop or nothing, and a comma
+  when the place cannot be found. What is typed never had the fault. Measuring it showed
+  two that are open: Whisper drops text and punctuation across pauses, which Qwen3-ASR
+  does not (backlog 18e), and a recording over a minute is joined with full stops in the
+  final text too (18f). Section 34
 - `DictationHistory`, the last twenty results, in the menu under 歷史記錄, where choosing
   one copies it. In memory only and gone when the app quits: writing dictated text to disk
   is a setting to be asked for, not a default. It exists because the panel that shows each
@@ -141,8 +177,8 @@ Built and covered by tests:
   second after it is asked for, and it changed nothing either engine wrote. The audio
   system is woken at launch (`warmUp`), because the first question a process asks it
   took 2.8 s and the first recording used to wait for that. Both are settings, on by
-  default. Not tried with a key; the log's `listening N ms after the key was understood`
-  is how to tell. `docs/measurements.md` section 30
+  default. Tried with a key on 2026-12-19: three dictations, each `listening 0 ms after
+  the key was understood` in the log. `docs/measurements.md` section 30
 - A microphone that stays put (`InputDevices`, `MicrophoneChoice`, `DeviceRun`,
   2026-12-18). The settings offer every input device; the choice is kept by its Core Audio
   UID and the default is to follow the system. A chosen device is read straight from Core
@@ -208,7 +244,7 @@ issues needs a remote and the user's go-ahead.
   `xcodebuild -downloadComponent MetalToolchain`, once. Installed here on 2026-12-16. With
   it, plain `swift build` compiles MLX's shaders into `mlx-swift_Cmlx.bundle` beside the
   binary, and `Scripts/make-app.sh` copies that bundle into the app's Resources and stops if
-  it is missing. `xcrun metal --version` failing is how to tell the component is absent;
+  it is missing. It does the same with `SayingType_SayingTypeCore.bundle`, the phrase table. `xcrun metal --version` failing is how to tell the component is absent;
   `metal` itself is always on the path as a stub. CI installs it when the image lacks it,
   which no CI run has exercised yet.
 - `Scripts/make-app.sh` builds for release by default now (`--debug` for the other), because
@@ -257,7 +293,9 @@ Use Swift Testing (`import Testing`, `@Test`) for new tests. Acceptance cases ar
 Package.swift                 # name is set explicitly; the directory name has spaces
 Sources/
   SayingTypeCore/              # pure Swift: no AppKit, AVFoundation or WhisperKit
-    Text/                     # AnnotatedText, Layer, Edit, ScriptNormalizer
+    Text/                     # AnnotatedText, Layer, Edit, ScriptNormalizer, ConversionGuards,
+                              #   PhraseTable
+    Resources/opencc/         # OpenCC's two tables and its licence: data, never edited
     Dictionary/               # TermDictionary, DictionaryLoader, DictionaryResolver
     Rules/                    # Rule, RuleLoader, RuleEngine
     Pipeline/                 # Pipeline, TranscriptionEngine, ContextEngine
@@ -274,6 +312,8 @@ Tests/
   SayingTypeInterfaceTests/   # settings and panels; draws or shows them only when asked
   Qwen3ASREngineTests/        # no model needed, except InstalledModelTests, which skips
   Fixtures/acceptance/        # acceptance cases as YAML data, not inline strings
+  Fixtures/script/            # everyday Taiwan words that script conversion must not touch,
+                              #   and everyday sentences it must get right from Simplified
   Fixtures/audio/             # generated by Scripts/make-fixture-audio.sh, git-ignored
 Scripts/                      # test, lint, make-app, make-signing-cert,
                               #   make-fixture-audio
@@ -306,7 +346,7 @@ Microphone → Audio/VAD → Context Engine → ASR → Dictionary Resolver → 
 
 - **Context Engine** runs before ASR. It decides the active profile and dictionaries (from the frontmost app; later per project) and can feed vocabulary hints to the engine as a Whisper prompt. Per-App Vocabulary, Per-Project Vocabulary and context-aware dictionary retrieval plug in here later. Keep the seam, do not build them in the MVP.
 - **ASR** sits behind a `TranscriptionEngine` protocol. `WhisperKitEngine` is the default, `Qwen3ASREngine` the second, `AppleSpeechEngine` the third. Planned: `WhisperCppEngine`, `CloudEngine`. Nothing outside `WhisperKitEngine` may import WhisperKit, and nothing outside `Qwen3ASREngine` may import MLX.
-- **Script normalization** (Simplified → Traditional, Taiwan variant) is a mandatory step right after ASR. Whisper models often emit Simplified Chinese for Mandarin regardless of the speaker, and dictionaries and rules are written in Traditional only. opencc is not installed; the converter implementation is an open decision for ARCHITECTURE.md.
+- **Script normalization** (Simplified → Traditional, Taiwan variant) is a mandatory step right after ASR. Qwen3-ASR writes Simplified throughout and Whisper has mixed Simplified characters in, and dictionaries and rules are written in Traditional only. The converter is ICU's, with `ScriptNormalizer` deciding which of its changes to make; text that is already Traditional is left alone. On Simplified text OpenCC's phrase table is laid over ICU where the two differ and the table has earned belief. Only its character conversion is used: its vocabulary table (软件 to 軟體) would be rewriting what was said.
 - The intermediate representation is **annotated text, not a plain String**. Spans carry their source (asr, dictionary, rule, llm), category and confidence. Rules need dictionary spans (see acceptance test 1), the UI needs to show what changed, and the LLM guard needs protected spans.
 
 ### Modes and profiles
@@ -341,7 +381,7 @@ Resolver semantics:
 
 - Load order: `global.yaml` → topic files → `projects/*`; later entries win on conflict. Extend the schema only additively.
 - Longest match first, left to right, non-overlapping. Matching the canonical form itself is a no-op, so **the resolver must be idempotent**: `resolve(resolve(x)) == resolve(x)`, and `《奧德賽》` must never become `《《奧德賽》》`. Test this explicitly.
-- Match tiers in priority order: exact alias → pronunciation match → fuzzy. Chinese ASR errors are homophones (奧德塞/奧德賽, 卡謬/卡繆, 歐拉馬/奧拉馬), so "fuzzy" means phonetic similarity (pinyin or zhuyin, tone-insensitive first), not character edit distance. English aliases match case- and whitespace-insensitively. Fuzzy matches need a minimum length and a threshold; never fuzzy-match a single character.
+- Match tiers in priority order: exact alias → pronunciation match → fuzzy. Chinese ASR errors are homophones (奧德塞/奧德賽, 卡謬/卡繆, 歐拉馬/奧拉馬), so "fuzzy" means phonetic similarity (pinyin or zhuyin, tone-insensitive first), not character edit distance. English terms match whatever their capitals. A different spacing is a different alias and has to be listed (`Whisper Kit` for `WhisperKit`); backlog 27f. Fuzzy matches need a minimum length and a threshold; never fuzzy-match a single character.
 - A canonical form may add punctuation (《》 for titles, 「」 for concepts). Such entries are context-sensitive (「荒謬」 as Camus's concept vs. 很荒謬 as an adjective), so scope them to project dictionaries rather than global ones.
 - Every substitution is logged with its tier so the app can show it and the user can undo it.
 

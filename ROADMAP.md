@@ -47,7 +47,9 @@ Built and passing:
   non-overlapping, idempotent. `《奧德賽》` never becomes `《《奧德賽》》`.
 - `ScriptNormalizer` over the ICU `Simplified-Traditional` transform, with a test asserting
   that already-Traditional text comes back unchanged across 后/後, 干/乾/幹, 发/髮/發,
-  里/裡 and 面/麵.
+  里/裡 and 面/麵. That test was eleven words and was not enough: ICU rewrote 123 of 714.
+  Since 2026-12-19 the text is asked which script it is in, and Traditional text is left
+  alone; and Simplified text has OpenCC's phrase table laid over ICU, as data.
 - `RuleEngine` with span-aware conditions, and the `default`, `writing`, `coding` and `chat`
   profiles.
 - A fixture-driven acceptance runner over `Tests/Fixtures/acceptance/*.yaml`, checking the

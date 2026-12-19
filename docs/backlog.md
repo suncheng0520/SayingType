@@ -236,7 +236,30 @@ when right Command goes down alone and is closed again if the press was a tap or
 shortcut; nothing heard before the hold is certain is kept. A Bluetooth microphone is
 not opened early. Both are settings, on by default. The first recording after a launch
 also waited three seconds for the audio system, which is now woken at launch.
-`docs/measurements.md` section 30.
+`docs/measurements.md` section 30. Tried with a key the same day: three dictations, each
+listening 0 ms after the hold was understood.
+
+**18e. Whisper loses text across pauses** `area:engine`
+Found while measuring 18g. Five sentences run together into 40 s, and in two of 25 such
+recordings Whisper wrote two thirds of what was said and stopped. A pause inside a
+sentence also costs it commas, and in three of 25 at four seconds all punctuation.
+Qwen3-ASR did none of this in 100 recordings. Whisper is the default engine. Not looked
+into: whether it is the 30-second window, the style prompt, or the first-token gate.
+It bears on which engine should be the default, which is the user's to decide.
+Section 34.
+
+**18f. A long recording is joined with full stops** `area:core`
+A recording over a minute is cut at quiet moments and each piece recognised alone, and
+each piece ends in a full stop that is kept. The preview had the same fault and was
+mended from the attempt that heard past the cut (18g); the final text has no such
+attempt to ask. It would need the pieces to overlap. No dictation that long has been
+made yet. Section 34.
+
+**18g. A pause in the preview became a full stop** `area:core` **done**
+Reported on 2026-12-19. The preview settles the beginning at a quiet moment, which is
+where a person stops to think, and kept the full stop the engine closes every piece
+with. The mark at the join is now the one the attempt before wrote when it heard both
+sides. What is typed was never affected. Section 34.
 
 **19. Permissions** `area:app` **done**
 Microphone, Accessibility, Input Monitoring and posting events, each with the consequence of
@@ -301,10 +324,45 @@ from/to corrections, and can be re-run. A hand-written file beside the imported 
 overwritten. Context-bound corrections, which are regular expressions over the sentence, are
 counted and not imported: they need a personal rules layer that does not exist yet.
 
-**27b. Script conversion damages ordinary Traditional words** `area:core`
+**27b. Script conversion damages ordinary Traditional words** `area:core` **done**
 Measured in section 22: 沉默 becomes 沈默, 干擾 becomes 乾擾. Dictionary terms are protected;
 everything else is not. Needs real recordings to choose a rule, because the simple gate
 breaks short Simplified sentences instead.
+
+Done on 2026-12-19 with 25 recordings. The text is asked which script it is in, clause by
+clause; Traditional text has only its Simplified-only characters converted; and a short
+table of guards stops the changes Taiwan does not write. On the recordings conversion
+now makes no wrong change with either engine, where it made 3 and 4. Section 31.
+
+**27e. A table of phrases for Simplified text** `area:core` **done**
+What 27b could not fix. An engine that writes Simplified leaves characters that are two
+or three different Traditional ones, and ICU has no rule for most of the words they are
+in: 重复 comes out 重復, 农历 農歷, 泡面 泡面, 干嘛 乾嘛. Of 714 everyday words, 52. It
+needs phrases, and OpenCC's tables are Apache-2.0: data to bundle and a converter to
+write over it. That is a sixth dependency, in a project that keeps the count low, so it
+is the user's to decide. It matters only to someone using Qwen3-ASR, which is what the
+user's own app is set to.
+
+Decided on 2026-12-19: try it. OpenCC's two tables are bundled as data, unmodified, and
+`PhraseTable` reads them; none of OpenCC's code. The table is not believed entirely: it
+writes 平臺 and 傢俱, and it finds 影后 in 看完电影后. With what was measured stopped,
+everyday words wrong fell from 99 of 714 to 55 and everyday sentences from 39 of 231 to
+19, with none made worse. Text that is already Traditional is not looked up at all.
+Section 33.
+
+**27f. A camel-case term heard as two words** `area:core`
+A dictionary term matches whatever its capitals, and not when its spacing differs. Both
+engines write a camel-case name as two words, and two of the twelve English terms in the
+bench recordings were left wrong for it. A term with a capital inside it could also be
+listed with spaces at those capitals, as the converted spellings are listed now. Not
+every Latin term: `Together` must not be found in `to get her`. Section 32.
+
+**27g. Spaces between Chinese and English** `area:core` **done**
+One engine writes them and the other does not, and no rule makes them uniform. A rule
+could add them or remove them; which is taste. Section 32.
+
+Decided on 2026-12-19: add them, everywhere. Two rules in `rules/default.yaml`. A number
+with no letter in it is left as heard, and a dictionary term is never opened. Section 35.
 
 **27c. Score the built-in recogniser** `area:app`
 `sayingtype bench` cannot: a bare executable may not ask for speech recognition. Needs the
