@@ -94,8 +94,52 @@ struct RuleApplicationTests {
 
     @Test("the coding profile leaves punctuation half-width")
     func codingKeepsHalfWidth() throws {
-        let input = "我修好了bug, 然後測試通過了."
+        let input = "我修好了 bug, 然後測試通過了."
         #expect(try engine(profile: "coding").apply(input).rendered == input)
+    }
+
+    // MARK: - Spaces between Chinese and English
+
+    @Test(
+        "an English word inside Chinese gets a space on each side",
+        arguments: [
+            ("我在university上課", "我在 university 上課"),
+            ("明天的meeting改到下午，記得回email", "明天的 meeting 改到下午，記得回 email"),
+            // A name with digits or marks in it is one word.
+            ("我用GPT4和C++寫，放在Node.js裡", "我用 GPT4 和 C++ 寫，放在 Node.js 裡"),
+            ("用3D列印做一個k8s的模型", "用 3D 列印做一個 k8s 的模型"),
+            ("Python3很好用", "Python3 很好用"),
+            // Whatever the engine already spaced is left, and nothing is doubled.
+            ("我在 university 上課", "我在 university 上課"),
+            ("我在 university上課", "我在 university 上課"),
+            // A number alone is not a word, and is left as it was heard.
+            ("我有3個，第2次，2026年", "我有3個，第2次，2026年"),
+            ("版本是3.5沒錯", "版本是3.5沒錯"),
+            // Nothing goes next to punctuation.
+            ("他說「AI」很強，AI，然後呢", "他說「AI」很強，AI，然後呢"),
+            ("我讀《Odyssey》。", "我讀《Odyssey》。"),
+            ("English only, no change.", "English only, no change."),
+        ])
+    func spacing(heard: String, written: String) throws {
+        for profile in ["default", "writing", "coding", "chat"] {
+            let once = try engine(profile: profile).apply(heard)
+            #expect(once.rendered == written, "\(profile)")
+            #expect(try engine(profile: profile).apply(once).rendered == written, "\(profile)")
+        }
+    }
+
+    @Test("a space goes beside a dictionary term, never into it")
+    func spacingAroundTerms() throws {
+        var text = AnnotatedText(raw: "我用WhisperKit做辨識，穿T恤")
+        try text.replace(2..<12, with: "WhisperKit", edit: Edit(layer: .dictionary, category: "ai"))
+        // A term with both scripts in it, as a person might list one to keep it whole.
+        let shirt = text.rendered.count - 2
+        try text.replace(
+            shirt..<(shirt + 2), with: "T恤", edit: Edit(layer: .dictionary, category: "things"))
+        let result = try engine(profile: "writing").apply(text)
+        #expect(result.rendered == "我用 WhisperKit 做辨識，穿 T恤")
+        #expect(
+            result.segments.contains { $0.text == "WhisperKit" && $0.edit?.layer == .dictionary })
     }
 
     @Test("rules never touch text the dictionary produced")
@@ -106,7 +150,8 @@ struct RuleApplicationTests {
         try text.replace(
             3..<6, with: "a,b", edit: Edit(layer: .dictionary, category: "programming"))
         let result = try engine(profile: "writing").apply(text)
-        #expect(result.rendered == "看這個a,b")
+        // The comma inside it is still half-width. The space is beside the term, not in it.
+        #expect(result.rendered == "看這個 a,b")
     }
 
     @Test("every profile is idempotent on the acceptance sentence")
@@ -212,7 +257,7 @@ struct RuleApplicationTests {
         // The rule used to fire here. With a person's own dictionary of several hundred
         // terms that stopped being the rare case, and in speech 跟 and 和 are the same word.
         let result = try engine(profile: "writing").apply(twoToolsJoinedByGen())
-        #expect(result.rendered == "我用Ollama跟ComfyUI")
+        #expect(result.rendered == "我用 Ollama 跟 ComfyUI")
     }
 
     @Test("a title next to a term of another category is not a list of titles")

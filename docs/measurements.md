@@ -2197,3 +2197,22 @@ repeated, is not silence, and those results were thrown away.
   `AudioSplitting`, and each piece's full stop is kept. The same fault, in what is
   typed, for a dictation longer than any yet made. Backlog 18f.
 - Not seen by the person: this was measured from recordings with pauses put in.
+
+---
+
+## 35. Spaces between Chinese and English
+
+2026-12-19. Backlog 27g, decided by the user: add them, everywhere.
+
+Two rules in `rules/default.yaml`, so in every profile: a space between a Chinese
+character and the English word after it, and between an English word and the Chinese
+character after it. A word is letters, or letters with digits and the marks that belong
+inside names, so GPT4, 3D, C++ and Node.js are each one. A number with no letter in it
+is not a word here, and 我有3個 is left as it was heard: the decision was about English.
+Nothing is put next to punctuation. A dictionary term gets its space beside it and
+never inside it, which the rule engine already guaranteed for an insertion.
+
+T恤 becomes T 恤, and A咖 A 咖. That is what "everywhere" means, and it is what the
+convention does; a person who wants one kept whole lists it in their dictionary.
+
+It reaches the preview too, which goes through the same pipeline.

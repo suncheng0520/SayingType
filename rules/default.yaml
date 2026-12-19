@@ -64,6 +64,25 @@ rules:
     when:
       left: { script: han }
 
+  # English inside Chinese is set off by a space on each side. The engines do not agree
+  # about this: one writes "我在 university 上課" and the other "我在university上課", and
+  # either may do both in one sentence. A person who mixes the two languages wants one of them throughout.
+  #
+  # A word is letters, or letters with digits and the marks that belong inside names:
+  # GPT4, 3D, C++, Node.js, k8s. A number alone is not a word in this sense, so 我有3個
+  # is left as it was heard. Nothing is inserted next to punctuation: 「AI」 and AI，
+  # need no space. And a dictionary term is never opened up: a space goes beside it,
+  # not into it.
+  - id: spacing.han-then-latin
+    description: "a space between a Chinese character and the English word after it"
+    match: { regex: "(?<=\\p{Han})(?=[0-9]*[A-Za-z])" }
+    replace: " "
+
+  - id: spacing.latin-then-han
+    description: "a space between an English word and the Chinese character after it"
+    match: { regex: "(?<=[A-Za-z][A-Za-z0-9.+#_'\\-]{0,15})(?=\\p{Han})" }
+    replace: " "
+
   - id: whitespace.collapse-runs
     description: "runs of spaces collapse to one"
     match: { regex: "  +" }
