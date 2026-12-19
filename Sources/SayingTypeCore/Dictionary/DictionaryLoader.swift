@@ -30,6 +30,7 @@ public enum DictionaryLoader {
         var notFollowedBy: [String]?
         var notPrecededBy: [String]?
         var note: String?
+        var extends: Bool?
     }
 
     /// Loads one file. The top-level keys are categories.
@@ -68,7 +69,8 @@ public enum DictionaryLoader {
                         notFollowedBy: item.notFollowedBy ?? [],
                         notPrecededBy: item.notPrecededBy ?? [],
                         note: item.note,
-                        category: category
+                        category: category,
+                        extends: item.extends ?? false
                     ))
             }
         }
@@ -76,7 +78,11 @@ public enum DictionaryLoader {
     }
 
     /// Loads a directory in the project's precedence order: `global.yaml` first, then the
-    /// topic files in name order, then everything under `projects/`. Later entries win.
+    /// topic files in name order, then everything under `projects/`, then what the person
+    /// taught the app from its window. Later entries win.
+    ///
+    /// The taught file is last because it is the taught file and not because of where its
+    /// name sorts: a person may call a file of their own anything.
     public static func loadDirectory(_ directory: URL) throws -> TermDictionary {
         let manager = FileManager.default
         func yamlFiles(in folder: URL) -> [URL] {
@@ -91,11 +97,14 @@ public enum DictionaryLoader {
 
         let top = yamlFiles(in: directory)
         let global = top.filter { $0.lastPathComponent == "global.yaml" }
-        let topics = top.filter { $0.lastPathComponent != "global.yaml" }
+        let taught = top.filter { $0.lastPathComponent == TaughtTerms.fileName }
+        let topics = top.filter {
+            $0.lastPathComponent != "global.yaml" && $0.lastPathComponent != TaughtTerms.fileName
+        }
         let projects = yamlFiles(in: directory.appendingPathComponent("projects"))
 
         var merged = TermDictionary()
-        for url in global + topics + projects {
+        for url in global + topics + projects + taught {
             merged.merge(try load(contentsOf: url))
         }
         return merged

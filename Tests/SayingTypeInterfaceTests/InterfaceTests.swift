@@ -391,6 +391,55 @@ struct SnapshotTests {
                 isLive: false),
             named: "settings-2-troubles", dark: false, height: 1220)
     }
+
+    /// Stands in for the window a view is shown in, whose colour it is drawn over.
+    private func inWindow<V: View>(_ view: V) -> some View {
+        view.background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    @Test("the history window", .enabled(if: SnapshotTests.folder != nil))
+    func historyWindow() throws {
+        let model = HistoryModel()
+        for dark in [true, false] {
+            _ = try draw(
+                inWindow(HistoryView(model: model)), named: "history-1-empty", dark: dark,
+                height: 320)
+        }
+
+        model.entries = try HistorySamples.history().entries
+        let newest = try #require(model.entries.first?.id)
+        let guessed = model.entries[1].id
+        for dark in [true, false] {
+            _ = try draw(
+                inWindow(HistoryView(model: model)), named: "history-2-sentences", dark: dark,
+                height: 420)
+        }
+
+        // A form filled in and found good, and a lesson already kept.
+        let lesson = try HistorySamples.lesson("記下來", "寫下來")
+        model.tryLesson = { _, _, _ in
+            .ready(lesson, sentence: "我讀《奧德賽》和《鼠疫》的時候，用 WhisperKit 寫下來")
+        }
+        var teaching = HistoryView(model: model)
+        teaching.opened = [
+            newest: HistoryRow.Opened(heard: "記下來", meant: "寫下來"),
+            guessed: HistoryRow.Opened(
+                kept: HistoryRow.Kept(
+                    lesson: try HistorySamples.lesson("歐迪西", "《奧德賽》"),
+                    sentence: "卡繆寫的那本書我在《奧德賽》之後才讀")),
+        ]
+        for dark in [true, false] {
+            _ = try draw(
+                inWindow(teaching), named: "history-3-teaching", dark: dark, height: 560)
+        }
+
+        // A form whose lesson cannot be taken, in a mode that would not use it anyway.
+        model.forgetTrial()
+        model.tryLesson = { _, _, _ in .refused(.isATerm("《奧德賽》")) }
+        var refused = HistoryView(model: model)
+        refused.opened = [newest: HistoryRow.Opened(heard: "《奧德賽》", meant: "奧德賽記")]
+        _ = try draw(inWindow(refused), named: "history-4-refused", dark: false, height: 520)
+    }
 }
 
 /// The real panels on the real screen, for a second each.
@@ -584,5 +633,41 @@ struct OnScreenTests {
         // It leaves by itself: a moment for a result that went where it should.
         try await wait(ResultPanel.stay(for: .inserted) + 0.3)
         #expect(!results.panel.isVisible)
+    }
+
+    /// The history window is the opposite of a panel: it is asked for and typed in, so in
+    /// the app it comes forward and takes the keyboard. Here it is shown without that,
+    /// so that the test does not take the keyboard from whoever is at the machine, and
+    /// what is checked is what no drawing shows: the size the real window opened at and
+    /// what is in it.
+    @Test(
+        "the history window opens at its size with its sentences in it",
+        .enabled(if: OnScreenTests.isAsked))
+    func history() async throws {
+        _ = NSApplication.shared
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let model = HistoryModel()
+        model.entries = try HistorySamples.history().entries
+        let history = HistoryWindow(model: model)
+        defer { history.close() }
+
+        history.show(takingTheKeyboard: false)
+        try await wait(0.6)
+
+        #expect(history.isVisible)
+        let window = try #require(history.window)
+        let content = window.contentRect(forFrameRect: window.frame).size
+        #expect(content.width == HistoryView.width)
+        #expect(content.height == 620)
+        #expect(NSApp.keyWindow == nil)
+        #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == front)
+
+        // Above the white page for the photograph, which an ordinary window is not.
+        window.level = .floating
+        let around = window.frame.insetBy(dx: -30, dy: -30)
+        let page = page(behind: around)
+        defer { page.orderOut(nil) }
+        try await wait(0.3)
+        _ = photograph(around, as: "onscreen-history")
     }
 }

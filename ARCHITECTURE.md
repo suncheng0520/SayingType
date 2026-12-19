@@ -177,6 +177,20 @@ recognised text from one that merely carries an annotation. That distinction mat
 the dictionary annotates terms the user already said in canonical form, and the interface
 must not report those as changes.
 
+There is one case where the origin is divided instead (2026-12-19). A run whose origin is
+exactly as long as itself was changed character for character, which is what script
+conversion does, and conversion marks a run wherever characters changed with no regard
+for words. An engine that writes Simplified gives `读奥德赛`; conversion marks `读奥` and
+`赛`; the dictionary then takes `奧德賽` out of the middle. With the origin left whole on
+the surviving head, the record read `读奥 -> 讀` and `德赛 -> 《奧德賽》`: every character
+counted once and neither line true. Such a run is cut where the edit cuts it, each part
+keeps its own share, and no part is a continuation. The record reads `读 -> 讀` and
+`奥德赛 -> 《奧德賽》`. An edit that changed the length keeps the rule above, because
+nothing says which character became which. The history window lists changes from these
+records, which is what made the fault matter; `docs/measurements.md` section 38.
+
+A removed run still leaves no segment and so no record at all (backlog 25b).
+
 ### Insertion gravity
 
 `replace` with an empty range inserts. That opens a hole in the authority guarantee that the
@@ -253,6 +267,20 @@ deterministic.
 Matching is longest-first, left to right, non-overlapping. The index is keyed on the
 lowercased form, so Latin aliases match regardless of case, and `maximumFormLength` bounds
 the lookahead at each position.
+
+An entry may say `extends: true` (2026-12-19). It then gives its aliases to the term of
+that name, wherever that was declared, and is nothing else: the term keeps its category,
+its conditions and its other aliases, and moves to the end, as anything said last does.
+With no such term it is an ordinary entry. It exists for `TaughtTerms`, the words a person
+teaches from the app's history window or with `sayingtype teach`, which are kept in one
+file the app owns, `added-in-app.yaml` in the person's own dictionary folder, read after
+every other. Declaring the term again there would have meant copying the shipped entry
+to add one alias to it. `TaughtTerms.lesson` checks a lesson against the dictionary before
+it is kept: the word meant takes the dictionary's spelling if it has one, and a word that
+is how the dictionary writes a term cannot be taught as a mistake, since that would make
+a second pass change what the first wrote. `ChangeSummary` is what the window reads: the
+dictionary's and the rules' decisions listed, and conversion, punctuation and spacing
+counted. Section 38.
 
 ### Why idempotence works
 

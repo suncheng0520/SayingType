@@ -33,6 +33,16 @@ public struct DictionaryEntry: Sendable, Hashable, Codable {
     public var note: String?
     /// The file's top-level key. Becomes the span category that rules match on.
     public var category: String
+    /// True when the entry only adds its aliases to a term declared somewhere else.
+    ///
+    /// Declaring a term again replaces it, which is how a person overrules a shipped
+    /// entry. It is the wrong thing for "this, too, is how that term gets misheard": the
+    /// one new alias would have to come with a copy of everything the term already had,
+    /// its category, its conditions and every other alias, and the copy would then hide
+    /// whatever the original gained later. An entry that extends leaves all of that where
+    /// it is and brings only its aliases. Where there is no such term, it is an ordinary
+    /// entry.
+    public var extends: Bool
 
     public init(
         canonical: String,
@@ -41,7 +51,8 @@ public struct DictionaryEntry: Sendable, Hashable, Codable {
         notFollowedBy: [String] = [],
         notPrecededBy: [String] = [],
         note: String? = nil,
-        category: String
+        category: String,
+        extends: Bool = false
     ) {
         self.canonical = canonical
         self.aliases = aliases
@@ -50,6 +61,7 @@ public struct DictionaryEntry: Sendable, Hashable, Codable {
         self.notPrecededBy = notPrecededBy
         self.note = note
         self.category = category
+        self.extends = extends
     }
 
     /// Whether the entry may apply to a match at `range` within `characters`.
@@ -114,10 +126,34 @@ public struct TermDictionary: Sendable {
     private var longestForm: Int
 
     public init(entries: [DictionaryEntry] = []) {
-        self.entries = entries
+        self.entries = []
         index = [:]
         longestForm = 0
+        // As they are, but for one that extends a term listed before it.
+        for entry in entries where !extend(with: entry) {
+            self.entries.append(entry)
+        }
         rebuildIndex()
+    }
+
+    /// Gives an extending entry's aliases to the term it names, and says whether there
+    /// was one.
+    ///
+    /// The term moves to the end with its new aliases, as a term declared again does:
+    /// position is precedence, and what was said last has to be last. It keeps its
+    /// category, its conditions and its policy; only the aliases grow. When the same
+    /// spelling is a term in two categories, it is the later one, which is the one the
+    /// spelling resolves to.
+    private mutating func extend(with entry: DictionaryEntry) -> Bool {
+        guard entry.extends,
+            let position = entries.lastIndex(where: { $0.canonical == entry.canonical })
+        else { return false }
+        var term = entries.remove(at: position)
+        for alias in entry.aliases where !term.aliases.contains(alias) {
+            term.aliases.append(alias)
+        }
+        entries.append(term)
+        return true
     }
 
     /// Merges another set on top of this one. Later entries win, which is what gives
@@ -130,7 +166,7 @@ public struct TermDictionary: Sendable {
     /// declaration was filed at the position of the first and the one in between outranked
     /// it. Position is precedence here, so the last word has to be last.
     public mutating func merge(_ other: TermDictionary) {
-        for entry in other.entries {
+        for entry in other.entries where !extend(with: entry) {
             entries.removeAll {
                 $0.canonical == entry.canonical && $0.category == entry.category
             }

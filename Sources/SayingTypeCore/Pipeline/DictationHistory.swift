@@ -1,6 +1,7 @@
 import Foundation
 
-/// What was dictated lately, newest first, so that a sentence can be fetched again.
+/// What was dictated since the app was opened, newest first, so that a sentence can be
+/// fetched again and what was done to it can be read.
 ///
 /// Insertion at the cursor can fail, and when it does the text must not be lost. The panel
 /// that shows each result is only on screen for a moment, by request, because a panel that
@@ -21,6 +22,11 @@ public struct DictationHistory: Sendable, Equatable {
         public let date: Date
         /// False when the text went to the clipboard because it could not be typed.
         public let reachedCursor: Bool
+        /// What the engine wrote, before anything was done to it. Empty when not known.
+        public let recognised: String
+        /// The text with what each layer did to it, for showing what changed. Nil when
+        /// only the text was kept.
+        public let result: AnnotatedText?
     }
 
     public let capacity: Int
@@ -28,15 +34,23 @@ public struct DictationHistory: Sendable, Equatable {
     public private(set) var entries: [Entry] = []
     private var nextID = 1
 
-    public init(capacity: Int = 20) {
+    /// How many a menu lists. The rest are in the window.
+    public static let menuLength = 20
+
+    public init(capacity: Int = 100) {
         self.capacity = max(1, capacity)
     }
 
     /// Remembers a result. Text that is empty, or only spaces, is not one.
-    public mutating func add(_ text: String, at date: Date, reachedCursor: Bool) {
+    public mutating func add(
+        _ text: String, at date: Date, reachedCursor: Bool, recognised: String = "",
+        result: AnnotatedText? = nil
+    ) {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         entries.insert(
-            Entry(id: nextID, text: text, date: date, reachedCursor: reachedCursor), at: 0)
+            Entry(
+                id: nextID, text: text, date: date, reachedCursor: reachedCursor,
+                recognised: recognised, result: result), at: 0)
         nextID += 1
         if entries.count > capacity { entries.removeLast(entries.count - capacity) }
     }

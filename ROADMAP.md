@@ -128,6 +128,13 @@ this surface those matches are simply discarded.
 Exit criterion: a user can see every change, revert one of them, and accept a suggestion
 that was never written into their text.
 
+Done so far (2026-12-19): the history window lists every sentence of the session with
+each change the dictionary and the rules made to it, shows the suggestions that were
+held back with a button that takes one as a rule for the future, and lets a word be
+taught, which is the first dictionary editing in the app. Not done: taking one edit back
+in a sentence already typed elsewhere, refusing a suggestion for good, removing a taught
+word from the app, per-app profiles. `docs/measurements.md` section 38.
+
 ## M5, Polish mode
 
 The only mode allowed to use a language model, local through Ollama, and opt-in.

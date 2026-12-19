@@ -2351,3 +2351,128 @@ the same when the source is reordered or added to.
 - Named groups are carried over in a pattern and not in a replacement, which this
   engine has no notation for.
 
+
+## 38. A history window, and teaching a word from it
+
+2026-12-19. Step 8 of the second plan. The menu held the last twenty sentences, each to
+be copied. It could not say what had been done to one, and when a word came out wrong
+there was nothing to do about it short of opening a YAML file.
+
+### What was built
+
+- **A window**, 歷史記錄, opened from the top of the menu's history. Every sentence since
+  the app was opened, newest first, up to a hundred; the menu still lists twenty. Each
+  has its text, to select or copy, and under it what the dictionary and the rules
+  decided, one line a change, with what the engine wrote on the left. What is done the
+  same way in every sentence is counted on one line and not listed: characters
+  converted, marks widened, spaces added. A sentence from Qwen3-ASR has a dozen of
+  those before anything worth reading has happened. The engine's own text is one click
+  away. Still in memory only, and gone when the app quits.
+- **教它一個詞**, on every sentence: what it wrote, what it should have been. Before
+  anything is kept the form says what that sentence would become, by running it again
+  from what the engine wrote, once as things are and once with the lesson. Kept, it
+  applies from the next sentence; the app reads its dictionary again by itself.
+- **A guess can be taken.** Where pronunciation matching thought of a term and held
+  back, the row says so, with a button that makes it a lesson. Until now those were
+  counted in the result panel and lost.
+- **`sayingtype teach`** does the same from the command line, with `--try` for the
+  sentence and `--dry-run` to write nothing.
+
+### Where a taught word goes
+
+Into one file the app owns, `added-in-app.yaml`, in the person's own dictionary folder.
+Never into a file they keep by hand, which has their comments and their order. The
+loader reads it last because it is that file, not because of where its name sorts.
+
+**It adds an alias and does not declare the term again.** Declaring a term again
+replaces it, which is how a person overrules a shipped entry, and is the wrong thing
+here: one new alias for 《奧德賽》 would have to carry a copy of the shipped entry's
+category, its conditions and its other aliases, and the copy would hide whatever the
+original gained later. So an entry may say `extends: true`, and then it only gives its
+aliases to the term of that name, wherever that was declared. The title stays in
+`books`, and the rule that reads 跟 as 和 between two book titles still fires for the
+new alias. With no such term anywhere it is an ordinary entry.
+
+**What the person typed is checked against the dictionary first.**
+
+- The word they meant is looked up. If the dictionary writes it its own way, the lesson
+  takes that spelling: 奧德賽, typed bare, is taught as 《奧德賽》. Otherwise there
+  would be two terms and the same book written two ways depending on how it was
+  misheard. The form says that it did this.
+- What was written wrongly may not be how the dictionary writes a term. That would
+  leave the term's other aliases writing a word the next pass changes again, and the
+  pipeline's promise is that a second pass changes nothing. Refused, with the reason.
+- One character is refused. Replaced everywhere it is a different word in most places;
+  that is what a rule with its context is for.
+- What the dictionary already does is refused as already done.
+- Capitals alone can be taught, `iphone` to `iPhone`, and make a term with no alias,
+  since an English term is matched whatever its capitals.
+
+### Found on the way: a change could not be read
+
+`--explain` on a sentence from an engine that writes Simplified, before:
+
+```
+读奥 -> 讀
+德赛 -> 《奧德賽》
+```
+
+Every character accounted for, and neither line true. Conversion marks a run wherever
+characters changed, with no regard for words: 读奥 became 讀奧. The dictionary then
+took 奧德賽, half of that run and all of the next. When part of an edited run is
+replaced, its origin has to be counted once, and it was left whole with the part that
+survived. A list of changes made of such lines would have misled on every sentence
+Qwen3-ASR writes with a dictionary term in it.
+
+A run whose origin is as long as itself was changed character for character, which is
+what conversion does. Such a run is now divided where it is cut and each part keeps
+its own share. After:
+
+```
+读 -> 讀
+奥德赛 -> 《奧德賽》
+```
+
+An edit that changed the length is left as it was, whole with what survives, because
+nothing says which character became which. What is typed is the same either way: all
+479 earlier tests passed unchanged.
+
+### Measured
+
+Trying a lesson on a sentence, with five hundred terms loaded and pronunciation
+matching on, in a build with no optimisation: 84 ms, against 25 ms for the sentence
+alone. It is done once for each change to the form, and remembered while the row is
+drawn again.
+
+The window was drawn in each of its states, and the real one put on the real screen
+without taking the keyboard: it opened 580 by 620 with its sentences in it, and the
+application in front stayed in front.
+
+Through the command line, into a scratch folder: a word taught, the next sentence
+written with it and its rule, a second pass changing nothing, the three refusals, the
+file readable by its owner alone.
+
+### Noticed while starting the new build
+
+The audio system is woken at launch (section 30) and the log says how long it took to
+answer. The first start of a copy that had just been built and signed: 10.5 s. The
+same copy stopped and started again: 2.6 s. The step before this one gave the same
+pair, 10 to 11 s and then 2.2 to 2.7 s, and was put down at the time to starting too
+soon after stopping; eight seconds were left between them here, both times, so it is
+not that. It looks like the price of a binary the system has not seen. A person meets
+it once for each build, and a recording asked for in those ten seconds waits.
+
+### What is not done
+
+- Nobody has pressed the button. The form's checks and what is written are tested, the
+  window was looked at; the click, the typing and the paste into the fields are for a
+  person.
+- A word cannot be untaught from the window. The file can be edited, and the window
+  opens it in Finder; a hand edit takes effect at the next start. Backlog 27h.
+- One edit cannot be taken back in a sentence already typed elsewhere. Backlog 25.
+- Text a rule removed is not shown as a change: a removed run leaves nothing behind to
+  carry the record, here or in `--explain`. Backlog 25b.
+- The word that was wrong has to be typed or pasted into the form. Selecting it in the
+  sentence does not fill it in.
+- A taught word is always exact. It cannot be taught with a condition, which is what
+  the hand-kept file and the rules are for.

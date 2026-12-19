@@ -76,6 +76,7 @@ final class DictationController {
             }
         case .profile, .mode:
             pipeline = nil
+            historyModel.dictionaryIsInUse = mode.usesDictionary
         case .microphone:
             // Takes effect at the next recording, which is also when it is first needed.
             recorder.microphoneUID = settings.microphoneUID
@@ -200,9 +201,98 @@ final class DictationController {
 
     var hasLastResult: Bool { lastAnnotated != nil }
 
-    /// What was dictated since the app was launched, for the menu. Not saved anywhere;
-    /// see `DictationHistory`.
-    private(set) var history = DictationHistory()
+    /// What was dictated since the app was launched, for the menu and the history
+    /// window. Not saved anywhere; see `DictationHistory`.
+    private(set) var history = DictationHistory() {
+        didSet { historyModel.entries = history.entries }
+    }
+
+    /// What the history window reads, kept current from here.
+    let historyModel = HistoryModel()
+
+    private func connectHistoryWindow() {
+        historyModel.dictionaryIsInUse = mode.usesDictionary
+        historyModel.copy = { text in
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+        }
+        historyModel.clear = { [weak self] in self?.clearHistory() }
+        historyModel.tryLesson = { [weak self] heard, meant, sentence in
+            self?.tryLesson(heard: heard, meant: meant, on: sentence) ?? .unavailable("")
+        }
+        historyModel.keep = { [weak self] lesson in self?.keep(lesson) }
+        historyModel.revealTaughtWords = {
+            let folder = UserLocations.dictionaryDirectory
+            try? FileManager.default.createDirectory(
+                at: folder, withIntermediateDirectories: true)
+            let file = TaughtTerms.file(in: folder)
+            if FileManager.default.fileExists(atPath: file.path) {
+                NSWorkspace.shared.activateFileViewerSelecting([file])
+            } else {
+                NSWorkspace.shared.open(folder)
+            }
+        }
+    }
+
+    /// Says what teaching a word would do, without teaching it.
+    ///
+    /// The sentence is run again from what the engine wrote, once as things are and once
+    /// with the lesson, and the two are compared. Comparing with what was typed at the
+    /// time would also show every word taught since.
+    private func tryLesson(
+        heard: String, meant: String, on sentence: DictationHistory.Entry
+    ) -> HistoryModel.Trial {
+        let pipeline: Pipeline
+        do {
+            pipeline = try currentPipeline()
+        } catch {
+            return .unavailable("字典讀不進來，所以現在沒辦法教：\(error)")
+        }
+        switch TaughtTerms.lesson(
+            heard: heard, meant: meant, knowing: pipeline.resolver.dictionary)
+        {
+        case .failure(let refusal):
+            return .refused(refusal)
+        case .success(let lesson):
+            let source = sentence.recognised.isEmpty ? sentence.text : sentence.recognised
+            guard let now = try? pipeline.run(source).rendered,
+                let then = try? pipeline.taught(lesson).run(source).rendered
+            else { return .ready(lesson, sentence: nil) }
+            return .ready(lesson, sentence: then == now ? nil : then)
+        }
+    }
+
+    /// Writes a taught word to the person's own dictionary and reads the dictionary again,
+    /// so that the next sentence has it. Says what went wrong, if something did.
+    private func keep(_ lesson: TaughtTerms.Lesson) -> String? {
+        do {
+            try TaughtTerms.add(lesson, in: UserLocations.dictionaryDirectory)
+        } catch let error as TaughtTerms.WriteError {
+            // Never the word: what a person teaches is made of what they say.
+            Self.log.error("a taught word was not kept: the file could not be read")
+            switch error {
+            case .unreadable(let url, _):
+                return "\(url.lastPathComponent) 讀不進來，所以沒有寫入。請先修好或刪掉那個檔案。"
+            }
+        } catch {
+            // Which failure, and not its description, which names the folder it was in.
+            let failure = error as NSError
+            Self.log.error(
+                """
+                a taught word was not kept: \(failure.domain, privacy: .public) \
+                \(failure.code)
+                """)
+            return "寫不進個人字典：\(error.localizedDescription)"
+        }
+        Self.log.notice("a word was taught from the history window")
+        pipeline = nil
+        do {
+            _ = try currentPipeline()
+        } catch {
+            return "已經寫進個人字典，可是字典重新讀取失敗：\(error)"
+        }
+        return nil
+    }
 
     /// Puts the last result back on screen, for someone who asked to see it.
     func showLastResult() {
@@ -268,6 +358,7 @@ final class DictationController {
     // MARK: - Lifecycle
 
     func start() {
+        connectHistoryWindow()
         results.onOpenSettings = { Permissions.openSettings(for: .accessibility) }
         results.onInsertAgain = { text in
             // The panel never takes focus, so the insertion point is still wherever the
@@ -779,14 +870,18 @@ final class DictationController {
 
             do {
                 let method = try TextInserter.insert(text)
-                history.add(text, at: Date(), reachedCursor: true)
+                history.add(
+                    text, at: Date(), reachedCursor: true, recognised: transcript.text,
+                    result: result)
                 // A paste is sent and not seen to arrive, so it is not called more than
                 // it is. If nothing appeared, the sentence is in the history.
                 remember(
                     recognised: transcript.text, result: result,
                     outcome: method.isVerified ? .inserted : .pasted)
             } catch {
-                history.add(text, at: Date(), reachedCursor: false)
+                history.add(
+                    text, at: Date(), reachedCursor: false, recognised: transcript.text,
+                    result: result)
                 // The sentence must not be lost. Insertion fails for reasons a person can act
                 // on, such as focus sitting on something that takes no text, so the result
                 // goes to the clipboard and the panel says where it went.

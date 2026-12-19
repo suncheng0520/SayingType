@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var dictation = DictationController(settings: settings)
     private lazy var settingsWindow = SettingsWindow(
         settings: settings, status: dictation.status)
+    private lazy var historyWindow = HistoryWindow(model: dictation.historyModel)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -212,6 +213,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindow.show()
     }
 
+    @objc private func showHistory() {
+        historyWindow.show()
+    }
+
     @objc private func showLastResult() {
         dictation.showLastResult()
     }
@@ -223,7 +228,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func historyItem() -> NSMenuItem {
         let item = NSMenuItem(title: "歷史記錄", action: nil, keyEquivalent: "")
         let submenu = NSMenu()
-        let entries = dictation.history.entries
+        // The menu is for fetching a sentence back. The window has all of them, what was
+        // done to each, and a way to teach a word.
+        let window = self.item("開啟歷史記錄視窗…", #selector(showHistory), key: "y")
+        window.keyEquivalentModifierMask = [.command, .shift]
+        submenu.addItem(window)
+        submenu.addItem(.separator())
+        let entries = Array(dictation.history.entries.prefix(DictationHistory.menuLength))
         if entries.isEmpty {
             let empty = NSMenuItem(title: "還沒有聽寫過", action: nil, keyEquivalent: "")
             empty.isEnabled = false

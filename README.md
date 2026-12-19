@@ -69,12 +69,16 @@ Built and working today:
   would have shown and when. Section 26.
 - Each result shows for a moment and is kept under History in the menu, where choosing a
   sentence copies it. The history is in memory only and ends when the app quits.
+- A history window lists every sentence since the app was opened with what the dictionary
+  and the rules changed in it. When a word came out wrong you say there what it should
+  have been, see what the sentence would become, and it is right from the next sentence
+  on. `sayingtype teach` does the same from a terminal. Section 38.
 - A settings window: which key, which microphone, which model, how much is corrected, the
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 479 tests in 50 suites pass. Five run only where the Qwen3-ASR model is installed, and
-  seven that draw or show the interface, or ask the open applications where their
+- 529 tests in 57 suites pass. Five run only where the Qwen3-ASR model is installed, and
+  nine that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.
 
@@ -169,6 +173,19 @@ is loaded after everything above, so on a conflict your spelling wins. If you al
 list of terms and a list of corrections somewhere else, `sayingtype import-vocabulary --terms
 terms.yaml --corrections corrections.yaml` converts them, and can be run again whenever they
 change.
+
+The quickest way to add to it is to say so when a word comes out wrong: 教它一個詞 in the
+app's history window, or
+
+```bash
+sayingtype teach --try "我讀歐迪西跟鼠疫" 歐迪西 奧德賽
+```
+
+which prints the sentence before and after and keeps the word in `added-in-app.yaml` in
+that folder. That file is the app's, is read last, and is the only one it writes; a file
+you keep by hand is never touched. Its entries say `extends: true`: they add an alias to
+a term and leave its category and conditions where they were declared, so the title
+above is still a book to the rules.
 
 A dictionary entry says a word is always another. For a word that is wrong only in some
 company there are rules of your own, in `~/Library/Application Support/SayingType/rules/`,

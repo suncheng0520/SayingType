@@ -314,13 +314,30 @@ appears, speak, and let go.
 **25. Show what changed, and let the user revert one edit** `area:app` **partly done**
 A result panel now shows the corrected text, the recognised text when it differs, the number
 of corrections and suggestions, and a Copy button, after every utterance. It is a
-non-activating panel, so Copy works without moving the insertion point. What it does not yet
-do is let a single edit be reverted, or show which rule made each change.
-**26. Accept or reject suggestions** `area:app`
-The result panel counts them but cannot yet show or accept them.
+non-activating panel, so Copy works without moving the insertion point. The history window
+(2026-12-19) lists each change the dictionary and the rules made to each sentence, with
+the layer and, on hover, the category or rule; `docs/measurements.md` section 38. What
+is still missing is taking a single edit back in a sentence that has already been typed
+into another application.
+
+**25b. Text a rule removed is not recorded** `area:core`
+A removed run leaves no segment, so nothing carries the edit: `--explain` says nothing
+changed when two spaces were collapsed, the history window lists no change, and
+`AnnotatedText.original` no longer reconstructs what was recognised. A filler-removal
+rule of a person's own would be invisible. Needs segments that can be empty, and every
+reader of segments to expect one.
+**26. Accept or reject suggestions** `area:app` **partly done**
+The result panel counts them. The history window shows each one, with a button that
+makes it a taught word from then on (2026-12-19). It does not change the sentence
+already typed, and a suggestion cannot be refused for good, so the same guess is shown
+again next time.
 The counterpart to never applying an uncertain match silently. Without this surface, those
 matches are simply lost.
-**27. Dictionary editing in the app** `area:dict`
+**27. Dictionary editing in the app** `area:dict` **partly done**
+A word can be taught from the history window or with `sayingtype teach` (2026-12-19):
+it becomes an alias in `added-in-app.yaml`, a file the app owns, and is in force from
+the next sentence. Listing what was taught, removing a word, and adding a term with a
+category or a condition are not there; the file is edited by hand for those.
 
 **27a. A personal dictionary outside the repository** `area:dict` **done**
 `~/Library/Application Support/SayingType/dictionary/`, merged last so it wins, readable only
@@ -338,6 +355,12 @@ dictionary term. `docs/measurements.md` section 37.
 **27h. A changed personal file should not need a restart** `area:app`
 The pipeline is built once, at launch. Somebody trying a rule has to quit and reopen to
 see it. Looking at the two folders' modification times before each sentence would do.
+A word taught in the app is the exception: the app wrote the file, so it reads the
+dictionary again itself.
+
+**27k. Fill the teaching form from a selection** `area:app`
+The word that was wrong has to be typed or pasted into the form. Selecting it in the
+sentence should be enough, which wants a text view that says what is selected.
 
 **27i. A personal dictionary that does not parse stops dictation** `area:core`
 Rules are forgiven a broken file since 27a's second half; the dictionary is not. The

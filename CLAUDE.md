@@ -27,10 +27,10 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-19)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 297 core tests in
-31 suites, 78 platform tests in 7, 26 interface tests in 5 and 78 Qwen3-ASR engine tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 337 core tests in
+37 suites, 78 platform tests in 7, 36 interface tests in 6 and 78 Qwen3-ASR engine tests in
 7 pass. Five of the last run the real model and are skipped on a machine that does not have
-it, CI included. Six of the interface tests draw the screens or show the real panels, and
+it, CI included. Eight of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
 when asked.
 
@@ -140,12 +140,34 @@ Built and covered by tests:
   two that are open: Whisper drops text and punctuation across pauses, which Qwen3-ASR
   does not (backlog 18e), and a recording over a minute is joined with full stops in the
   final text too (18f). Section 34
-- `DictationHistory`, the last twenty results, in the menu under 歷史記錄, where choosing
-  one copies it. In memory only and gone when the app quits: writing dictated text to disk
+- `DictationHistory`, the last hundred results, twenty of them in the menu under 歷史記錄,
+  where choosing one copies it, and all of them in the history window below. Each keeps
+  what the engine wrote and the annotated result. In memory only and gone when the app quits: writing dictated text to disk
   is a setting to be asked for, not a default. It exists because the panel that shows each
   result now leaves after 1.5 s (4 s when something went wrong; the pointer resting on it
   holds it), at the user's request on 2026-12-18: at twelve seconds it sat over the window
   being typed into. A sentence that did not reach the cursor is fetched from History
+- The history window and teaching a word (2026-12-19, step 8 of the second plan).
+  `HistoryWindow` in the interface target, an ordinary window that takes the keyboard,
+  opened from the top of the menu's history. Each sentence shows what the dictionary and
+  the rules decided (`ChangeSummary`); conversion, punctuation and spacing are counted on
+  one line, because a Simplified sentence has a dozen of those. 教它一個詞 takes what was
+  written and what was meant, says what that sentence would become, and keeps the lesson
+  in `added-in-app.yaml` in the person's own dictionary folder (`TaughtTerms`), after
+  which the app reads its dictionary again by itself. **That file is the only one the app
+  writes; a hand-kept file is never rewritten.** The loader reads it last by name. Its
+  entries say `extends: true`, which adds aliases to a term declared elsewhere and
+  leaves its category and conditions there; declaring the term again would replace it.
+  **A lesson is checked against the dictionary first** (`TaughtTerms.lesson`): the word
+  meant takes the dictionary's spelling when it has one, and what was written may not be
+  how the dictionary writes a term, or a second pass would change what the first wrote.
+  One character is refused; that is a rule's work. `sayingtype teach` is the same from
+  the command line and is how to check the whole path without a mouse. **An edit's
+  original is divided with it when it was character for character**
+  (`AnnotatedText.replace`): conversion marks runs with no regard for words, the
+  dictionary takes a word from the middle, and `--explain` used to print 读奥 to 讀 and
+  德赛 to 《奧德賽》. Text a rule removes still leaves no record (backlog 25b). Nobody
+  has clicked the window's buttons yet; `docs/measurements.md` section 38
 - `ContextEngine`, choosing which dictionary terms are worth decoder prompt tokens, and the
   style example
 - `ModelStore`: models live in `~/Library/Application Support/SayingType/models`, and one
@@ -290,6 +312,7 @@ swift run -c release sayingtype transcribe path/to/audio.wav   # full pipeline f
 swift run sayingtype transcribe --model openai_whisper-large-v3-v20240930 path/to/audio.wav   # Whisper
 swift run -c release sayingtype live path/to/audio.wav         # the preview, timed
 swift run sayingtype import-vocabulary --terms a.yaml --corrections b.yaml   # personal dictionary and rules
+swift run sayingtype teach --dry-run --try "一句話" 寫錯的 應該是             # teach a word; without --dry-run it is kept
 swift run sayingtype correct --no-user-dictionary --no-user-rules "text"     # shipped files only
 swift run sayingtype bench-record                           # record yourself reading sentences
 swift run sayingtype bench --details                        # compare engines on those recordings
@@ -318,16 +341,18 @@ Package.swift                 # name is set explicitly; the directory name has s
 Sources/
   SayingTypeCore/              # pure Swift: no AppKit, AVFoundation or WhisperKit
     Text/                     # AnnotatedText, Layer, Edit, ScriptNormalizer, ConversionGuards,
-                              #   PhraseTable
+                              #   PhraseTable, ChangeSummary
     Resources/opencc/         # OpenCC's two tables and its licence: data, never edited
-    Dictionary/               # TermDictionary, DictionaryLoader, DictionaryResolver
+    Dictionary/               # TermDictionary, DictionaryLoader, DictionaryResolver,
+                              #   TaughtTerms
     Rules/                    # Rule, RuleLoader, RuleEngine
     Pipeline/                 # Pipeline, TranscriptionEngine, ContextEngine
   WhisperKitEngine/           # the only target that may import WhisperKit
   Qwen3ASREngine/             # the only target that may import MLX
   SayingTypeCLI/               # `sayingtype correct` and `sayingtype transcribe`
   SayingTypePlatform/         # AppKit, AVFoundation, Core Audio: recording, keys, insertion
-  SayingTypeInterface/        # SwiftUI in AppKit windows: indicator, result, settings
+  SayingTypeInterface/        # SwiftUI in AppKit windows: indicator, result, settings,
+                              #   history
   SayingTypeApp/               # the menu, and the controller that joins the rest together
 Tests/
   SayingTypeCoreTests/
@@ -404,7 +429,7 @@ ai:
 
 Resolver semantics:
 
-- Load order: `global.yaml` → topic files → `projects/*`; later entries win on conflict. Extend the schema only additively.
+- Load order: `global.yaml` → topic files → `projects/*` → `added-in-app.yaml`, the words taught in the app; later entries win on conflict. Extend the schema only additively. An entry with `extends: true` adds its aliases to the term of that name and declares nothing.
 - Longest match first, left to right, non-overlapping. Matching the canonical form itself is a no-op, so **the resolver must be idempotent**: `resolve(resolve(x)) == resolve(x)`, and `《奧德賽》` must never become `《《奧德賽》》`. Test this explicitly.
 - Match tiers in priority order: exact alias → pronunciation match → fuzzy. Chinese ASR errors are homophones (奧德塞/奧德賽, 卡謬/卡繆, 歐拉馬/奧拉馬), so "fuzzy" means phonetic similarity (pinyin or zhuyin, tone-insensitive first), not character edit distance. English terms match whatever their capitals. A different spacing is a different alias and has to be listed (`Whisper Kit` for `WhisperKit`); backlog 27f. Fuzzy matches need a minimum length and a threshold; never fuzzy-match a single character.
 - A canonical form may add punctuation (《》 for titles, 「」 for concepts). Such entries are context-sensitive (「荒謬」 as Camus's concept vs. 很荒謬 as an adjective), so scope them to project dictionaries rather than global ones.

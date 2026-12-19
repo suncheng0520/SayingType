@@ -19,7 +19,7 @@ struct SayingType: AsyncParsableCommand {
         version: SayingTypeCore.version,
         subcommands: [
             Correct.self, Transcribe.self, Live.self, Listen.self, Permissions_.self,
-            ImportVocabulary.self, BenchRecord.self, Bench.self,
+            ImportVocabulary.self, Teach.self, BenchRecord.self, Bench.self,
         ]
     )
 }

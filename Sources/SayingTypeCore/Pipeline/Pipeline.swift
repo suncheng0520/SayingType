@@ -10,7 +10,7 @@ public enum Mode: String, Sendable, Codable, CaseIterable {
     /// Adds a local language model. Probabilistic, and guarded.
     case polish
 
-    var usesDictionary: Bool { self != .raw }
+    public var usesDictionary: Bool { self != .raw }
     var usesRules: Bool { self != .raw }
     var usesLanguageModel: Bool { self == .polish }
 }
