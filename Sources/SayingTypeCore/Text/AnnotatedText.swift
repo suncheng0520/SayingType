@@ -137,6 +137,31 @@ public struct AnnotatedText: Sendable, Codable, Hashable {
             rebuilt.append(Segment(text: newText, edit: edit))
         }
 
+        /// What a run was before it was edited, character for character, when that can be
+        /// said: the run is an edit and its origin is as long as it is.
+        ///
+        /// That is what script conversion leaves, one character for one. Such a run can be
+        /// divided and each part keep its own origin. It matters because conversion marks a
+        /// run wherever characters changed, with no regard for words, and the dictionary
+        /// then takes a word out of the middle: 读奥 became 讀奧, and the dictionary wanted
+        /// 奧德賽. Left whole, the origin stayed with 讀 and the title was recorded as made
+        /// from 德赛. Every character was accounted for and no change could be read.
+        func origin(of segment: Segment, length: Int) -> [Character]? {
+            guard let existing = segment.edit, !segment.continuesPrevious else { return nil }
+            let original = Array(existing.original)
+            return original.count == length ? original : nil
+        }
+
+        func piece(_ text: ArraySlice<Character>, of segment: Segment, from origin: [Character]?)
+            -> Segment
+        {
+            var part = Segment(text: String(text), edit: segment.edit)
+            if let origin {
+                part.edit?.original = String(origin[text.startIndex..<text.endIndex])
+            }
+            return part
+        }
+
         for segment in segments {
             let chars = Array(segment.text)
             let start = cursor
@@ -166,24 +191,24 @@ public struct AnnotatedText: Sendable, Codable, Hashable {
                         text: segment.text
                     )
                 }
+                let divisible =
+                    local > 0 && local < chars.count
+                    ? origin(of: segment, length: chars.count) : nil
                 if local > 0 {
-                    rebuilt.append(
-                        Segment(
-                            text: String(chars[0..<local]),
-                            edit: segment.edit,
-                            continuesPrevious: segment.continuesPrevious
-                        ))
+                    var head = piece(chars[0..<local], of: segment, from: divisible)
+                    head.continuesPrevious = segment.continuesPrevious
+                    rebuilt.append(head)
                 }
                 insertOnce()
                 if local < chars.count {
-                    rebuilt.append(
-                        Segment(
-                            text: String(chars[local...]),
-                            edit: segment.edit,
-                            // The head kept this run's origin, so the tail must not repeat it.
-                            continuesPrevious: local > 0
-                                ? segment.edit != nil : segment.continuesPrevious
-                        ))
+                    var tail = piece(chars[local...], of: segment, from: divisible)
+                    // The head kept this run's origin, so the tail must not repeat it,
+                    // unless each has been given its own part of it.
+                    tail.continuesPrevious =
+                        divisible != nil
+                        ? false
+                        : (local > 0 ? segment.edit != nil : segment.continuesPrevious)
+                    rebuilt.append(tail)
                 }
                 continue
             }
@@ -207,38 +232,39 @@ public struct AnnotatedText: Sendable, Codable, Hashable {
 
             let headSurvives = localLower > 0
             let tailSurvives = localUpper < chars.count
+            let divisible =
+                headSurvives || tailSurvives ? origin(of: segment, length: chars.count) : nil
 
             // What the consumed text contributes to the reconstructed recognised text.
             //
             // Untouched text contributes itself. Text that was already an edit contributes
-            // its recorded origin, but only when nothing else is left to carry it: if a head
-            // or tail of that run survives, the origin stays with the survivor and the
-            // consumed part contributes nothing. Without this, splitting an edited run would
-            // duplicate its origin and `original` would no longer reconstruct what was said.
+            // its recorded origin. Where the run is only partly consumed and its origin
+            // can be divided, the consumed part contributes its own share. Where it cannot,
+            // the origin stays whole with the head or tail that survives and the consumed
+            // part contributes nothing. Either way an origin is counted once: otherwise
+            // splitting an edited run would duplicate it and `original` would no longer
+            // reconstruct what was said.
             if segment.edit == nil {
                 covered += String(chars[localLower..<localUpper])
+            } else if let divisible {
+                covered += String(divisible[localLower..<localUpper])
             } else if !headSurvives, !tailSurvives {
                 covered += segment.originalText
             }
 
             if headSurvives {
-                rebuilt.append(
-                    Segment(
-                        text: String(chars[0..<localLower]),
-                        edit: segment.edit,
-                        continuesPrevious: segment.continuesPrevious
-                    ))
+                var head = piece(chars[0..<localLower], of: segment, from: divisible)
+                head.continuesPrevious = segment.continuesPrevious
+                rebuilt.append(head)
             }
             insertOnce()
             if tailSurvives {
-                rebuilt.append(
-                    Segment(
-                        text: String(chars[localUpper...]),
-                        edit: segment.edit,
-                        continuesPrevious: headSurvives
-                            ? segment.edit != nil
-                            : segment.continuesPrevious
-                    ))
+                var tail = piece(chars[localUpper...], of: segment, from: divisible)
+                tail.continuesPrevious =
+                    divisible != nil
+                    ? false
+                    : (headSurvives ? segment.edit != nil : segment.continuesPrevious)
+                rebuilt.append(tail)
             }
         }
 

@@ -249,6 +249,53 @@ struct AnnotatedTextTests {
         #expect(decoded.original == raw)
     }
 
+    @Test("a character-for-character edit divides, and each part keeps what it came from")
+    func dividingAnAlignedEdit() throws {
+        // Conversion marks a run where characters changed, with no regard for words, and
+        // the dictionary then wants a word from the middle of it.
+        var text = AnnotatedText(raw: "我读奥德赛记")
+        try text.replace(1..<6, with: "讀奧德賽記", edit: Edit(layer: .script))
+        try text.replace(2..<5, with: "《奧德賽》", edit: dictionaryEdit("books"))
+        #expect(text.rendered == "我讀《奧德賽》記")
+        #expect(text.original == "我读奥德赛记")
+
+        let changes = text.segments.filter(\.isChange)
+        #expect(changes.map(\.text) == ["讀", "《奧德賽》", "記"])
+        #expect(changes.map { $0.edit?.original } == ["读", "奥德赛", "记"])
+        #expect(changes.map { $0.edit?.layer } == [.script, .dictionary, .script])
+    }
+
+    @Test("a part of such an edit that did not change is not a change")
+    func anUnchangedPartIsNotAChange() throws {
+        var text = AnnotatedText(raw: "看了奥德赛")
+        // 看了 is the same in both scripts and was inside the run all the same.
+        try text.replace(0..<5, with: "看了奧德賽", edit: Edit(layer: .script))
+        try text.replace(2..<5, with: "《奧德賽》", edit: dictionaryEdit("books"))
+        #expect(text.original == "看了奥德赛")
+        #expect(text.segments.filter(\.isChange).map(\.text) == ["《奧德賽》"])
+        #expect(text.segments.first?.edit?.original == "看了")
+    }
+
+    @Test("inserting inside a character-for-character edit divides it the same way")
+    func insertingInsideAnAlignedEdit() throws {
+        var text = AnnotatedText(raw: "读书记录")
+        try text.replace(0..<4, with: "讀書記錄", edit: Edit(layer: .script))
+        try text.replace(2..<2, with: "，", edit: ruleEdit("comma"))
+        #expect(text.rendered == "讀書，記錄")
+        #expect(text.original == "读书记录")
+        #expect(text.segments.map { $0.edit?.original } == ["读书", "", "记录"])
+        #expect(text.segments.map(\.continuesPrevious) == [false, false, false])
+    }
+
+    @Test("an edit that changed the length cannot be divided, and stays whole with what is left")
+    func anUnalignedEditStaysWhole() throws {
+        var text = AnnotatedText(raw: raw)
+        try text.replace(4..<7, with: "《奧德賽》", edit: dictionaryEdit("books"))
+        try text.replace(5..<6, with: "X", edit: dictionaryEdit("books"))
+        // Nothing says which of 奧德賽 became which of 《奧德賽》, so nothing is guessed.
+        #expect(text.segments.map(\.originalText) == ["我昨天讀", "奧德賽", "", "", "跟鼠疫"])
+    }
+
     @Test("comparing layers compares authority, not pipeline position")
     func layerAuthority() {
         // Dictionary > Rule Engine > LLM, with the raw material at the bottom.
