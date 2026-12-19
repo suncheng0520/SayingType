@@ -151,6 +151,9 @@ public struct RuleEngine: Sendable {
         text: String
     ) -> Bool {
         guard let conditions = rule.when else { return true }
+        if let pattern = conditions.unlessWholeText, Self.whole(text, matches: pattern) {
+            return false
+        }
         let characters = Array(text)
         let (leftSegment, rightSegment) = annotated.neighbours(of: offsets)
         let leftCharacter = offsets.lowerBound > 0 ? characters[offsets.lowerBound - 1] : nil
@@ -176,6 +179,17 @@ public struct RuleEngine: Sendable {
             return false
         }
         return true
+    }
+
+    /// Whether the text from its first character to its last matches the pattern. A
+    /// pattern that cannot be read matches nothing; a file with one is refused when it is
+    /// loaded.
+    static func whole(_ text: String, matches pattern: String) -> Bool {
+        guard let regex = try? NSRegularExpression(pattern: "\\A(?:\(pattern))\\z") else {
+            return false
+        }
+        let full = NSRange(text.startIndex..., in: text)
+        return regex.firstMatch(in: text, range: full) != nil
     }
 
     private enum Side { case left, right }

@@ -83,6 +83,10 @@ public struct Pipeline: Sendable {
     ///   written against text as the shipped rules leave it, with its punctuation settled,
     ///   and because a file here may switch a shipped rule off. Nil loads none. A file in
     ///   it that cannot be used is left out and named in `problems`.
+    /// - Parameter enabledRules: shipped rules to switch on, by identifier: the ones that
+    ///   wait to be asked for, as a setting asks. Done before the person's own files are
+    ///   read, so that a file of theirs which switches the rule off still has the last
+    ///   word.
     public static func load(
         mode: Mode,
         profile: String,
@@ -91,6 +95,7 @@ public struct Pipeline: Sendable {
         ruleDirectory: URL,
         userDictionaryDirectory: URL? = nil,
         userRuleDirectory: URL? = nil,
+        enabledRules: [String] = [],
         phonetics: Bool = true
     ) throws -> Pipeline {
         var dictionary =
@@ -103,6 +108,7 @@ public struct Pipeline: Sendable {
             dictionary.merge(try DictionaryLoader.loadDirectory(userDictionaryDirectory))
         }
         var rules = try RuleLoader.load(profile: profile, in: ruleDirectory)
+            .switchingOn(enabledRules)
         var problems: [PersonalFileProblem] = []
         if let userRuleDirectory {
             let personal = RuleLoader.loadPersonal(in: userRuleDirectory)

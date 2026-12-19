@@ -325,7 +325,12 @@ struct HistoryRow: View {
             Image(systemName: "arrow.right")
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(.tertiary)
-            Text(line.written)
+            // Something a rule took out has nothing to show for itself but the saying so.
+            if line.written.isEmpty {
+                Text("（去掉）").foregroundStyle(.secondary)
+            } else {
+                Text(line.written)
+            }
             if !line.tag.isEmpty {
                 Text(line.tag)
                     .font(.system(size: 10))

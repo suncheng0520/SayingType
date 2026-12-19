@@ -99,6 +99,16 @@ struct PipelineOptions: ParsableArguments {
     @Flag(name: .long, help: "Use only the shipped rules, ignoring your own.")
     var noUserRules = false
 
+    @Option(
+        name: .long,
+        help: """
+            Switch on a shipped rule that is off until asked for, by its identifier. May be \
+            given more than once. \(Rule.hesitationClause) drops a clause that is only a \
+            hesitation sound.
+            """
+    )
+    var enableRule: [String] = []
+
     /// The personal dictionary to merge last, if any.
     ///
     /// An explicit `--dictionaries` list asks for exactly those files, which is how an
@@ -142,6 +152,7 @@ struct PipelineOptions: ParsableArguments {
             ruleDirectory: Configuration.directory(named: "rules", override: rulesPath),
             userDictionaryDirectory: userDictionaryDirectory,
             userRuleDirectory: userRuleDirectory,
+            enabledRules: enableRule,
             phonetics: !noPhonetic
         )
         // Said on standard error, so that what is printed as the result stays the result.
@@ -178,8 +189,9 @@ struct Correct: ParsableCommand {
         for segment in result.segments where segment.isChange {
             guard let edit = segment.edit else { continue }
             let source = edit.ruleID ?? edit.category ?? edit.layer.rawValue
+            let written = segment.isRemoval ? "(removed)" : segment.text
             let line =
-                "  \(edit.original) -> \(segment.text)   [\(edit.layer.rawValue): \(source)]\n"
+                "  \(edit.original) -> \(written)   [\(edit.layer.rawValue): \(source)]\n"
             FileHandle.standardError.write(line.data(using: .utf8)!)
             any = true
         }
@@ -297,7 +309,8 @@ struct Transcribe: AsyncParsableCommand {
         for segment in result.segments where segment.isChange {
             guard let edit = segment.edit else { continue }
             let source = edit.ruleID ?? edit.category ?? edit.layer.rawValue
-            note("  \(edit.original) -> \(segment.text)   [\(edit.layer.rawValue): \(source)]")
+            let written = segment.isRemoval ? "(removed)" : segment.text
+            note("  \(edit.original) -> \(written)   [\(edit.layer.rawValue): \(source)]")
         }
     }
 
@@ -430,7 +443,8 @@ struct Listen: AsyncParsableCommand {
         for segment in result.segments where segment.isChange {
             guard let edit = segment.edit else { continue }
             let source = edit.ruleID ?? edit.category ?? edit.layer.rawValue
-            note("  \(edit.original) -> \(segment.text)   [\(edit.layer.rawValue): \(source)]")
+            let written = segment.isRemoval ? "(removed)" : segment.text
+            note("  \(edit.original) -> \(written)   [\(edit.layer.rawValue): \(source)]")
         }
     }
 

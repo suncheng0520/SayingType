@@ -73,15 +73,23 @@ public struct RuleConditions: Sendable, Codable, Hashable {
     /// names `books` on both sides with `left` and `right` instead. The condition stays for
     /// rule files that want the general form, and because the schema only grows.
     public var betweenSameCategorySpans: Bool?
+    /// A regular expression. Where the whole text matches it, the rule applies nowhere.
+    ///
+    /// For a rule that takes something out and must not take out everything. A clause
+    /// that is only a hesitation sound can be dropped from a sentence; an utterance that is
+    /// only that sound is an answer, and dropping it would type nothing at all.
+    public var unlessWholeText: String?
 
     public init(
         left: NeighbourCondition? = nil,
         right: NeighbourCondition? = nil,
-        betweenSameCategorySpans: Bool? = nil
+        betweenSameCategorySpans: Bool? = nil,
+        unlessWholeText: String? = nil
     ) {
         self.left = left
         self.right = right
         self.betweenSameCategorySpans = betweenSameCategorySpans
+        self.unlessWholeText = unlessWholeText
     }
 }
 
@@ -144,23 +152,48 @@ public struct Rule: Sendable, Codable, Hashable, Identifiable {
     }
 }
 
+extension Rule {
+    /// The shipped rule that drops a clause made only of a hesitation sound. It is off
+    /// until somebody asks for it, because it removes something that was said.
+    public static let hesitationClause = "fillers.hesitation-clause"
+}
+
 /// One `rules/*.yaml` file.
 public struct RuleSet: Sendable, Codable, Hashable {
     public var rules: [Rule]
     /// Identifiers of rules from earlier files to switch off.
     public var disable: [String]
+    /// Identifiers of rules from earlier files to switch on: the ones that ship with
+    /// `enabled: false` and wait to be asked for.
+    public var enable: [String]
 
-    public init(rules: [Rule] = [], disable: [String] = []) {
+    public init(rules: [Rule] = [], disable: [String] = [], enable: [String] = []) {
         self.rules = rules
         self.disable = disable
+        self.enable = enable
     }
 
-    private enum CodingKeys: String, CodingKey { case rules, disable }
+    private enum CodingKeys: String, CodingKey { case rules, disable, enable }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         rules = try container.decodeIfPresent([Rule].self, forKey: .rules) ?? []
         disable = try container.decodeIfPresent([String].self, forKey: .disable) ?? []
+        enable = try container.decodeIfPresent([String].self, forKey: .enable) ?? []
+    }
+
+    /// This set with the named rules switched on. A name that is no rule's is ignored:
+    /// a setting may outlive the rule it was for.
+    public func switchingOn(_ identifiers: some Sequence<String>) -> RuleSet {
+        let wanted = Set(identifiers)
+        guard !wanted.isEmpty else { return self }
+        var copy = self
+        copy.rules = rules.map { rule in
+            var rule = rule
+            if wanted.contains(rule.id) { rule.enabled = true }
+            return rule
+        }
+        return copy
     }
 
     /// Layers another file on top of this one, in load order.
@@ -177,13 +210,18 @@ public struct RuleSet: Sendable, Codable, Hashable {
                 combined.append(rule)
             }
         }
+        // Off wins over on within one file: a file that says both has said "off" last in
+        // every sense that matters to somebody whose text is being changed.
+        let switchedOn = Set(other.enable)
         let switchedOff = Set(other.disable)
         combined = combined.map { rule in
             var copy = rule
+            if switchedOn.contains(rule.id) { copy.enabled = true }
             if switchedOff.contains(rule.id) { copy.enabled = false }
             return copy
         }
-        return RuleSet(rules: combined, disable: disable + other.disable)
+        return RuleSet(
+            rules: combined, disable: disable + other.disable, enable: enable + other.enable)
     }
 
     public var active: [Rule] { rules.filter(\.enabled) }

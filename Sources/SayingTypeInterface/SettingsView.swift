@@ -117,6 +117,9 @@ struct SettingsView: View {
                     Text(option.title).tag(option.name)
                 }
             }
+            Toggle("去掉停頓時的「嗯」", isOn: $settings.dropsHesitations)
+                .disabled(!settings.mode.usesDictionary)
+            note(Self.hesitationNote(on: settings.dropsHesitations, mode: settings.mode))
         } header: {
             Text("辨識")
         } footer: {
@@ -220,6 +223,17 @@ struct SettingsView: View {
                 settings.chooseMicrophone(devices.first { $0.uid == uid })
             }
         )
+    }
+
+    /// What the hesitation switch does, said exactly, because it is the one setting here
+    /// that takes out something that was said.
+    static func hesitationNote(on: Bool, mode: Mode) -> String {
+        guard mode.usesDictionary else { return "「原樣」不套用規則，這個選項不會作用。" }
+        return on
+            ? "自成一小句的「嗯、呃、哦、喔、欸」不會打出來，例如「嗯，我覺得可以」會打成「我覺得可以」。"
+                + "句子裡面的不動，整句只有「嗯」時照樣打出來。去掉了什麼，歷史記錄視窗看得到。"
+            : "想事情時發出的聲音，有時會被聽成「嗯，」或「哦。」打出來。"
+                + "打開後，自成一小句的這類字不會打出來。"
     }
 
     private func note(_ text: String, warning: Bool = false) -> some View {

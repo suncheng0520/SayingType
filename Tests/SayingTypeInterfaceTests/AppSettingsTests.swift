@@ -42,6 +42,9 @@ struct AppSettingsTests {
         #expect(fresh.showsLivePreview)
         #expect(fresh.playsStartCue)
         #expect(fresh.opensMicrophoneEarly)
+        // The one correction that removes something that was said waits to be asked for.
+        #expect(!fresh.dropsHesitations)
+        #expect(fresh.enabledRules.isEmpty)
     }
 
     @Test("every setting survives a relaunch")
@@ -57,6 +60,7 @@ struct AppSettingsTests {
         before.showsLivePreview = false
         before.playsStartCue = false
         before.opensMicrophoneEarly = false
+        before.dropsHesitations = true
         before.chooseMicrophone(
             InputDevice(deviceID: 7, uid: "a-microphone", name: "A Microphone", transport: .usb))
 
@@ -69,6 +73,8 @@ struct AppSettingsTests {
         #expect(!after.showsLivePreview)
         #expect(!after.playsStartCue)
         #expect(!after.opensMicrophoneEarly)
+        #expect(after.dropsHesitations)
+        #expect(after.enabledRules == [Rule.hesitationClause])
         #expect(after.microphoneUID == "a-microphone")
         #expect(after.microphoneName == "A Microphone")
     }
@@ -137,7 +143,21 @@ struct AppSettingsTests {
         changing.chooseMicrophone(microphone)
         changing.showsLivePreview = false
         changing.showsResults = true
+        changing.dropsHesitations = true
+        changing.dropsHesitations = true
 
-        #expect(heard == [.model, .mode, .profile, .microphone, .display])
+        #expect(heard == [.model, .mode, .profile, .microphone, .display, .rules])
+    }
+
+    @Test("the hesitation switch says what it does, and that it does nothing in Raw")
+    func hesitationNote() {
+        let off = SettingsView.hesitationNote(on: false, mode: .correct)
+        let on = SettingsView.hesitationNote(on: true, mode: .correct)
+        #expect(off != on)
+        #expect(on.contains("歷史記錄"))
+        #expect(SettingsView.hesitationNote(on: true, mode: .raw).contains("原樣"))
+        #expect(
+            SettingsView.hesitationNote(on: true, mode: .raw)
+                == SettingsView.hesitationNote(on: false, mode: .raw))
     }
 }

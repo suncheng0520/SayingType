@@ -320,12 +320,19 @@ the layer and, on hover, the category or rule; `docs/measurements.md` section 38
 is still missing is taking a single edit back in a sentence that has already been typed
 into another application.
 
-**25b. Text a rule removed is not recorded** `area:core`
-A removed run leaves no segment, so nothing carries the edit: `--explain` says nothing
-changed when two spaces were collapsed, the history window lists no change, and
-`AnnotatedText.original` no longer reconstructs what was recognised. A filler-removal
-rule of a person's own would be invisible. Needs segments that can be empty, and every
-reader of segments to expect one.
+**25b. Text a rule removed is not recorded** `area:core` **done**
+A removed run left no segment, so nothing carried the edit: `--explain` said nothing
+changed when two spaces were collapsed, the history window listed no change, and
+`AnnotatedText.original` no longer reconstructed what was recognised. A run with no
+text is now kept when it has an origin (2026-12-19), shown as `(removed)` and
+`（去掉）`; `docs/measurements.md` section 40.
+**25c. Hesitation sounds** `area:rules` **done as a rule to ask for, not yet dictated with**
+A sound made while thinking is written by Qwen3-ASR as 嗯 or 哦 in a clause of its own
+(section 39). `fillers.hesitation-clause` drops such a clause and is off until asked
+for, in the settings, with `--enable-rule` or by `enable:` in a rule file of one's own
+(2026-12-19, section 40). Measured on a synthetic hum only. What it does not reach: a
+sound the engine joins to a clause, 那個 and 就是 as fillers, English "um", and another
+voice in the room, for which the only measured help was a microphone nearer the mouth.
 **26. Accept or reject suggestions** `area:app` **partly done**
 The result panel counts them. The history window shows each one, with a button that
 makes it a taught word from then on (2026-12-19). It does not change the sentence

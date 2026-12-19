@@ -2476,3 +2476,236 @@ it once for each build, and a recording asked for in those ten seconds waits.
   sentence does not fill it in.
 - A taught word is always exact. It cannot be taught with a condition, which is what
   the hand-kept file and the rules are for.
+
+## 39. Sounds that are not the sentence: an evaluation, nothing built
+
+2026-12-19. Reported after a day of dictating with Qwen3-ASR: filler words appear that
+were not meant, and sounds from nearby seem to become words. The question put was
+whether noise reduction is the answer. Measured before answering, on the 25 bench
+recordings with sounds added to them, and on clips with no speech at all. In those
+recordings the voice sits at -34 dBFS and the room at -56.5, through a display's
+microphone.
+
+Every added sound is synthetic and levels are relative to the speaker's own. The
+"voice far off" is a system voice reading an invented sentence, dry, turned down. The
+"hum" is 0.45 s of harmonics of 130 Hz at the speaker's level, standing in for the
+sound a person makes while thinking. One sentence is worth 0.4 to 1 point here.
+
+### What becomes words and what does not
+
+No speech at all, eighteen clips. Nothing is written for digital silence, the room
+itself, pink noise at -50, -40 and -30 dBFS, white noise at -45 and -35, key presses
+loud and soft, the cue sound, or bursts of breath. Two things are written: the hum, as
+嗯, and the voice far off, in full and nearly right, at 11, 18 and 24 dB below the
+speaker's level, the last of which is the level of the room.
+
+The 25 recordings with a second and a half added at each end, Qwen3-ASR, characters
+wrong before the dictionary:
+
+| what was added | wrong | exact | added against clean | of them fillers |
+|---|---|---|---|---|
+| nothing | 16.4% | 6 | | |
+| the room, both ends | 16.4% | 6 | 2 | 1 |
+| a breath before and after | 16.6% | 5 | 2 | 1 |
+| key presses in the pauses | 16.6% | 6 | 2 | 1 |
+| key presses throughout | 15.0% | 6 | 1 | 0 |
+| a hum before | 21.1% | 0 | 25 | 24 |
+| a hum after | 20.4% | 1 | 20 | 19 |
+| a voice far off in the pauses, 24 dB down | 17.8% | 5 | | |
+| the same, 18 dB down | 22.7% | 4 | 35 | 1 |
+| the same, 12 dB down | 30.6% | 3 | | |
+| a voice far off under the speech, 18 dB down | 17.8% | 6 | 1 | 0 |
+| a fan, 15 dB below the voice | 20.4% | 4 | 6 | 0 |
+| a fan, 10 dB below | 21.1% | 3 | 9 | 1 |
+| a fan, 5 dB below | 37.5% | 2 | 13 | 0 |
+
+So: noise that is not a voice does not become a filler word, and up to a fan 10 dB
+below the voice it costs a few ordinary mistakes. A voiced sound made by the speaker
+is written, as 嗯 or 哦 about equally, in a clause of its own: `嗯，` at the start of
+23 of 25, `。嗯。` at the end of 19. And somebody else's voice is written whenever the
+speaker is not talking over it, however faint; talked over, it does not get in.
+
+Whisper large-v3-turbo on the same hum: 16.4% against its own 15.8%, and no sentence
+begins with a hesitation. It writes 嗯 for the hum alone and drops it before speech.
+It writes the far voice as Qwen3-ASR does (21.1%). The fillers are a difference
+between the engines, and Qwen3-ASR is the one writing what it heard.
+
+### Noise reduction
+
+The system's voice isolation unit (`AUSoundIsolation`), run offline over the same
+files. It does what it says: the fan in the pauses went from -45 dBFS to -109.
+
+| | as recorded | after isolation |
+|---|---|---|
+| clean | 16.4% | 18.2% |
+| a fan, 15 dB below | 20.4% | 20.2% |
+| a fan, 10 dB below | 21.1% | 25.9% |
+| a fan, 5 dB below | 37.5% | 47.0% |
+| a voice far off in the pauses | 22.7% | 27.1% |
+| a hum before | 21.1% | 21.3% |
+
+Worse or no better in every row, and neither the hum nor the other voice is removed:
+both are voices, and voices are what it keeps. The recogniser was trained on noisy
+speech and loses more to what the cleaning does to the voice than it gains from the
+quiet. One denoiser, at full strength; nothing here says another would differ.
+
+### Two things that did something, as prototypes outside the app
+
+**A rule over the text.** A clause that is nothing but a hesitation sound (嗯 呃 哦 喔
+欸) is dropped, unless it is the whole utterance. On what the engine wrote: a hum
+before, 21.1% to 16.6% and 24 fillers to 1; a hum after, 20.4% to 16.8% and 19 to 1;
+the clean sentences untouched. It also drops 喔喔喔 from 喔喔喔，我懂了, which was said
+and meant. That makes it a setting to be asked for, by the first principle of this
+project, and not a default.
+
+**A gate on level.** What is more than 15 dB below the recording's own voice, and not
+within a quarter second of it, turned down 30 dB before recognition. Clean, 16.4% to
+16.2%. A voice far off in the pauses: 24 dB down, 17.8% to 16.6%; 18 dB down, 22.7% to
+19.4%; 12 dB down, 30.6% to 31.8%. Under the speech, 17.8% to 18.8%. It works when the
+other voice is far quieter than the speaker and not otherwise, and through a
+microphone at arm's length a person two metres away is only some 10 dB quieter. It
+would earn its place with a microphone close to the mouth, which is also the thing
+that most reduces the problem by itself.
+
+### Not measured
+
+A real cough, a throat being cleared, lips, a chair, music with singing, a real second
+person in a real room with its echo, and the reporter's own hesitations, of which
+there is no recording. The hum stands in for the last and may flatter the rule.
+
+## 40. The hesitation rule, and a record of what a rule removes
+
+2026-12-19. Section 39 ended with a rule that worked as a prototype and a reason it
+could not be a default. The user asked for it. It is built as something to be asked
+for, and with it the thing it needed first: a rule that removes text now leaves a
+record of what it removed.
+
+### The rule
+
+`fillers.hesitation-clause`, in `rules/default.yaml` with `enabled: false`. It drops a
+clause that is one of 嗯 呃 哦 喔 欸 誒, repeated or not, and nothing else. Three shapes,
+tried in this order at each place:
+
+| where | heard | written |
+|---|---|---|
+| the clause opens the text | `嗯，我覺得可以` | `我覺得可以` |
+| between a comma and a full stop | `我覺得可以，嗯。那是降噪嗎` | `我覺得可以。那是降噪嗎` |
+| after any mark | `我覺得可以，嗯，那是降噪嗎` | `我覺得可以，那是降噪嗎` |
+
+The second exists so that the full stop is the mark that stays. What it leaves alone,
+each of them a test:
+
+| heard | why it stays |
+|---|---|
+| `嗯。` `哦！` `嗯，嗯。` | it is the whole of what was said, and is an answer |
+| `他說哦，原來如此` `好喔，那就這樣` `這個嗯怎麼說` | it is inside a clause, a word of the sentence |
+| `你說什麼，嗯？` `好，哦！` | nobody hesitates with a question mark or an exclamation |
+| `嗯哼，好` `喔對，我忘了` | the clause has something else in it |
+| a dictionary term with such a clause in it | a rule may not open a term |
+
+The first row needed something the rule schema did not have. A pattern sees the place it
+matches and not the whole text, so `嗯。` said alone would have been dropped and nothing
+typed. `when: unlessWholeText:` is a regular expression; where all of the text matches
+it, the rule applies nowhere. It is checked when the file is loaded, like the pattern.
+
+What it costs is the last row of section 39 and is still true: `喔喔喔，我懂了` loses
+its 喔喔喔, which was meant. That is why it waits.
+
+### Asking for it
+
+A rule with `enabled: false` could already be written and nothing could switch it on.
+Now three things can, all by the rule's identifier:
+
+- the app's setting 去掉停頓時的「嗯」, off until switched on, greyed in Raw mode, with a
+  note under it that says what is dropped and what is not;
+- `--enable-rule fillers.hesitation-clause` on `correct`, `transcribe`, `live` and
+  `bench`;
+- `enable:` in a rule file of one's own, beside `disable:`.
+
+The setting and the flag are applied to the shipped rules before a person's own files
+are read, so a file that lists the rule under `disable:` has the last word. Within one
+file, off wins over on.
+
+### What a rule removes is recorded (backlog 25b)
+
+`AnnotatedText.replace` ended by discarding every run with no text, so an edit that
+replaced something with nothing left no run to carry it. `--explain` said `nothing
+changed` when two spaces had been collapsed, and `original` no longer gave back what
+was recognised. A rule that removes words would have been invisible in the one window
+built to show what was done.
+
+A run with no text is now kept when it has an origin: the record of a removal. What had
+to hold for that, each of them a test:
+
+- it is nobody's neighbour, so a condition on what stands beside a match sees past it;
+- something inserted where it stands does not land on it, which would drop it;
+- a later edit across it takes what it removed into its own origin, and a later edit
+  that begins or ends at it leaves it alone;
+- it has no text to protect, so a lower layer may write across one a higher layer left;
+- removing what an earlier edit inserted leaves nothing, because nothing heard was
+  removed;
+- all the text can be removed, and something written where it was.
+
+Every reader of the runs outside `AnnotatedText` asks only which are changes, and a
+removal is one. The 529 tests from before passed with no change. What a person sees:
+
+```
+$ sayingtype correct --enable-rule fillers.hesitation-clause --explain \
+    -- "嗯，我覺得可以，嗯，那是做降噪的方式嗎"
+我覺得可以，那是做降噪的方式嗎
+
+  嗯， -> (removed)   [rule: fillers.hesitation-clause]
+  嗯， -> (removed)   [rule: fillers.hesitation-clause]
+```
+
+The history window lists each as `嗯， → （去掉）` with the rule's tag. A space taken
+out is counted with the spaces put in, on the line that counts them, where before it
+was not counted at all.
+
+### Measured
+
+Qwen3-ASR, Correct mode, the 25 bench recordings. The hum set of section 39 was deleted
+with its scratch folder, so the hum was made again to the same description: 0.45 s of
+harmonics of 130 Hz at the speaker's own level, a third of a second from the sentence.
+It is not the same sound sample for sample, and it was heard differently after the
+sentence: written in 5 of 25 here, against 19 there. Before the sentence it was written
+in 23 of 25, as it was there.
+
+| recordings | recognised | corrected, rule off | corrected, rule on | exact, off | exact, on |
+|---|---|---|---|---|---|
+| as recorded | 16.4% | 15.4% | 15.4% | 7 of 25 | 7 of 25 |
+| a hum before | 21.1% | 20.4% | 15.8% | 0 of 25 | 5 of 25 |
+| a hum after | 18.0% | 17.2% | 16.4% | 4 of 25 | 6 of 25 |
+
+Sentences beginning `哦，`: 23, and none with the rule. Sentences ending `。哦。`: 4,
+and none with the rule. One more ended with 哦 joined to its last clause with no mark
+before it, which is how 好哦 is written, and the rule leaves it. Nothing in the
+recordings as they were made was changed by the rule.
+
+What is left of the gap is not the sound's own character but what the sound did to the
+hearing of the sentence beside it, which no rule over text reaches.
+
+The preview goes through the same pipeline. `sayingtype live` on one of the hum-first
+recordings, with the rule: 嗯 at 0.54 s and 哦 at 0.84 s, while the sound was all that
+had been heard and so the whole of the text; from 2.26 s the sentence, without it.
+Without the rule every line from 2.19 s began `哦，`.
+
+### Tests
+
+552 in 60 suites, from 529 in 57. Sixteen sentences the rule changes and fifteen it
+leaves, the record, a second pass, a dictionary term, a person's own files asking and
+refusing, and the 226 everyday sentences of `Tests/Fixtures/script/` unchanged by it;
+rules that wait to be asked for; eight on the record of a removal; the setting, kept
+and announced; the history row. The settings window and a history row with two
+removals were drawn and looked at, and the real windows shown.
+
+### Not done, and not known
+
+- Nobody has dictated with it switched on. Every number here is from a synthetic hum.
+- A hesitation the engine joins to a clause stays, as above.
+- 那個 and 就是 said as fillers are words everywhere else, and no rule over text can
+  tell which they are. English "um" is not looked for.
+- Another voice in the room is section 39's other finding and nothing here touches it.
+- The setting takes effect at the next sentence, by loading the rules again. Nobody
+  has switched it in the real window.
+

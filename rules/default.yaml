@@ -1,7 +1,8 @@
 # Always applied, in every profile. A profile layers on top and may switch a rule off by id.
 #
 # Every rule here corrects the FORM of what was recognised. None of them changes which words
-# the user chose; that belongs to the dictionary layer or to nothing at all.
+# the user chose; that belongs to the dictionary layer or to nothing at all. The one
+# exception is marked, and is off until somebody asks for it.
 #
 # Recognition really does return mixed punctuation widths: a measured run produced
 # "數義,我覺得卡妙對荒謬的處理,跟異鄉人有點不同。" with half-width commas beside a
@@ -63,6 +64,35 @@ rules:
     replace: "；"
     when:
       left: { script: han }
+
+  # OFF UNLESS ASKED FOR, and the one rule here that takes something out.
+  #
+  # A person thinking aloud makes a sound, and an engine that writes what it hears writes
+  # it, as 嗯 or 哦 in a clause of its own. Measured: a hum put before each of 25
+  # sentences was written in 23 of them (docs/measurements.md section 39). This drops
+  # such a clause: one of these sounds and nothing else, after a mark or at the very
+  # start, and closed by a comma or a full stop.
+  #
+  # It does not look inside a clause, so 他說哦，原來如此 keeps its 哦. It leaves 嗯？
+  # and 哦！ alone: nobody hesitates with a question mark. And it leaves an utterance
+  # that is nothing but such sounds exactly as it is, because 嗯。 said alone is an
+  # answer.
+  #
+  # It is off because it removes something that was said: 喔喔喔，我懂了 loses its
+  # 喔喔喔, which was meant. It is switched on in the app's settings, with
+  # `--enable-rule fillers.hesitation-clause`, or by `enable:` in a rule file of one's own.
+  #
+  # Three shapes, tried in this order at each place: the clause opens the text; it
+  # stands between a comma and a full stop, where the comma goes with it and the full
+  # stop stays; it follows any mark, and goes with the comma or full stop after it.
+  - id: fillers.hesitation-clause
+    description: "a clause that is nothing but a hesitation sound is dropped"
+    enabled: false
+    match:
+      regex: "^[嗯呃哦喔欸誒]+[，、。]\\s*|[，、]\\s*[嗯呃哦喔欸誒]+(?=。|$)|(?<=[，、。！？])\\s*[嗯呃哦喔欸誒]+(?:[，、。]|$)"
+    replace: ""
+    when:
+      unlessWholeText: "[嗯呃哦喔欸誒，、。！？…\\s]*"
 
   # English inside Chinese is set off by a space on each side. The engines do not agree
   # about this: one writes "我在 university 上課" and the other "我在university上課", and

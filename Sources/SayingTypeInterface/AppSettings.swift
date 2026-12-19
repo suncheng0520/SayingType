@@ -17,7 +17,7 @@ import SayingTypePlatform
 package final class AppSettings {
 
     package enum Change: Sendable {
-        case mode, profile, model, trigger, microphone, display
+        case mode, profile, model, trigger, microphone, display, rules
     }
 
     /// A recognition model as it is offered: the name an engine knows it by, and what to
@@ -129,6 +129,22 @@ package final class AppSettings {
         }
     }
 
+    /// Whether a clause that is nothing but a hesitation sound is left out of what is
+    /// typed. Off until somebody asks: it is the one correction that removes something
+    /// that was said.
+    package var dropsHesitations: Bool {
+        didSet {
+            guard dropsHesitations != oldValue else { return }
+            defaults.set(dropsHesitations, forKey: Key.dropsHesitations)
+            onChange?(.rules)
+        }
+    }
+
+    /// The shipped rules that are off until asked for, and have been asked for here.
+    package var enabledRules: [String] {
+        dropsHesitations ? [Rule.hesitationClause] : []
+    }
+
     private enum Key {
         static let mode = "mode"
         static let profile = "profile"
@@ -139,6 +155,7 @@ package final class AppSettings {
         static let showsLivePreview = "preview.live"
         static let playsStartCue = "cue.start"
         static let opensMicrophoneEarly = "microphone.early"
+        static let dropsHesitations = "rules.hesitations.drop"
     }
 
     /// - Parameters:
@@ -166,6 +183,7 @@ package final class AppSettings {
         playsStartCue = defaults.object(forKey: Key.playsStartCue) as? Bool ?? true
         opensMicrophoneEarly =
             defaults.object(forKey: Key.opensMicrophoneEarly) as? Bool ?? true
+        dropsHesitations = defaults.object(forKey: Key.dropsHesitations) as? Bool ?? false
     }
 
     /// Names the microphone to record from, or nil to follow the system's input.

@@ -439,6 +439,15 @@ struct SnapshotTests {
         var refused = HistoryView(model: model)
         refused.opened = [newest: HistoryRow.Opened(heard: "《奧德賽》", meant: "奧德賽記")]
         _ = try draw(inWindow(refused), named: "history-4-refused", dark: false, height: 520)
+
+        // What a rule took out, which has nothing to show for itself but the saying so.
+        let hesitant = HistoryModel()
+        hesitant.entries = Array(try HistorySamples.history().entries.suffix(1))
+        for dark in [true, false] {
+            _ = try draw(
+                inWindow(HistoryView(model: hesitant)), named: "history-5-removed", dark: dark,
+                height: 260)
+        }
     }
 }
 

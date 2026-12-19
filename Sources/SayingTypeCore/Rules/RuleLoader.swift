@@ -67,6 +67,11 @@ public enum RuleLoader {
     /// And `\1`, which is how most other tools write a reference, is read here as the
     /// digit 1.
     public static func fault(in rule: Rule) -> String? {
+        if let whole = rule.when?.unlessWholeText,
+            (try? NSRegularExpression(pattern: whole)) == nil
+        {
+            return "its unlessWholeText is not a regular expression that can be read: \(whole)"
+        }
         let literal = rule.match.literal ?? ""
         guard literal.isEmpty else { return nil }
         guard let pattern = rule.match.regex, !pattern.isEmpty else {

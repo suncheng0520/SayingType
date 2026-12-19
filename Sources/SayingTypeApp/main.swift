@@ -281,7 +281,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         do {
             let pipeline = try Configuration.loadPipeline(
-                mode: settings.mode, profile: settings.profile)
+                mode: settings.mode, profile: settings.profile,
+                enabledRules: settings.enabledRules)
             let result = try pipeline.run(input)
             pasteboard.clearContents()
             pasteboard.setString(result.rendered, forType: .string)
@@ -313,7 +314,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// executable runs straight out of `.build`, so the repository copies are used instead.
 /// A person's own dictionaries in Application Support are merged on top of either.
 enum Configuration {
-    static func loadPipeline(mode: Mode, profile: String) throws -> Pipeline {
+    static func loadPipeline(
+        mode: Mode, profile: String, enabledRules: [String] = []
+    ) throws -> Pipeline {
         try Pipeline.load(
             mode: mode,
             profile: profile,
@@ -321,7 +324,8 @@ enum Configuration {
             dictionaryDirectory: directory(named: "dictionary"),
             ruleDirectory: directory(named: "rules"),
             userDictionaryDirectory: UserLocations.dictionaryDirectory,
-            userRuleDirectory: UserLocations.rulesDirectory
+            userRuleDirectory: UserLocations.rulesDirectory,
+            enabledRules: enabledRules
         )
     }
 

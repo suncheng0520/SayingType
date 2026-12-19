@@ -189,7 +189,15 @@ keeps its own share, and no part is a continuation. The record reads `读 -> 讀
 nothing says which character became which. The history window lists changes from these
 records, which is what made the fault matter; `docs/measurements.md` section 38.
 
-A removed run still leaves no segment and so no record at all (backlog 25b).
+**What is removed leaves a record** (2026-12-19). `replace` used to discard every run
+with no text, so replacing something with nothing left no run to carry the edit, and
+`original` no longer gave back what was recognised. A run with no text is kept when it
+has an origin (`Segment.isRemoval`). It has no place in `rendered`, is nobody's
+neighbour, and is not where an insertion lands. A later edit strictly across it takes
+what it removed into its own origin; one that begins or ends at it leaves it alone. It
+has no text to protect, so the authority rule does not apply to it. Removing what an
+earlier edit inserted leaves nothing, because nothing heard was removed.
+`docs/measurements.md` section 40.
 
 ### Insertion gravity
 
@@ -393,10 +401,23 @@ rules:
     when:
       left: { script: han }
       right: { script: han }
-    enabled: true                    # defaults to true
+      unlessWholeText: "..."         # a regex; where all of the text matches, apply nowhere
+    enabled: true                    # defaults to true; false waits to be asked for
 disable:                             # ids from earlier files to switch off
   - punctuation.period
+enable:                              # ids from earlier files to switch on
+  - fillers.hesitation-clause
 ```
+
+**One shipped rule waits to be asked for.** Every rule corrects the form of what was
+said except `fillers.hesitation-clause`, which drops a clause that is nothing but 嗯 or
+哦: a sound made while thinking, which Qwen3-ASR writes down. It removes something that
+was said, so it ships with `enabled: false`. A setting in the app, `--enable-rule` on the
+command line and `enable:` in a rule file of one's own switch it on by its identifier
+(`RuleSet.switchingOn`, `Pipeline.load(enabledRules:)`). The first two are applied before
+a person's own files are read, so a file that lists the rule under `disable:` has the
+last word, and within one file off wins over on. `unlessWholeText` is there for it: an
+utterance that is only that sound is an answer, and dropping it would type nothing.
 
 **An edit is the characters that change, not the characters that matched.** A rule that
 corrects a word only in some company has to match the company: `(明天)在(見)` to

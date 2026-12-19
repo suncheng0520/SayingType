@@ -60,7 +60,9 @@ Exit criterion, met: acceptance case 001 passes. The full suite is 105 tests in 
 
 What remains. There is no Chinese-to-Latin spacing rule yet, which is the one formatting gap
 left in the measured biased output. Filler handling and number formatting are named in
-`CLAUDE.md` as expected rule kinds and are not written. The suggestion channel is now wired
+`CLAUDE.md` as expected rule kinds and are not written. (Since then: the spacing rule on
+2026-12-19, and of fillers one rule, for a clause that is only a hesitation sound, off
+until asked for; `docs/measurements.md` sections 35 and 40.) The suggestion channel is now wired
 end to end in the data model, `Certainty.suggested` and `AnnotatedText.suggestions`, and
 pronunciation matching produces suggestions whenever a candidate fails one of its guards.
 What is missing is somewhere for a person to see them, which is M4.
@@ -133,7 +135,8 @@ each change the dictionary and the rules made to it, shows the suggestions that 
 held back with a button that takes one as a rule for the future, and lets a word be
 taught, which is the first dictionary editing in the app. Not done: taking one edit back
 in a sentence already typed elsewhere, refusing a suggestion for good, removing a taught
-word from the app, per-app profiles. `docs/measurements.md` section 38.
+word from the app, per-app profiles. `docs/measurements.md` section 38. What a rule
+removes is now recorded and shown there too, which the hesitation rule needed; section 40.
 
 ## M5, Polish mode
 

@@ -77,7 +77,7 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 529 tests in 57 suites pass. Five run only where the Qwen3-ASR model is installed, and
+- 552 tests in 60 suites pass. Five run only where the Qwen3-ASR model is installed, and
   nine that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.
@@ -198,7 +198,15 @@ rules:
     replace: "$1再$2"
 disable:
   - spacing.han-then-latin        # a shipped rule you would rather not have
+enable:
+  - fillers.hesitation-clause     # a shipped rule that waits to be asked for
 ```
+
+That last rule is the only one that takes something out. A sound made while thinking is
+sometimes written down as `嗯，` or `哦。`; with the rule on, a clause that is nothing
+but such a sound is left out, and `嗯。` said alone is kept. It is off until you ask,
+here or with 去掉停頓時的「嗯」 in the settings, because `喔喔喔，我懂了` would lose its
+`喔喔喔` too. The history window shows each one it left out.
 
 Only 在 is edited, so the rule works even where 明天 is a dictionary term. A file there that
 cannot be read is left out and named, in the app's menu and on the command line, and

@@ -27,8 +27,8 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-19)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 337 core tests in
-37 suites, 78 platform tests in 7, 36 interface tests in 6 and 78 Qwen3-ASR engine tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 358 core tests in
+40 suites, 78 platform tests in 7, 38 interface tests in 6 and 78 Qwen3-ASR engine tests in
 7 pass. Five of the last run the real model and are skipped on a machine that does not have
 it, CI included. Eight of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -91,6 +91,25 @@ Built and covered by tests:
   `PersonalFileProblem`); the app shows it in the menu and the settings and logs the
   file's name only. The personal dictionary does not have that yet (backlog 27i), and a
   changed file needs the app restarted (27h). `docs/measurements.md` section 37
+- The hesitation rule, and a record of what a rule removes (2026-12-19, asked for by
+  the user after section 39). Qwen3-ASR writes the sound a person makes while thinking
+  as 嗯 or 哦 in a clause of its own. `fillers.hesitation-clause` drops such a clause:
+  at the start, after a mark, or between a comma and a full stop, where the full stop
+  stays. **It is the one shipped rule that takes out something that was said, so it
+  ships `enabled: false` and stays off until a person asks**: the setting
+  去掉停頓時的「嗯」, `--enable-rule`, or `enable:` in a rule file of their own
+  (`RuleSet.switchingOn`, `Pipeline.load(enabledRules:)`); their own `disable:` still
+  has the last word. It never looks inside a clause (他說哦，原來如此), leaves 嗯？
+  alone, and leaves an utterance that is only such sounds as it is, by
+  `when: unlessWholeText:`, because 嗯。 said alone is an answer. Do not widen it to
+  那個 or 就是: no rule over text can tell when those are fillers. **A removal leaves a
+  run with no text and an origin** (`Segment.isRemoval`, backlog 25b): `replace` used
+  to discard it, `--explain` said nothing had changed and `original` lost what was
+  heard. It is nobody's neighbour, an insertion does not land on it, and a later edit
+  across it takes its origin. On a synthetic hum before each of the 25 recordings,
+  sentences beginning 哦， went from 23 to none and the error from 20.4% to 15.8%,
+  with the recordings as made untouched. Nobody has dictated with it on;
+  `docs/measurements.md` section 40
 - `Pipeline`, script then dictionary then rules, with modes raw/correct/polish
 - `TranscriptionEngine` and `WhisperKitEngine`. The engine itself has no tests, because it
   cannot run without a model; what it decides is in `docs/measurements.md` section 24. Its
@@ -166,7 +185,7 @@ Built and covered by tests:
   original is divided with it when it was character for character**
   (`AnnotatedText.replace`): conversion marks runs with no regard for words, the
   dictionary takes a word from the middle, and `--explain` used to print 读奥 to 讀 and
-  德赛 to 《奧德賽》. Text a rule removes still leaves no record (backlog 25b). Nobody
+  德赛 to 《奧德賽》. Text a rule removes is listed as （去掉）. Nobody
   has clicked the window's buttons yet; `docs/measurements.md` section 38
 - `ContextEngine`, choosing which dictionary terms are worth decoder prompt tokens, and the
   style example
@@ -314,6 +333,7 @@ swift run -c release sayingtype live path/to/audio.wav         # the preview, ti
 swift run sayingtype import-vocabulary --terms a.yaml --corrections b.yaml   # personal dictionary and rules
 swift run sayingtype teach --dry-run --try "一句話" 寫錯的 應該是             # teach a word; without --dry-run it is kept
 swift run sayingtype correct --no-user-dictionary --no-user-rules "text"     # shipped files only
+swift run sayingtype correct --enable-rule fillers.hesitation-clause --explain "嗯，text"   # a rule that waits to be asked for
 swift run sayingtype bench-record                           # record yourself reading sentences
 swift run sayingtype bench --details                        # compare engines on those recordings
 SAYINGTYPE_SNAPSHOTS=/tmp/ui ./Scripts/test.sh --filter SnapshotTests   # draw every screen to PNG
@@ -437,7 +457,7 @@ Resolver semantics:
 
 ### Rule Engine
 
-Rules are YAML data in `rules/`, applied in file order, deterministic, and unit-tested as before/after pairs. A person's own rule files run after them. A rule's edit is only the characters it changes, whatever its pattern matched. Expected rule kinds: punctuation normalization (full-width in Chinese text, half-width in code), CJK/Latin spacing, optional filler removal (嗯, 那個, 就是, only when they are fillers), number formatting, and conjunction normalization with structural context. Rules may read dictionary spans and their categories. Rules may not modify text inside a dictionary span.
+Rules are YAML data in `rules/`, applied in file order, deterministic, and unit-tested as before/after pairs. A person's own rule files run after them. A rule's edit is only the characters it changes, whatever its pattern matched. Expected rule kinds: punctuation normalization (full-width in Chinese text, half-width in code), CJK/Latin spacing, optional filler removal (built for a clause that is only 嗯 or 哦, off until asked for; 那個 and 就是 cannot be told from words by a rule), number formatting, and conjunction normalization with structural context. A rule with `enabled: false` waits for `enable:` or a setting; a rule that removes text leaves a record of it. Rules may read dictionary spans and their categories. Rules may not modify text inside a dictionary span.
 
 ### LLM (Polish mode only)
 

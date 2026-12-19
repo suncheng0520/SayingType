@@ -74,7 +74,7 @@ final class DictationController {
                     state = .ready
                 }
             }
-        case .profile, .mode:
+        case .profile, .mode, .rules:
             pipeline = nil
             historyModel.dictionaryIsInUse = mode.usesDictionary
         case .microphone:
@@ -974,7 +974,8 @@ final class DictationController {
 
     private func currentPipeline() throws -> Pipeline {
         if let pipeline, pipeline.mode == mode { return pipeline }
-        let built = try Configuration.loadPipeline(mode: mode, profile: profile)
+        let built = try Configuration.loadPipeline(
+            mode: mode, profile: profile, enabledRules: settings.enabledRules)
         pipeline = built
         // How many, and no more: enough to tell from the log whether a person's own
         // files were read at all.

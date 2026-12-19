@@ -165,7 +165,10 @@ Apache-2.0.
 
 - Improve your writing. Correct mode has no model in it, by design.
 - Add context you did not supply, including authors, dates and definitions.
-- Remove a word you chose, including fillers.
+- Remove a word you chose, including fillers, unless you ask. One setting, off until you
+  switch it on, leaves out a clause that is nothing but 嗯 or 哦, the sound of thinking
+  that a recogniser writes down. It touches nothing inside a clause, keeps 嗯 said alone,
+  and the history window shows each one it left out.
 - Silently apply a match it is not sure about.
 - Send your audio or your text anywhere.
 - Ship on the Mac App Store. Inserting text into other applications needs Accessibility,
@@ -203,7 +206,7 @@ Working today:
 - A history window: every sentence of the session, what the dictionary and the rules
   changed in each, and a way to say what a wrong word should have been, in force from the
   next sentence.
-- 529 tests in 57 suites pass. Acceptance cases 001 and 002 both pass.
+- 552 tests in 60 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

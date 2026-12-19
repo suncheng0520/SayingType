@@ -73,8 +73,23 @@ enum HistorySamples {
         return text
     }
 
+    /// A sound made while thinking, written by the engine twice and dropped by the rule
+    /// that a person asks for.
+    static func withHesitations() throws -> AnnotatedText {
+        try annotated(
+            "嗯，那就明天再說，呃，先這樣。",
+            [
+                (0..<2, "", rule(Rule.hesitationClause)),
+                (9..<11, "", rule(Rule.hesitationClause)),
+            ])
+    }
+
     static func history() throws -> DictationHistory {
         var history = DictationHistory()
+        let hesitant = try withHesitations()
+        history.add(
+            hesitant.rendered, at: noon.addingTimeInterval(-40), reachedCursor: true,
+            recognised: hesitant.original, result: hesitant)
         history.add(
             "今天先到這裡。", at: noon, reachedCursor: true, recognised: "今天先到這裡。",
             result: AnnotatedText(raw: "今天先到這裡。"))
@@ -124,6 +139,17 @@ struct HistoryRowTests {
         #expect(row.suggestions.map(\.original) == ["歐迪西"])
         #expect(row.suggestions.map(\.written) == ["《奧德賽》"])
         #expect(!row.reachedCursor)
+        #expect(row.routine.isEmpty)
+    }
+
+    @Test("what a rule took out is listed with nothing written in its place")
+    func removals() throws {
+        let row = try content(3)
+        #expect(row.text == "那就明天再說，先這樣。")
+        #expect(row.heard == "嗯，那就明天再說，呃，先這樣。")
+        #expect(row.changes.map(\.original) == ["嗯，", "呃，"])
+        #expect(row.changes.map(\.written) == ["", ""])
+        #expect(row.changes.map(\.tag) == ["規則", "規則"])
         #expect(row.routine.isEmpty)
     }
 
