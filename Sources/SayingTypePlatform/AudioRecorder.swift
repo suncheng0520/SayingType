@@ -47,10 +47,11 @@ public final class AudioRecorder: @unchecked Sendable {
     /// What WhisperKit expects: 16 kHz, mono, 32-bit float, non-interleaved.
     public static let sampleRate = 16_000.0
 
-    /// Opens the input. It is given the two things a run has to say: here is audio, and my
-    /// device has changed.
+    /// Opens the input. It is told which microphone was chosen, if one was, and given the
+    /// two things a run has to say: here is audio, and my device has changed.
     typealias Opening =
         @Sendable (
+            _ chosen: String?,
             _ deliver: @escaping @Sendable ([Float]) -> Void,
             _ changed: @escaping @Sendable () -> Void
         ) throws -> any CaptureRun
@@ -74,6 +75,7 @@ public final class AudioRecorder: @unchecked Sendable {
     private var session = 0
     private var changes = 0
     private var droppedBefore = 0
+    private var chosen: String?
     /// Where a change of device is dealt with: never on the thread that announces it.
     private let restarts = DispatchQueue(label: "dev.sayingtype.recorder.restarts")
 
@@ -84,9 +86,36 @@ public final class AudioRecorder: @unchecked Sendable {
 
     public convenience init() {
         self.init(
-            opening: { try MicrophoneRun(deliver: $0, changed: $1) },
+            opening: { try Self.openMicrophone(chosen: $0, deliver: $1, changed: $2) },
             restartPause: 0.2
         )
+    }
+
+    /// The chosen device listened to directly, if it is connected and will open; the
+    /// system's input through an audio engine otherwise.
+    ///
+    /// Otherwise, and not an error: someone who chose the microphone on their display and
+    /// then took the laptop elsewhere still wants to dictate.
+    private static func openMicrophone(
+        chosen: String?,
+        deliver: @escaping @Sendable ([Float]) -> Void,
+        changed: @escaping @Sendable () -> Void
+    ) throws -> any CaptureRun {
+        switch MicrophoneChoice.resolve(uid: chosen, among: InputDevices.all()) {
+        case .device(let device):
+            do {
+                return try DeviceRun(device: device, deliver: deliver, changed: changed)
+            } catch {
+                log.error(
+                    "the chosen microphone did not open, using the system's: \(String(describing: error), privacy: .public)"
+                )
+            }
+        case .missing:
+            log.notice("the chosen microphone is not connected, using the system's")
+        case .systemDefault:
+            break
+        }
+        return try MicrophoneRun(deliver: deliver, changed: changed)
     }
 
     init(opening: @escaping Opening, restartPause: TimeInterval) {
@@ -125,6 +154,21 @@ public final class AudioRecorder: @unchecked Sendable {
         defer { lock.unlock() }
         guard offset < samples.count else { return [] }
         return Array(samples[max(0, offset)...])
+    }
+
+    /// The identifier of the microphone to record from, as `InputDevice.uid`, or nil for
+    /// whatever the system's input is. Takes effect at the next recording.
+    public var microphoneUID: String? {
+        get {
+            control.lock()
+            defer { control.unlock() }
+            return chosen
+        }
+        set {
+            control.lock()
+            chosen = newValue
+            control.unlock()
+        }
     }
 
     /// How many times the input device changed during this recording, or the last one.
@@ -211,6 +255,7 @@ public final class AudioRecorder: @unchecked Sendable {
         accept(serial)
         do {
             run = try open(
+                chosen,
                 { [weak self] samples in self?.keep(samples, from: serial) },
                 { [weak self] in self?.inputChanged(under: serial) }
             )

@@ -51,6 +51,7 @@ private final class ScriptedInput: @unchecked Sendable {
     private var failing = 0
     private var droppedPerRun = 0
     private var onAttempt: (@Sendable (Int) -> Void)?
+    private var asked: [String?] = []
 
     /// Makes the next `count` attempts to open the input fail.
     func failNext(_ count: Int) {
@@ -79,6 +80,13 @@ private final class ScriptedInput: @unchecked Sendable {
         return opened
     }
 
+    /// Which microphone each attempt was asked for.
+    var chosen: [String?] {
+        lock.lock()
+        defer { lock.unlock() }
+        return asked
+    }
+
     /// How many times the input was asked to open, whether or not it did.
     var attempts: Int {
         lock.lock()
@@ -87,8 +95,9 @@ private final class ScriptedInput: @unchecked Sendable {
     }
 
     var opening: AudioRecorder.Opening {
-        { [self] deliver, changed in
+        { [self] chosen, deliver, changed in
             lock.lock()
+            asked.append(chosen)
             attempted += 1
             let number = attempted
             let fails = failing > 0
@@ -330,6 +339,25 @@ struct AudioRecorderTests {
         #expect(recorder.inputChanges == 0)
         input.runs[1].deliver([5])
         #expect(recorder.stop() == [5])
+    }
+
+    @Test("asks for the chosen microphone, at the start and after a change")
+    func asksForTheChosenMicrophone() throws {
+        let input = ScriptedInput()
+        let recorder = input.recorder()
+
+        try recorder.start()
+        recorder.stop()
+        recorder.microphoneUID = "the-display"
+        try recorder.start()
+        input.runs[1].changed()
+        recorder.settle()
+        recorder.stop()
+        recorder.microphoneUID = nil
+        try recorder.start()
+        recorder.stop()
+
+        #expect(input.chosen == [nil, "the-display", "the-display", nil])
     }
 
     @Test("counts dropped frames across every device of a recording")
