@@ -2264,3 +2264,90 @@ Whisper heard 奧德塞 and 卡妙, which the dictionary knows.
 
 Not done: dictation with the default by anyone else. A release build is the only one
 worth running it in; unoptimised MLX is three times slower.
+
+---
+
+## 37. A person's own rules
+
+2026-12-19. Step 7 of the second plan, at the user's word. A personal dictionary says
+"this, wherever it is, is that". It cannot say "this is wrong after 明天 and before 見",
+and thirteen of one person's corrections were of that kind: a regular expression over
+the sentence and what to write instead. The import had counted them since
+2026-12-16 and left them behind.
+
+### What was built
+
+- **A folder of rules of one's own**, `~/Library/Application Support/SayingType/rules/`,
+  in the format of `rules/`. Every file in it applies whatever the profile, after the
+  shipped rules, in name order, a later file over an earlier one. After, because such
+  a rule is written against text as the shipped rules leave it, with its punctuation
+  settled; and because a file there may switch a shipped rule off by its identifier,
+  which is how somebody who does not want the spaces of section 35 says so.
+- **`sayingtype import-vocabulary` converts them.** The pattern is carried over nearly
+  as it is. The replacement is rewritten from `\1` to `$1`. A rule that cannot be
+  carried over is left out with its reason, and none of the thirteen was.
+- **The app and the command line pass the folder in**, and tests never do, as with the
+  dictionary. The settings window opens the folder.
+
+### Three things found on the way, each of which would have been silent
+
+**A rule that matched its company replaced its company.** `(明天)在(見)` to `$1再$2`
+matches four characters and changes one. The engine replaced all four. That recorded
+明天 and 見 as the rule's work, which is untidy; and when either was a dictionary term
+the edit was refused, as an edit to a dictionary term must be, and the rule did
+nothing. So a correction written with its context failed in exactly the sentences
+where the dictionary had been at work, and said nothing. One of the thirteen is of
+this shape with a dictionary term in its context, and did nothing until this was
+mended. The engine now takes away what the match and its replacement share at the
+start and at the end, and edits the rest. Every shipped rule writes what it wrote
+before: all 449 tests passed unchanged. What `--explain` prints is the character that
+changed.
+
+**A reference to a group the pattern does not have is replaced with nothing.** `$3`
+where there are two groups deletes the text it was meant to keep, with no error. And
+`\1`, which is how Python and most editors write a reference and how these thirteen
+were written, is read by this engine as the digit 1. Both are now refused when the
+file is loaded, with the rule named, as is a pattern that does not compile, which
+used to throw on every sentence and reach the person as "recognition failed".
+
+**A slip in a hand-edited file stopped dictation.** A personal dictionary that does not
+parse still does, and the recording is lost with it: the pipeline is built before the
+recogniser is asked. For rules that was not acceptable, a regular expression being
+easier to get wrong than a list of names. A file of a person's own rules that cannot
+be used is left out, the rest goes on, and the pipeline says which file and why. The
+command line prints that on standard error. The app shows it in its menu and its
+settings, and builds its pipeline at launch now, so that it is said before the first
+sentence and not after. The log has the file's name and not what is wrong with it,
+which quotes the file.
+
+### What it did
+
+The thirteen, each on the sentence its author had noted beside it: thirteen right.
+
+The 25 bench recordings, with and without the folder: Qwen3-ASR 15.4% of characters
+wrong and 7 exact both ways, Whisper 15.0% and 2. None of these sentences has what the
+rules look for, so this says only that they do no harm there.
+
+They were written for going over a transcript afterwards, by somebody reading it. Run
+on every sentence as it is said, two of them catch ordinary speech: one changes an
+everyday noun whenever 的 follows it, and one changes another after any of three
+everyday words. Tried on invented sentences, both did. The first was narrowed and the
+second switched off, in a file of the person's own beside the imported one, which the
+import does not touch; and they were told, since it is their rule and their decision.
+The mechanism is the ordinary one: a later file redefines a rule by its identifier, or
+lists it under `disable:`. An identifier is made from the rule's own text, so it stays
+the same when the source is reordered or added to.
+
+### What is not done
+
+- A change to a personal file takes effect when the app is next started. The pipeline
+  is built once. Backlog 27h.
+- A personal dictionary that does not parse still stops dictation. Backlog 27i.
+- A dictionary entry's conditions are spelled `notPrecededBy`, and one spelled
+  `not_preceded_by` is ignored without a word, leaving the entry with no condition.
+  Met while adding a term by hand on the same day. Backlog 27j.
+- A rule is trimmed at its two ends only. One that changes two separate places in one
+  match still edits what lies between them.
+- Named groups are carried over in a pattern and not in a replacement, which this
+  engine has no notation for.
+

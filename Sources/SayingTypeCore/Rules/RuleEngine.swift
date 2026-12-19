@@ -37,12 +37,14 @@ public struct RuleEngine: Sendable {
         guard !candidates.isEmpty else { return input }
 
         var output = input
+        let characters = Array(text)
         // From the end backwards, so earlier offsets stay valid.
         for candidate in candidates.reversed() {
+            guard let change = Self.change(in: candidate, of: characters) else { continue }
             do {
                 try output.replace(
-                    candidate.offsets,
-                    with: candidate.replacement,
+                    change.offsets,
+                    with: change.replacement,
                     edit: Edit(layer: .rule, ruleID: rule.id)
                 )
             } catch AnnotatedText.EditError.protectedSpan {
@@ -52,6 +54,36 @@ public struct RuleEngine: Sendable {
             }
         }
         return output
+    }
+
+    /// The part of a match that its replacement changes, or nil when it changes nothing.
+    ///
+    /// A rule that corrects a word only in some company has to match the company:
+    /// `(明天)在(見)` to `$1再$2`. What it matches is five characters and what it changes
+    /// is one. Replacing all five would record 明天 and 見 as this rule's work, and would
+    /// be refused outright when either was a dictionary term, since a rule may not edit
+    /// one, so the correction would silently not happen in exactly the sentences where
+    /// the dictionary had been at work. So what the match and its replacement share at
+    /// the start and at the end is left where it is, and only the rest is an edit.
+    ///
+    /// Conditions are still judged on the whole match, which is what the rule's author
+    /// was looking at.
+    static func change(in candidate: Candidate, of characters: [Character]) -> Candidate? {
+        let old = Array(characters[candidate.offsets])
+        let new = Array(candidate.replacement)
+        var head = 0
+        while head < old.count, head < new.count, old[head] == new[head] { head += 1 }
+        var tail = 0
+        while tail < old.count - head, tail < new.count - head,
+            old[old.count - 1 - tail] == new[new.count - 1 - tail]
+        {
+            tail += 1
+        }
+        guard head + tail < max(old.count, new.count) else { return nil }
+        return Candidate(
+            offsets: (candidate.offsets.lowerBound + head)..<(candidate.offsets.upperBound - tail),
+            replacement: String(new[head..<(new.count - tail)])
+        )
     }
 
     private func candidates(for rule: Rule, in text: String) throws -> [Candidate] {

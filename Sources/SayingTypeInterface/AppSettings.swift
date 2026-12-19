@@ -214,6 +214,9 @@ package final class DictationStatus {
     package var isWaitingForHoldPermission = false
     /// False while the chosen model has still to be downloaded.
     package var modelIsInstalled = true
+    /// The person's own rule files that were left out, each with why. Dictation goes on
+    /// without them, so this is the only place they will learn of it.
+    package var personalFileProblems: [String] = []
 
     package init() {}
 }

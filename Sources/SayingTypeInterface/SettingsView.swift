@@ -175,17 +175,29 @@ struct SettingsView: View {
     private var dictionary: some View {
         Section {
             LabeledContent("個人字典") {
-                Button("在 Finder 中顯示") {
-                    let folder = UserLocations.dictionaryDirectory
-                    try? FileManager.default.createDirectory(
-                        at: folder, withIntermediateDirectories: true)
-                    NSWorkspace.shared.open(folder)
+                Button("在 Finder 中顯示") { reveal(UserLocations.dictionaryDirectory) }
+            }
+            LabeledContent("個人規則") {
+                Button("在 Finder 中顯示") { reveal(UserLocations.rulesDirectory) }
+            }
+            if !status.personalFileProblems.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("有規則檔讀不進來，已略過；其餘照常運作", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    ForEach(status.personalFileProblems, id: \.self) { problem in
+                        Text(problem)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
                 }
             }
         } header: {
-            Text("字典")
+            Text("字典與規則")
         } footer: {
-            footnote("放在這個資料夾的詞彙只留在這台 Mac 上，和內建的字典衝突時以你的為準。")
+            footnote(
+                "放在這兩個資料夾的詞彙和規則只留在這台 Mac 上，和內建的衝突時以你的為準。"
+                    + "修改之後，重新啟動 SayingType 才會生效。")
         }
     }
 
@@ -218,6 +230,11 @@ struct SettingsView: View {
         }
         .font(.callout)
         .foregroundStyle(warning ? Color(nsColor: .systemOrange) : Color.secondary)
+    }
+
+    private func reveal(_ folder: URL) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(folder)
     }
 
     private func footnote(_ text: String) -> some View {

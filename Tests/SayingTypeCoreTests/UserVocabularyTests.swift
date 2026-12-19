@@ -62,10 +62,10 @@ struct VocabularyImporterTests {
         #expect(entry.aliases == ["鼻豆炎", "比豆炎"])
     }
 
-    @Test("context-bound rules are counted, not converted")
-    func contextRulesAreCounted() throws {
+    @Test("context-bound rules are read apart from the plain corrections")
+    func contextRulesAreApart() throws {
         let parsed = try VocabularyImporter.parseCorrections(yaml: corrections)
-        #expect(parsed.contextRuleCount == 1)
+        #expect(parsed.contextRules.count == 1)
         #expect(parsed.corrections.count == 5)
     }
 

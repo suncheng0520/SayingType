@@ -25,17 +25,22 @@ public struct Pipeline: Sendable {
     public let normalizer: ScriptNormalizer
     public let resolver: DictionaryResolver
     public let ruleEngine: RuleEngine
+    /// The person's own files this pipeline was built without, for whoever built it to
+    /// show. It works without them; it does not do what those files asked.
+    public let problems: [PersonalFileProblem]
 
     public init(
         mode: Mode,
         normalizer: ScriptNormalizer = ScriptNormalizer(),
         resolver: DictionaryResolver,
-        ruleEngine: RuleEngine
+        ruleEngine: RuleEngine,
+        problems: [PersonalFileProblem] = []
     ) {
         self.mode = mode
         self.normalizer = normalizer
         self.resolver = resolver
         self.ruleEngine = ruleEngine
+        self.problems = problems
     }
 
     /// Runs the stages in their fixed order.
@@ -73,6 +78,11 @@ public struct Pipeline: Sendable {
     ///   that they win over the shipped ones. Nil, the default, loads none, which is what
     ///   keeps tests and fixtures independent of whoever happens to run them. A directory
     ///   that does not exist is not an error: most people will not have one.
+    /// - Parameter userRuleDirectory: one person's own rules, every file of which runs
+    ///   after the shipped rules whatever the profile. They come after because they are
+    ///   written against text as the shipped rules leave it, with its punctuation settled,
+    ///   and because a file here may switch a shipped rule off. Nil loads none. A file in
+    ///   it that cannot be used is left out and named in `problems`.
     public static func load(
         mode: Mode,
         profile: String,
@@ -80,6 +90,7 @@ public struct Pipeline: Sendable {
         dictionaryDirectory: URL,
         ruleDirectory: URL,
         userDictionaryDirectory: URL? = nil,
+        userRuleDirectory: URL? = nil,
         phonetics: Bool = true
     ) throws -> Pipeline {
         var dictionary =
@@ -91,14 +102,21 @@ public struct Pipeline: Sendable {
         {
             dictionary.merge(try DictionaryLoader.loadDirectory(userDictionaryDirectory))
         }
-        let rules = try RuleLoader.load(profile: profile, in: ruleDirectory)
+        var rules = try RuleLoader.load(profile: profile, in: ruleDirectory)
+        var problems: [PersonalFileProblem] = []
+        if let userRuleDirectory {
+            let personal = RuleLoader.loadPersonal(in: userRuleDirectory)
+            rules = rules.merged(with: personal.rules)
+            problems = personal.problems
+        }
         return Pipeline(
             mode: mode,
             resolver: DictionaryResolver(
                 dictionary: dictionary,
                 phonetics: phonetics ? PhoneticMatcher() : nil
             ),
-            ruleEngine: RuleEngine(ruleSet: rules)
+            ruleEngine: RuleEngine(ruleSet: rules),
+            problems: problems
         )
     }
 }

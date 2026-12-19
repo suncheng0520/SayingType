@@ -27,8 +27,8 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-19)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 267 core tests in
-27 suites, 78 platform tests in 7, 26 interface tests in 5 and 78 Qwen3-ASR engine tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 297 core tests in
+31 suites, 78 platform tests in 7, 26 interface tests in 5 and 78 Qwen3-ASR engine tests in
 7 pass. Five of the last run the real model and are skipped on a machine that does not have
 it, CI included. Six of the interface tests draw the screens or show the real panels, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -74,6 +74,23 @@ Built and covered by tests:
   decided by the user on 2026-12-19: 統一加). A number with no letter in it is left as
   heard, nothing is put next to punctuation, and a dictionary term is never opened.
   T恤 becomes T 恤 unless it is a dictionary term; section 35
+- A person's own rules (2026-12-19, step 7 of the second plan). Every file in
+  `~/Library/Application Support/SayingType/rules/` applies after the shipped rules,
+  whatever the profile, in name order, and may switch a shipped rule off by its id.
+  They are for what a dictionary entry cannot say: a word that is wrong only in some
+  company. `sayingtype import-vocabulary` writes one from a corrections file's
+  `context_replacements`, with identifiers made from each rule's own text so that they
+  survive the source being reordered. **A rule edits only the characters it changes**
+  (`RuleEngine.change`): what its match and its replacement share at either end is left
+  alone, so a rule written with its context, `(明天)在(見)` to `$1再$2`, works when that
+  context is a dictionary term, where it used to be refused and do nothing. **A rule
+  file is checked when it is loaded** (`RuleLoader.fault`): a pattern that does not
+  compile, a `$3` the pattern has no group for (replaced with nothing, silently) and a
+  `\1` (read as the digit) all stop the file. **A file of a person's own that cannot be
+  used is left out and named, and dictation goes on** (`Pipeline.problems`,
+  `PersonalFileProblem`); the app shows it in the menu and the settings and logs the
+  file's name only. The personal dictionary does not have that yet (backlog 27i), and a
+  changed file needs the app restarted (27h). `docs/measurements.md` section 37
 - `Pipeline`, script then dictionary then rules, with modes raw/correct/polish
 - `TranscriptionEngine` and `WhisperKitEngine`. The engine itself has no tests, because it
   cannot run without a model; what it decides is in `docs/measurements.md` section 24. Its
@@ -272,7 +289,8 @@ swift run sayingtype correct --profile writing "raw text"   # text pipeline, no 
 swift run -c release sayingtype transcribe path/to/audio.wav   # full pipeline from a file, Qwen3-ASR
 swift run sayingtype transcribe --model openai_whisper-large-v3-v20240930 path/to/audio.wav   # Whisper
 swift run -c release sayingtype live path/to/audio.wav         # the preview, timed
-swift run sayingtype import-vocabulary --terms a.yaml --corrections b.yaml   # personal dictionary
+swift run sayingtype import-vocabulary --terms a.yaml --corrections b.yaml   # personal dictionary and rules
+swift run sayingtype correct --no-user-dictionary --no-user-rules "text"     # shipped files only
 swift run sayingtype bench-record                           # record yourself reading sentences
 swift run sayingtype bench --details                        # compare engines on those recordings
 SAYINGTYPE_SNAPSHOTS=/tmp/ui ./Scripts/test.sh --filter SnapshotTests   # draw every screen to PNG
@@ -333,11 +351,12 @@ runs under `./Scripts/test.sh` with no audio, no GUI, no permissions and no netw
 and the CLI are thin shells around it.
 
 **Personal data never goes in this repository, which is public.** One person's own
-dictionary lives in `~/Library/Application Support/SayingType/dictionary/` and their bench
-recordings in `.../SayingType/bench/` (`UserLocations`). The personal dictionary is merged
-after the shipped ones, so it wins; the app and the CLI pass it in, and tests never do. Do
-not copy terms, names or corrections from those files into code, tests, fixtures or docs:
-invent neutral examples instead.
+dictionary lives in `~/Library/Application Support/SayingType/dictionary/`, their own rules
+in `.../SayingType/rules/` and their bench recordings in `.../SayingType/bench/`
+(`UserLocations`). The personal dictionary is merged after the shipped ones, so it wins,
+and the personal rules run after the shipped rules; the app and the CLI pass both in, and
+tests never do. Do not copy terms, names, corrections or rules from those files into code,
+tests, fixtures or docs: invent neutral examples instead.
 
 `dictionary/` and `rules/` stay at the repository root as user-facing configuration rather
 than becoming SwiftPM resources, because SwiftPM resources must live inside a target
@@ -393,7 +412,7 @@ Resolver semantics:
 
 ### Rule Engine
 
-Rules are YAML data in `rules/`, applied in file order, deterministic, and unit-tested as before/after pairs. Expected rule kinds: punctuation normalization (full-width in Chinese text, half-width in code), CJK/Latin spacing, optional filler removal (嗯, 那個, 就是, only when they are fillers), number formatting, and conjunction normalization with structural context. Rules may read dictionary spans and their categories. Rules may not modify text inside a dictionary span.
+Rules are YAML data in `rules/`, applied in file order, deterministic, and unit-tested as before/after pairs. A person's own rule files run after them. A rule's edit is only the characters it changes, whatever its pattern matched. Expected rule kinds: punctuation normalization (full-width in Chinese text, half-width in code), CJK/Latin spacing, optional filler removal (嗯, 那個, 就是, only when they are fillers), number formatting, and conjunction normalization with structural context. Rules may read dictionary spans and their categories. Rules may not modify text inside a dictionary span.
 
 ### LLM (Polish mode only)
 

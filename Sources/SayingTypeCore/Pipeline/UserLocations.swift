@@ -26,6 +26,13 @@ public enum UserLocations {
         root.appendingPathComponent("dictionary", isDirectory: true)
     }
 
+    /// Personal rules, in the same format as `rules/`. Every file here applies whatever the
+    /// profile, after the shipped rules, in name order. They are the corrections a
+    /// dictionary entry cannot state: a word that is wrong only in some company.
+    public static var rulesDirectory: URL {
+        root.appendingPathComponent("rules", isDirectory: true)
+    }
+
     /// Recordings of the person's own voice with the text they were reading, for comparing
     /// recognition engines.
     public static var benchmarkDirectory: URL {
@@ -44,4 +51,23 @@ public enum UserLocations {
     public static var modelsDirectory: URL {
         root.appendingPathComponent("models", isDirectory: true)
     }
+}
+
+/// One of a person's own files that could not be used, and why.
+///
+/// A shipped file that cannot be read is a fault in this project and stops everything. A
+/// person's own file is something they edit by hand, and a slip in it must not cost them
+/// the sentence they have just said: the file is left out, the rest goes on, and this says
+/// which file and why, for whoever built the pipeline to show.
+public struct PersonalFileProblem: Sendable, Equatable, CustomStringConvertible {
+    /// The file's name, without its folder.
+    public var file: String
+    public var detail: String
+
+    public init(file: String, detail: String) {
+        self.file = file
+        self.detail = detail
+    }
+
+    public var description: String { "\(file): \(detail)" }
 }

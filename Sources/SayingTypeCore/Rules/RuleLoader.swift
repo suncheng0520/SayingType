@@ -11,12 +11,20 @@ public enum RuleLoader {
 
         public var description: String {
             switch self {
-            case .unreadable(let url, let underlying):
-                "cannot read \(url.lastPathComponent): \(underlying)"
-            case .malformed(let url, let detail):
-                "\(url.lastPathComponent) is not a valid rule file: \(detail)"
-            case .duplicateIdentifier(let url, let id):
-                "\(url.lastPathComponent) defines the rule id \"\(id)\" twice"
+            case .unreadable(let url, _), .malformed(let url, _), .duplicateIdentifier(let url, _):
+                "\(url.lastPathComponent): \(detail)"
+            }
+        }
+
+        /// What is wrong, without the file's name.
+        public var detail: String {
+            switch self {
+            case .unreadable(_, let underlying):
+                "it cannot be read: \(underlying)"
+            case .malformed(_, let detail):
+                "it is not a valid rule file: \(detail)"
+            case .duplicateIdentifier(_, let id):
+                "it defines the rule id \"\(id)\" twice"
             }
         }
     }
@@ -42,7 +50,83 @@ public enum RuleLoader {
         for rule in set.rules where !seen.insert(rule.id).inserted {
             throw LoadError.duplicateIdentifier(url, id: rule.id)
         }
+        for rule in set.rules {
+            if let fault = fault(in: rule) {
+                throw LoadError.malformed(url, detail: "rule \"\(rule.id)\": \(fault)")
+            }
+        }
         return set
+    }
+
+    /// What is wrong with a rule that decoded, or nil.
+    ///
+    /// Found here and not when the rule first runs, because each of these is silent or
+    /// worse by then. A pattern that does not compile throws on every sentence, which the
+    /// app can only call a failed recognition. A reference to a group the pattern does not
+    /// have is replaced with nothing, so the rule deletes the text it was meant to keep.
+    /// And `\1`, which is how most other tools write a reference, is read here as the
+    /// digit 1.
+    public static func fault(in rule: Rule) -> String? {
+        let literal = rule.match.literal ?? ""
+        guard literal.isEmpty else { return nil }
+        guard let pattern = rule.match.regex, !pattern.isEmpty else {
+            return "it has neither a literal nor a regex to look for"
+        }
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            return "its pattern is not a regular expression that can be read: \(pattern)"
+        }
+        let template = Array(rule.replace)
+        var index = 0
+        while index < template.count {
+            let character = template[index]
+            let next = index + 1 < template.count ? template[index + 1] : nil
+            if character == "\\" {
+                if let next, next.isASCII, next.isNumber {
+                    return "its replacement has \\\(next); a group is written $\(next)"
+                }
+                index += 2
+                continue
+            }
+            if character == "$", let next, next.isASCII, let group = next.wholeNumberValue,
+                group > regex.numberOfCaptureGroups
+            {
+                return "its replacement names group \(group) and the pattern has "
+                    + "\(regex.numberOfCaptureGroups)"
+            }
+            index += 1
+        }
+        return nil
+    }
+
+    /// Loads every file of a person's own rules folder, in name order, a later file over an
+    /// earlier one.
+    ///
+    /// A file that cannot be used is left out and reported, and the others are still read:
+    /// see `PersonalFileProblem`. A folder that does not exist is not a problem. Most
+    /// people will not have one.
+    public static func loadPersonal(in directory: URL) -> (
+        rules: RuleSet, problems: [PersonalFileProblem]
+    ) {
+        let files =
+            ((try? FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]))
+            ?? [])
+            .filter { $0.pathExtension == "yaml" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        var rules = RuleSet()
+        var problems: [PersonalFileProblem] = []
+        for file in files {
+            do {
+                rules = rules.merged(with: try load(contentsOf: file))
+            } catch let error as LoadError {
+                problems.append(
+                    PersonalFileProblem(file: file.lastPathComponent, detail: error.detail))
+            } catch {
+                problems.append(
+                    PersonalFileProblem(file: file.lastPathComponent, detail: "\(error)"))
+            }
+        }
+        return (rules, problems)
     }
 
     /// Loads `default.yaml` and then the named profile on top of it. `default.yaml` always

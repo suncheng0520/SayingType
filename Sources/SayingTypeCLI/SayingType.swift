@@ -87,6 +87,18 @@ struct PipelineOptions: ParsableArguments {
     @Flag(name: .long, help: "Use only the shipped dictionaries, ignoring your own.")
     var noUserDictionary = false
 
+    @Option(
+        name: .long,
+        help: """
+            Path to your own rules directory, applied after the shipped rules. Defaults to \
+            ~/Library/Application Support/SayingType/rules.
+            """
+    )
+    var userRulesPath: String?
+
+    @Flag(name: .long, help: "Use only the shipped rules, ignoring your own.")
+    var noUserRules = false
+
     /// The personal dictionary to merge last, if any.
     ///
     /// An explicit `--dictionaries` list asks for exactly those files, which is how an
@@ -98,6 +110,14 @@ struct PipelineOptions: ParsableArguments {
         if noUserDictionary { return nil }
         if let userDictionaryPath { return URL(fileURLWithPath: userDictionaryPath) }
         return dictionaryNames.isEmpty ? UserLocations.dictionaryDirectory : nil
+    }
+
+    /// The personal rules to apply last, if any. They join on the same terms as the
+    /// personal dictionary, and for the same reason.
+    var userRuleDirectory: URL? {
+        if noUserRules { return nil }
+        if let userRulesPath { return URL(fileURLWithPath: userRulesPath) }
+        return dictionaryNames.isEmpty ? UserLocations.rulesDirectory : nil
     }
 
     /// Splits the comma-separated list, tolerating spaces after commas.
@@ -113,7 +133,7 @@ struct PipelineOptions: ParsableArguments {
             throw ValidationError(
                 "mode must be one of: \(Mode.allCases.map(\.rawValue).joined(separator: ", "))")
         }
-        return try Pipeline.load(
+        let pipeline = try Pipeline.load(
             mode: parsedMode,
             profile: profile,
             dictionaries: dictionaryNames,
@@ -121,8 +141,15 @@ struct PipelineOptions: ParsableArguments {
                 named: "dictionary", override: dictionaryPath),
             ruleDirectory: Configuration.directory(named: "rules", override: rulesPath),
             userDictionaryDirectory: userDictionaryDirectory,
+            userRuleDirectory: userRuleDirectory,
             phonetics: !noPhonetic
         )
+        // Said on standard error, so that what is printed as the result stays the result.
+        for problem in pipeline.problems {
+            FileHandle.standardError.write(
+                "warning: left out your own \(problem)\n".data(using: .utf8)!)
+        }
+        return pipeline
     }
 }
 

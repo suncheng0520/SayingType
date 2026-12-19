@@ -200,7 +200,7 @@ Working today:
   second behind with Qwen3-ASR. What is typed is still decided after you let go.
 - A settings window for the key, the microphone, the model, the mode and the profile, with
   the permissions and their state. The microphone can be fixed to one device.
-- 449 tests in 46 suites pass. Acceptance cases 001 and 002 both pass.
+- 479 tests in 50 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

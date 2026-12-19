@@ -73,7 +73,7 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 449 tests in 46 suites pass. Five run only where the Qwen3-ASR model is installed, and
+- 479 tests in 50 suites pass. Five run only where the Qwen3-ASR model is installed, and
   seven that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.
@@ -169,6 +169,23 @@ is loaded after everything above, so on a conflict your spelling wins. If you al
 list of terms and a list of corrections somewhere else, `sayingtype import-vocabulary --terms
 terms.yaml --corrections corrections.yaml` converts them, and can be run again whenever they
 change.
+
+A dictionary entry says a word is always another. For a word that is wrong only in some
+company there are rules of your own, in `~/Library/Application Support/SayingType/rules/`,
+in the format of `rules/`. They run after the shipped rules, whatever the profile:
+
+```yaml
+rules:
+  - id: personal.see-you-tomorrow
+    match: { regex: "(明天)在(見)" }
+    replace: "$1再$2"
+disable:
+  - spacing.han-then-latin        # a shipped rule you would rather not have
+```
+
+Only 在 is edited, so the rule works even where 明天 is a dictionary term. A file there that
+cannot be read is left out and named, in the app's menu and on the command line, and
+dictation goes on without it.
 
 `match` is per entry, not a global threshold, and that is a measured decision. A phonetic
 metric was prototyped and scored against real confusions: the worst pair we must match,

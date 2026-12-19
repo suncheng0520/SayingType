@@ -22,9 +22,13 @@ struct ImportVocabulary: ParsableCommand {
             what recognition wrote (`from`) and what was meant (`to`). Each term becomes a \
             dictionary entry and each correction becomes an alias of the term it corrects to.
 
-            The result is written to your own dictionary directory, outside the repository, \
-            and is loaded after the shipped dictionaries. Run it again whenever the source \
-            files change; it replaces only the file it wrote.
+            The same file's `context_replacements` list, of corrections that hold only in \
+            some company (`pattern`, a regular expression, and `replace`), becomes a file \
+            of your own rules.
+
+            Both are written to your own directories, outside the repository, and are \
+            loaded after what ships. Run it again whenever the source files change; it \
+            replaces only the files it wrote.
             """
     )
 
@@ -40,6 +44,15 @@ struct ImportVocabulary: ParsableCommand {
     @Option(name: .long, help: "Where to write. Defaults to your own dictionary directory.")
     var output: String?
 
+    @Option(
+        name: .long,
+        help: """
+            Where to write the rules. Defaults to your own rules directory, and to nowhere \
+            when --output is given.
+            """
+    )
+    var rulesOutput: String?
+
     @Flag(name: .long, help: "Report what would be written without writing it.")
     var dryRun = false
 
@@ -49,15 +62,17 @@ struct ImportVocabulary: ParsableCommand {
             yaml: try String(contentsOf: termsURL, encoding: .utf8))
 
         var parsedCorrections: [VocabularyImporter.Correction] = []
-        var contextRules = 0
+        var contextRules: [VocabularyImporter.ContextRule] = []
         var sources = [termsURL.path]
+        var correctionsSource: String?
         if let corrections {
             let url = URL(fileURLWithPath: corrections)
             let parsed = try VocabularyImporter.parseCorrections(
                 yaml: try String(contentsOf: url, encoding: .utf8))
             parsedCorrections = parsed.corrections
-            contextRules = parsed.contextRuleCount
+            contextRules = parsed.contextRules
             sources.append(url.path)
+            correctionsSource = url.path
         }
 
         let outcome = VocabularyImporter.convert(terms: parsedTerms, corrections: parsedCorrections)
@@ -79,18 +94,34 @@ struct ImportVocabulary: ParsableCommand {
                 print("  \(skipped.item): \(skipped.reason)")
             }
         }
-        if contextRules > 0 {
-            print(
-                """
-
-                \(contextRules) context-bound rules were not imported. They are regular \
-                expressions over the surrounding sentence, which a dictionary entry cannot \
-                express.
-                """)
+        // A dictionary folder somebody named is somewhere of their own choosing, and
+        // rules written to the usual place beside it would take effect in the app.
+        let rulesDirectory =
+            rulesOutput.map { URL(fileURLWithPath: $0) }
+            ?? (output == nil ? UserLocations.rulesDirectory : nil)
+        let rulesDestination = rulesDirectory?.appendingPathComponent("imported-\(name).yaml")
+        let converted = VocabularyImporter.convert(contextRules: contextRules, name: name)
+        if !contextRules.isEmpty {
+            print("\n\(converted.rules.count) context-bound rules:")
+            for rule in converted.rules {
+                print("  \(rule.id)  \(rule.description)")
+            }
+            if !converted.skipped.isEmpty {
+                print("\nnot imported:")
+                for skipped in converted.skipped {
+                    print("  \(skipped.item): \(skipped.reason)")
+                }
+            }
+            if rulesDestination == nil {
+                print("\nthe rules are not written: name a folder with --rules-output")
+            }
         }
 
         guard !dryRun else {
             print("\ndry run: nothing written. Would write \(destination.path)")
+            if let rulesDestination, !contextRules.isEmpty {
+                print("and \(rulesDestination.path)")
+            }
             return
         }
 
@@ -119,5 +150,35 @@ struct ImportVocabulary: ParsableCommand {
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o600], ofItemAtPath: destination.path)
         print("\nwrote \(destination.path)")
+
+        // Written even when nothing converted, so that rules taken out of the source
+        // stop applying. Not written when the source never had any: there is no file of
+        // this command's to replace, and no reason to make a folder.
+        guard let rulesDirectory, let rulesDestination, let correctionsSource,
+            !contextRules.isEmpty || FileManager.default.fileExists(atPath: rulesDestination.path)
+        else { return }
+        let rulesHeader = [
+            "Generated by `sayingtype import-vocabulary` from:",
+            "  \(correctionsSource)",
+            "",
+            "Do not edit this file: the next import replaces it. Put your own rules in",
+            "another file in this folder, for example my-rules.yaml. Files load in name",
+            "order, after the shipped rules, whatever the profile. A later file can switch",
+            "a rule here off by listing its id under `disable:`.",
+            "",
+            "Each rule corrects a word only in the company its pattern names.",
+        ]
+        if rulesOutput == nil {
+            try createPrivateDirectory(UserLocations.root)
+            try createPrivateDirectory(rulesDirectory)
+        } else {
+            try FileManager.default.createDirectory(
+                at: rulesDirectory, withIntermediateDirectories: true)
+        }
+        try VocabularyImporter.render(converted.rules, header: rulesHeader)
+            .write(to: rulesDestination, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o600], ofItemAtPath: rulesDestination.path)
+        print("wrote \(rulesDestination.path)")
     }
 }

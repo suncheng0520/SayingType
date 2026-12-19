@@ -329,6 +329,25 @@ from/to corrections, and can be re-run. A hand-written file beside the imported 
 overwritten. Context-bound corrections, which are regular expressions over the sentence, are
 counted and not imported: they need a personal rules layer that does not exist yet.
 
+That layer was built on 2026-12-19: `~/Library/Application Support/SayingType/rules/`,
+applied after the shipped rules whatever the profile, and filled by the same import. A
+file in it that cannot be used is left out and named, and dictation goes on. A rule now
+edits only the characters it changes, so one written with its context works beside a
+dictionary term. `docs/measurements.md` section 37.
+
+**27h. A changed personal file should not need a restart** `area:app`
+The pipeline is built once, at launch. Somebody trying a rule has to quit and reopen to
+see it. Looking at the two folders' modification times before each sentence would do.
+
+**27i. A personal dictionary that does not parse stops dictation** `area:core`
+Rules are forgiven a broken file since 27a's second half; the dictionary is not. The
+pipeline throws, the recording is lost, and the indicator says recognition failed. The
+same treatment: leave the file out, say which.
+
+**27j. A misspelled key in a dictionary entry is ignored** `area:dict`
+`not_preceded_by` for `notPrecededBy` loads without complaint and the entry has no
+condition, so it applies everywhere. A key that is not known should be an error.
+
 **27b. Script conversion damages ordinary Traditional words** `area:core` **done**
 Measured in section 22: 沉默 becomes 沈默, 干擾 becomes 乾擾. Dictionary terms are protected;
 everything else is not. Needs real recordings to choose a rule, because the simple gate

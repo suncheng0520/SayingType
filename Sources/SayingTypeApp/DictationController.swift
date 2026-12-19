@@ -285,6 +285,11 @@ final class DictationController {
         } else {
             Self.log.error("the phrase table was not found; converting by the system's rules")
         }
+        // Read now and not at the first sentence, so that a file of the person's own that
+        // had to be left out is in the menu before they dictate, and so that the first
+        // sentence does not wait for the dictionary to be indexed. A failure here is the
+        // first sentence's to report, as it always was.
+        _ = try? currentPipeline()
         guard !isFailed else { return }
         Task { await loadModel() }
     }
@@ -876,6 +881,23 @@ final class DictationController {
         if let pipeline, pipeline.mode == mode { return pipeline }
         let built = try Configuration.loadPipeline(mode: mode, profile: profile)
         pipeline = built
+        // How many, and no more: enough to tell from the log whether a person's own
+        // files were read at all.
+        Self.log.notice(
+            """
+            the pipeline has \(built.resolver.dictionary.entries.count) terms and \
+            \(built.ruleEngine.ruleSet.active.count) rules
+            """)
+        let problems = built.problems.map(\.description)
+        if problems != status.personalFileProblems {
+            status.personalFileProblems = problems
+            // The file's name and no more. What is wrong with it quotes the file, and a
+            // person's rules are made of their own words.
+            for problem in built.problems {
+                Self.log.error("left out a personal rules file: \(problem.file, privacy: .public)")
+            }
+            onStateChange?(state)
+        }
         return built
     }
 

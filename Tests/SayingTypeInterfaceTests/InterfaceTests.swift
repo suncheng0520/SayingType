@@ -369,22 +369,27 @@ struct SnapshotTests {
                     settings: settings, status: status, devices: [display, headphones],
                     systemInput: headphones, microphone: .granted, accessibility: .granted,
                     isLive: false),
-                named: "settings-1-ready", dark: dark, height: 760)
+                named: "settings-1-ready", dark: dark, height: 960)
         }
 
         // Everything that can be wrong at once: the chosen microphone unplugged, a
-        // permission missing, the model still loading, the key not yet watchable.
+        // permission missing, the model still loading, the key not yet watchable, and a
+        // file of the person's own rules that could not be read.
         status.state = .loading
         status.modelIsInstalled = false
         status.isWaitingForHoldPermission = true
         status.triggerHint = "按 ⌥Space 開始，再按一次結束"
         status.canPreview = false
+        status.personalFileProblems = [
+            "my-rules.yaml: it is not a valid rule file: rule \"personal.see-you\": "
+                + "its replacement has \\1; a group is written $1"
+        ]
         _ = try draw(
             SettingsView(
                 settings: settings, status: status, devices: [headphones],
                 systemInput: headphones, microphone: .granted, accessibility: .denied,
                 isLive: false),
-            named: "settings-2-troubles", dark: false, height: 860)
+            named: "settings-2-troubles", dark: false, height: 1220)
     }
 }
 

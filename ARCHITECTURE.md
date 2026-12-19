@@ -370,10 +370,30 @@ disable:                             # ids from earlier files to switch off
   - punctuation.period
 ```
 
+**An edit is the characters that change, not the characters that matched.** A rule that
+corrects a word only in some company has to match the company: `(明天)在(見)` to
+`$1再$2`. Replacing the whole match would record 明天 and 見 as the rule's work, and
+would be refused when either was a dictionary term, so the correction would silently not
+happen in the sentences where the dictionary had been at work. `RuleEngine.change` takes
+away what the match and its replacement share at the start and at the end. Conditions are
+still judged on the whole match.
+
+**A rule file is checked when it is loaded.** A pattern that does not compile would throw
+on every sentence. A `$3` the pattern has no group for is replaced with nothing, and `\1`
+is read as the digit 1; neither is an error to the system's regular expressions, and each
+quietly damages text. `RuleLoader.fault` refuses all three and names the rule.
+
 A profile layers over `default.yaml`. A redefined rule replaces the earlier one in place
 rather than being appended, so adjusting a default rule does not move where it runs in the
 sequence. `coding.yaml` is nothing but a `disable:` list, because full-width punctuation is a
 syntax error in every language the user is likely to be dictating into.
+
+A person's own rules are a third layer, after the profile: every file in
+`UserLocations.rulesDirectory`, in name order, whatever the profile. They come last
+because they are written against text as the shipped rules leave it, and so that they can
+switch a shipped rule off. Unlike a shipped file, one of these that cannot be used does
+not stop anything. It is left out, and `Pipeline.problems` says which and why, because a
+slip in a file edited by hand must not cost the person the sentence they have just said.
 
 Conditions can test the character class of the neighbouring character, the category of the
 neighbouring dictionary span, or a literal prefix or suffix. `ScriptClass.of` has one
