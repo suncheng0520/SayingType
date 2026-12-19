@@ -190,14 +190,16 @@ Working today:
 - Phonetic matching for entries marked `phonetic`, on by default, with matches that do not
   clear its guards offered as suggestions rather than written.
 - A menu-bar app with push-to-talk on right Command: capture, recognition, the text
-  pipeline and insertion at the cursor. A person has dictated with it. Text is
+  pipeline and insertion at the cursor. A person has dictated with it. The microphone is
+  opened as the key goes down and a short sound says when to speak; nothing heard before
+  that is kept. Text is
   written into a field that will take it and pasted everywhere else, including into
   applications that will not say where their cursor is; a password field is refused.
 - The words appear in the indicator while you are still speaking, about a quarter of a
   second behind with Qwen3-ASR. What is typed is still decided after you let go.
 - A settings window for the key, the microphone, the model, the mode and the profile, with
   the permissions and their state. The microphone can be fixed to one device.
-- 406 tests in 44 suites pass. Acceptance cases 001 and 002 both pass.
+- 413 tests in 44 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

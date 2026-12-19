@@ -80,6 +80,15 @@ struct SettingsView: View {
                 note("固定一支麥克風之後，戴上藍牙耳機也不會改用耳機收音。")
             }
 
+            Toggle("可以開始說話時播放提示音", isOn: $settings.playsStartCue)
+            Toggle("按下按鍵就先開麥克風", isOn: $settings.opensMicrophoneEarly)
+            note(
+                settings.opensMicrophoneEarly
+                    ? "按下\(ModifierHoldMonitor.keyTitle) 的瞬間就開始準備麥克風，按住半秒就能說。"
+                        + "把\(ModifierHoldMonitor.keyTitle) 當快捷鍵用時，麥克風指示燈會閃一下；"
+                        + "開始之前的聲音不會保留。藍牙耳機的麥克風不會提早開。"
+                    : "確定是按住之後才開麥克風，大約要多等半秒。")
+
             Toggle("說話時顯示文字", isOn: $settings.showsLivePreview)
             if !status.canPreview, settings.showsLivePreview {
                 note("目前的模型不夠快，說話時不會顯示文字。")

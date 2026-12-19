@@ -463,14 +463,17 @@ struct AudioRecorderTests {
         #expect(input.runs[0].timesStopped == 1)
     }
 
-    @Test("a recording ended before its device opened closes it, with nothing in it")
+    @Test("a recording ended while its device was opening closes it, with nothing in it")
     func endedBeforeItOpened() {
         let input = ScriptedInput()
         let recorder = input.recorder()
         let reports = Reports()
+        let attempted = DispatchSemaphore(value: 0)
         input.holdOpenings()
+        input.whenAttempted { _ in attempted.signal() }
 
         recorder.begin(reports.opened)
+        attempted.wait()
         recorder.finish(reports.recorded)
         #expect(reports.takes == [])
 
@@ -489,9 +492,12 @@ struct AudioRecorderTests {
         let input = ScriptedInput()
         let recorder = input.recorder()
         let reports = Reports()
+        let attempted = DispatchSemaphore(value: 0)
         input.holdOpenings()
+        input.whenAttempted { _ in attempted.signal() }
 
         recorder.begin(reports.opened)
+        attempted.wait()
         recorder.finish(reports.recorded)
         recorder.begin(reports.opened)
         input.letOpen()
@@ -508,6 +514,58 @@ struct AudioRecorderTests {
         recorder.finish(reports.recorded)
         recorder.drain()
         #expect(reports.takes == [[], [5]])
+    }
+
+    /// The microphone is opened when the key goes down, and a key is tapped far more
+    /// often than it is held. Taps that came and went while the first was still opening
+    /// must not each open the microphone in turn.
+    @Test("a recording ended before its turn came is never opened")
+    func endedBeforeItsTurn() {
+        let input = ScriptedInput()
+        let recorder = input.recorder()
+        let reports = Reports()
+        let attempted = DispatchSemaphore(value: 0)
+        input.holdOpenings()
+        input.whenAttempted { _ in attempted.signal() }
+
+        // The first is opening when it is ended. Three more come and go behind it.
+        recorder.begin(reports.opened)
+        attempted.wait()
+        recorder.finish(reports.recorded)
+        for _ in 1...3 {
+            recorder.begin(reports.opened)
+            recorder.finish(reports.recorded)
+        }
+        // And then one that is meant.
+        recorder.begin(reports.opened)
+        input.letOpen()
+        input.letOpen()
+        recorder.drain()
+
+        #expect(reports.opens == [true, false, false, false, true])
+        #expect(input.attempts == 2)
+        #expect(input.runs[0].timesStopped == 1)
+        input.runs[1].deliver([8])
+        recorder.finish(reports.recorded)
+        recorder.drain()
+        #expect(reports.takes == [[], [], [], [], [8]])
+    }
+
+    /// Opened before anyone was asked to speak, so that it is listening when they are.
+    @Test("what was heard before the sentence began can be dropped without stopping")
+    func discardsWhatCameFirst() throws {
+        let input = ScriptedInput()
+        let recorder = input.recorder()
+
+        try recorder.start()
+        input.runs[0].deliver([1, 2, 3])
+        recorder.discardCaptured()
+        #expect(recorder.samples(from: 0) == [])
+        #expect(recorder.capturedSeconds == 0)
+        input.runs[0].deliver([4, 5])
+        #expect(recorder.samples(from: 1) == [5])
+        #expect(recorder.stop() == [4, 5])
+        #expect(input.runs.count == 1)
     }
 
     @Test("a device that will not open is reported, and the next beginning tries again")

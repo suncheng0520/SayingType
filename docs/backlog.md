@@ -223,13 +223,20 @@ before the device opened ends what has not begun without any code for the case. 
 indicator appears at once with grey bars and 麥克風啟動中…, and turns to the listening look
 when the recorder answers. `docs/measurements.md` section 29.
 
-**18d. The half second that is left** `area:app` **a decision, not a task**
+**18d. The half second that is left** `area:app` **done, not yet tried with a key**
 The microphone is no quicker for 18c: the wait is the device starting, and it is now on
 screen where it used to be a frozen screen. Someone who speaks at the first sight of the
 panel loses the start of the sentence. Opening the microphone when the key goes down, and
 not when the hold is recognised, would have it listening by the time the panel appears.
 The cost is the microphone light for every shortcut that uses right Command, in an app
 whose promise is that it listens only when asked. The person using it decides.
+
+Decided on 2026-12-19: yes, with a sound that says when to speak. The microphone opens
+when right Command goes down alone and is closed again if the press was a tap or a
+shortcut; nothing heard before the hold is certain is kept. A Bluetooth microphone is
+not opened early. Both are settings, on by default. The first recording after a launch
+also waited three seconds for the audio system, which is now woken at launch.
+`docs/measurements.md` section 30.
 
 **19. Permissions** `area:app` **done**
 Microphone, Accessibility, Input Monitoring and posting events, each with the consequence of

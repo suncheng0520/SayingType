@@ -1743,3 +1743,105 @@ Not tested, and it is the half that matters:
   have said 已貼上. The sentence is in the history.
 - The clipboard is put back 0.3 s after the paste, as before. An application slower than
   that to read it would paste what was there before.
+
+## 30. A microphone opened at the key, and a sound that says now
+
+2026-12-19, the same day. The person using the app decided backlog 18d: open the
+microphone when the key goes down, and play a sound when they may speak, "so that I know
+when I can start" and the first words are not lost.
+
+### The first recording after a launch waited three seconds
+
+Read from the app's log before anything was changed. The first recording after the
+relaunch: `recording started in 3211 ms`. Every one before it that afternoon: 460 to
+488 ms. The system's log for those three seconds shows the first Core Audio property
+query the process had ever made being answered 2.7 s after it was asked, while the system
+set up its own side of input processing; the usual 0.46 s of the device starting came
+after that. The copy that ran in the morning had paid this when its settings window
+listed the microphones, which is why it had not been seen.
+
+`InputDevices.warmUp` asks those questions at launch, on the recorder's queue, and starts
+no device, so no microphone light. `AudioRecorder.warmUp` logs how long it took.
+
+| | first time | again |
+|---|---|---|
+| the app, at launch | 2778 ms | |
+| a test process, which the system sets nothing up for | 67 ms | 0.9 ms |
+| which device a recording would use, asked when warm | | 0.7 to 1.0 ms |
+
+A recording begun during those three seconds waits its turn behind them, as it would
+have waited anyway. The indicator is on screen meanwhile.
+
+### Opened when the key goes down
+
+The hold is understood at 0.5 s and the device takes 0.47 s to start, so a microphone
+opened at the key is listening when the hold is understood.
+
+- `ModifierHoldPolicy` has two more decisions: `prepare` when the key goes down alone,
+  and `abandon` when that press turns out to be a tap or a shortcut. Every `prepare` is
+  followed by `start` or `abandon`; five endings are tested.
+- The controller opens the microphone on `prepare` and shows nothing. On `abandon` it
+  closes it. As a last resort it closes one that has been open three seconds with no
+  hold. Nothing heard before the hold is certain is kept: `discardCaptured` empties the
+  recording at that moment and capture goes on.
+- A `begin` that is ended before its turn on the recorder's queue is not opened at all
+  and is told `Abandoned`. A key tapped five times in a second asked for five openings
+  one after another, with the press that was meant waiting behind them.
+- A Bluetooth microphone, or a phone's, is not opened early. Headphones leave their
+  music mode for it and a phone chimes. Those are opened when the hold is certain, as
+  before, and the indicator says 麥克風啟動中… meanwhile.
+
+The cost is the one 18d named. Right Command pressed as part of a shortcut opens the
+microphone for the tenth of a second until the other key arrives, with its light on.
+Nothing is kept and nothing is recognised. The setting 按下按鍵就先開麥克風 turns it off.
+
+### The sound
+
+How long each system sound takes to fall below 1% of its peak:
+
+| Tink | Frog | Morse | Basso | Pop |
+|---|---|---|---|---|
+| 0.04 s | 0.11 s | 0.14 s | 0.16 s | 0.21 s |
+
+Tink, at 0.7 of full volume. Played from a test process and recorded by the display's
+own microphone, three times:
+
+- loading it: 22 ms. Asking for it to play: 31 to 61 ms, on the thread that asks. Both
+  are now done on a queue of the sound's own;
+- it reached the microphone 215 to 245 ms after it was asked for (two rounds; in the
+  third the room was louder than a tenth of it), at a peak of 0.039 to 0.046 of full
+  scale.
+
+So it cannot be kept out of the recording by waiting 0.1 s, and keeping it out would
+mean dropping the first quarter second after the person is told to speak. Whether it
+needs keeping out was measured instead, on the synthesised sentence of acceptance
+case 001, with both engines:
+
+| what was recognised | runs | result |
+|---|---|---|
+| Tink, Pop or Morse at full volume laid over the start of the sentence | 6 | the same text as without |
+| the sound and then silence: at the measured level, at 0.3, and in a 0.8 s recording | 6 | nothing, as for silence alone |
+| the sentence beginning 0.12, 0.16, 0.25 and 0.45 s into the recording, in three different rooms of synthetic noise, with the sound at the measured level and at 0.3, each against the same recording without it | 48 comparisons | below |
+
+Of the 48: 34 identical, 9 differing only in the width of a comma, and 5 in one word. Of
+those five, four were a wrong word made right and one a right word made wrong, all in
+the two names and one verb that this synthetic voice leaves on the edge. The same verb
+was wrong in all three recordings that began 0.16 s in and had no sound at all: where
+the sentence sits in the recording moves a word more reliably than the sound does.
+
+**Listening begins when the hold is certain, and the sound is asked for at that moment
+and left in.** With the microphone already open that is 0.5 s after the key went down.
+The person had suggested a pause of about a second before starting; nothing measured
+here asks for one, and the half second is one constant, `ModifierHoldPolicy.defaultThreshold`.
+
+### Not tested
+
+- **None of it with a key.** The decisions are tested as values and the recorder with a
+  scripted device. The app was rebuilt and relaunched, and logged the 2778 ms above. It
+  logs `listening N ms after the key was understood` for every recording: with the
+  microphone opened early that should be a few milliseconds.
+- One synthesised sentence, synthetic room noise, and the sound placed by arithmetic.
+  Not a person's voice with the sound really played beside the microphone.
+- Loudspeakers other than one display's. Through headphones the microphone does not
+  hear the sound at all.
+- Whether the light, coming on for a shortcut, is something the person minds.

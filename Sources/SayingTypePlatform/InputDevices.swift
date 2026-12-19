@@ -23,6 +23,13 @@ public struct InputDevice: Equatable, Sendable, Identifiable {
 
     public var id: String { uid }
 
+    /// Whether opening it is something its owner notices: headphones leave their music
+    /// mode to become a microphone, and a phone chimes. Such a device is opened when
+    /// someone has asked to dictate and not a moment before.
+    public var isDisturbedByOpening: Bool {
+        transport == .bluetooth || transport == .continuity
+    }
+
     public init(deviceID: AudioDeviceID, uid: String, name: String, transport: Transport) {
         self.deviceID = deviceID
         self.uid = uid
@@ -51,6 +58,15 @@ public enum MicrophoneChoice: Equatable, Sendable {
         if let device = devices.first(where: { $0.uid == uid }) { return .device(device) }
         return .missing(uid: uid)
     }
+
+    /// The device a recording would be made from: the chosen one when it is connected,
+    /// the system's otherwise.
+    public static func device(
+        uid: String?, among devices: [InputDevice], systemDefault: InputDevice?
+    ) -> InputDevice? {
+        if case .device(let device) = resolve(uid: uid, among: devices) { return device }
+        return systemDefault
+    }
 }
 
 /// The input devices connected now.
@@ -60,6 +76,31 @@ public enum InputDevices {
         let ids: [AudioDeviceID] = HAL.array(
             of: AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDevices)
         return ids.compactMap(device)
+    }
+
+    /// The device a recording made now would use, given which was chosen.
+    public static func current(chosen uid: String?) -> InputDevice? {
+        MicrophoneChoice.device(uid: uid, among: all(), systemDefault: systemDefault())
+    }
+
+    /// Asks the audio system the questions every recording begins with, and opens nothing.
+    ///
+    /// The first of them a process asks takes seconds to be answered: 2.7 s was measured,
+    /// while the system sets up its side of things, and it was the first recording after
+    /// each launch that waited for it. Asked at launch, on a thread nobody is waiting on,
+    /// they are answered before any key is pressed. No device is started, so the
+    /// microphone's light stays off.
+    public static func warmUp() {
+        for device in all() {
+            let streams: [AudioStreamID] = HAL.array(
+                of: device.deviceID, kAudioDevicePropertyStreams,
+                scope: kAudioObjectPropertyScopeInput)
+            if let stream = streams.first {
+                let _: AudioStreamBasicDescription? = HAL.value(
+                    of: stream, kAudioStreamPropertyVirtualFormat)
+            }
+        }
+        _ = systemDefault()
     }
 
     /// The device the system records from when nothing else is said.

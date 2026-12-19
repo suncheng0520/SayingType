@@ -28,7 +28,7 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 231 core tests in
-25 suites, 71 platform tests in 7, 26 interface tests in 5 and 78 Qwen3-ASR engine tests in
+25 suites, 78 platform tests in 7, 26 interface tests in 5 and 78 Qwen3-ASR engine tests in
 7 pass. Five of the last run the real model and are skipped on a machine that does not have
 it, CI included. Six of the interface tests draw the screens or show the real panels, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -128,10 +128,21 @@ Built and covered by tests:
   a display's microphone. It calls `begin` and `finish` (2026-12-19), which do the same
   on the recorder's own queue in the order asked and say when they are done, so the
   indicator is on screen at once, with grey bars and 麥克風啟動中… until the microphone
-  answers. **Nothing that waits for a device runs on the main thread.** The microphone
-  itself is no quicker, and someone who speaks before the bars turn red loses the start
-  of the sentence: backlog 18d, which is the user's to decide. Not tried with a key;
-  section 29
+  answers. **Nothing that waits for a device runs on the main thread.** Section 29
+- The microphone is opened when the key goes down, and a sound says when to speak
+  (backlog 18d, decided by the user on 2026-12-19). `ModifierHoldPolicy` says `prepare`
+  when right Command goes down alone and `abandon` when the press was a tap or a
+  shortcut; the controller opens the microphone on the first, closes it on the second,
+  and shows nothing for either. By the time the hold is understood the microphone is
+  listening. **Nothing heard before the hold is certain is kept** (`discardCaptured`),
+  and a Bluetooth microphone or a phone's is never opened early. `CueSound` plays the
+  shortest system sound at the moment listening begins. **It is left in the recording,
+  and listening does not wait for it to pass**: it reaches the microphone a quarter of a
+  second after it is asked for, and it changed nothing either engine wrote. The audio
+  system is woken at launch (`warmUp`), because the first question a process asks it
+  took 2.8 s and the first recording used to wait for that. Both are settings, on by
+  default. Not tried with a key; the log's `listening N ms after the key was understood`
+  is how to tell. `docs/measurements.md` section 30
 - A microphone that stays put (`InputDevices`, `MicrophoneChoice`, `DeviceRun`,
   2026-12-18). The settings offer every input device; the choice is kept by its Core Audio
   UID and the default is to follow the system. A chosen device is read straight from Core

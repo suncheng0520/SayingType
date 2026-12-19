@@ -158,16 +158,27 @@ final class DictationController {
     /// Whether the last attempt to register a shortcut was turned down.
     private var shortcutWasRefused = false
     private var holdRetry: Timer?
-    /// When the key was understood, and when the microphone began to listen. The half
-    /// second or so between them is the device opening.
+    /// When the hold was understood, and when what is heard began to be kept.
     private var askedAt: TimeInterval = 0
     private var recordingStartedAt: TimeInterval = 0
-    /// False from the moment a recording is asked for until its microphone has opened.
+    /// False from the moment a recording is asked for until the hold is certain and the
+    /// microphone is open. What is heard before that is not kept.
     private var isListening = false
-    /// Counts recordings asked for, so that word of one microphone opening is not taken
-    /// for another's: the one that was let go of too soon, with the next already begun.
+    /// Counts the times the microphone was asked to open, so that word of one opening is
+    /// not taken for another's: the one that was let go of too soon, with the next begun.
     private var take = 0
+    /// What the microphone said for the current `take`, or nil while it is still opening.
+    private var microphoneAnswer: Result<Void, any Error>?
+    /// True while the microphone is open, or opening, for a key that has gone down and is
+    /// not yet known to be held. Nothing is on screen for it.
+    private var isPrepared = false
+    private let cue = CueSound()
     private var runawayTimer: Timer?
+
+    /// A microphone opened for a key press is closed again if the press comes to nothing
+    /// and nobody says so. Nobody failing to say so should not happen; a microphone left
+    /// on is the one thing here that must not.
+    private static let longestPreparation: TimeInterval = 3
 
     /// A latched recording has nothing holding it open, so a forgotten one would record until
     /// the disk filled. Two minutes is past any plausible single dictation and well short of
@@ -260,6 +271,9 @@ final class DictationController {
             _ = try? TextInserter.insert(text)
         }
         registerTrigger()
+        // The audio system takes seconds to answer the first question a process asks it.
+        // Asked now, on the recorder's own queue, it has answered before any key is held.
+        recorder.warmUp()
         guard !isFailed else { return }
         Task { await loadModel() }
     }
@@ -276,6 +290,7 @@ final class DictationController {
         runawayTimer?.invalidate()
         levelTimer?.invalidate()
         isListening = false
+        isPrepared = false
         recorder.finish()
         indicator.hide()
         results.hide()
@@ -359,6 +374,7 @@ final class DictationController {
     }
 
     private func registerTrigger() {
+        abandonPreparation()
         hotkey.unregister()
         holdMonitor.stop()
         holdRetry?.invalidate()
@@ -397,6 +413,8 @@ final class DictationController {
     private func startHoldMonitor() -> Bool {
         do {
             try holdMonitor.start(
+                onPrepare: { [weak self] in self?.prepareRecording() },
+                onAbandon: { [weak self] in self?.abandonPreparation() },
                 onStart: { [weak self] in self?.beginRecording() ?? false },
                 onStop: { [weak self] in self?.endRecording() },
                 onCancel: { [weak self] in self?.cancelRecording() }
@@ -448,9 +466,57 @@ final class DictationController {
         }
     }
 
+    /// The key has gone down and may be held. Opens the microphone and shows nothing.
+    ///
+    /// A microphone takes about as long to open as a hold takes to be recognised, so one
+    /// opened now is listening by the time the indicator appears. The price is that it
+    /// is also opened for a press that turns out to be a shortcut, for a fraction of a
+    /// second, with its light on. Nothing heard then is kept or recognised: it is closed
+    /// by `abandonPreparation`, and what a real recording heard before the sound that
+    /// says "now" is dropped in `listen`. A person who would rather wait than see the
+    /// light can turn this off.
+    private func prepareRecording() {
+        guard settings.opensMicrophoneEarly, state == .ready, !isPrepared else { return }
+        // Headphones leave their music mode the moment their microphone is opened, and a
+        // phone lending its microphone chimes. Those wait until the hold is certain.
+        // Asked only once the audio system is awake: before that the question itself
+        // would hold this thread for seconds.
+        guard recorder.hasWarmedUp,
+            let device = InputDevices.current(chosen: settings.microphoneUID),
+            !device.isDisturbedByOpening
+        else { return }
+
+        isPrepared = true
+        let take = openMicrophone()
+        if settings.playsStartCue { cue.prepare() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestPreparation) { [weak self] in
+            guard let self, self.isPrepared, self.take == take else { return }
+            self.abandonPreparation()
+        }
+    }
+
+    /// It was a tap or a shortcut. Closes what `prepareRecording` opened.
+    private func abandonPreparation() {
+        guard isPrepared else { return }
+        isPrepared = false
+        recorder.finish()
+    }
+
+    /// Asks for the microphone, and returns the number its answer will carry.
+    private func openMicrophone() -> Int {
+        take += 1
+        let take = take
+        microphoneAnswer = nil
+        recorder.begin { [weak self] opened in
+            Task { @MainActor in self?.microphoneAnswered(opened, take: take) }
+        }
+        return take
+    }
+
     @discardableResult
     private func beginRecording() -> Bool {
         guard state == .ready else {
+            abandonPreparation()
             // Every state that is not ready says so. A key press that produces nothing at
             // all is the worst available outcome: it reads as the shortcut being broken, so
             // the natural response is to press it again, and again, which is exactly what
@@ -473,8 +539,8 @@ final class DictationController {
         // The indicator now, and the microphone opened elsewhere. Opening it takes half
         // a second on a good day, and while this thread waited for it nothing was drawn
         // and no key was heard: the hold was understood at half a second and shown at one.
-        take += 1
-        let take = take
+        if !isPrepared { _ = openMicrophone() }
+        isPrepared = false
         isListening = false
         state = .recording
         askedAt = ProcessInfo.processInfo.systemUptime
@@ -483,7 +549,6 @@ final class DictationController {
             onPress: { [weak self] in self?.cancelRecording() },
             onRelease: {}
         )
-        indicator.show(opening: "麥克風啟動中…", previewing: showsLivePreview && canPreview)
         runawayTimer = Timer.scheduledTimer(
             withTimeInterval: Self.maximumRecording, repeats: false
         ) { [weak self] _ in
@@ -492,33 +557,62 @@ final class DictationController {
                 self.endRecording()
             }
         }
-        recorder.begin { [weak self] opened in
-            Task { @MainActor in self?.microphoneAnswered(opened, take: take) }
+        switch microphoneAnswer {
+        case nil:
+            indicator.show(opening: "麥克風啟動中…", previewing: showsLivePreview && canPreview)
+        case .success:
+            listen()
+        case .failure(let error):
+            refuseRecording(error)
         }
         return true
     }
 
     /// The microphone is listening, or has refused.
     private func microphoneAnswered(_ opened: Result<Void, any Error>, take: Int) {
-        // Let go of, or cancelled, before the microphone answered. Whatever ended it has
-        // already asked for the microphone to be closed again.
-        guard take == self.take, state == .recording, !isListening else { return }
-
-        if case .failure(let error) = opened {
-            // Said, and then forgotten. This used to be recorded as the engine having
-            // failed, which nothing ever cleared, so one press made in the second that
-            // headphones were connecting left every later press answering "the engine
-            // cannot be used" until the app was relaunched. A microphone that would not
-            // start is a fact about this moment. The next press tries again.
-            stopCapture()
-            state = .ready
-            indicator.show(message: Self.reason(forRecording: error), tone: .warning)
-            hideIndicator(after: 2.5)
-            return
+        // An opening that was let go of, with another begun since.
+        guard take == self.take else { return }
+        microphoneAnswer = opened
+        // Not yet known to be a hold: nothing is on screen, and the answer waits for
+        // `beginRecording`. Or already ended, in which case whatever ended it has asked
+        // for the microphone to be closed again.
+        guard state == .recording, !isListening else { return }
+        switch opened {
+        case .success: listen()
+        case .failure(let error): refuseRecording(error)
         }
+    }
 
+    /// The microphone would not open.
+    private func refuseRecording(_ error: any Error) {
+        // Said, and then forgotten. This used to be recorded as the engine having
+        // failed, which nothing ever cleared, so one press made in the second that
+        // headphones were connecting left every later press answering "the engine
+        // cannot be used" until the app was relaunched. A microphone that would not
+        // start is a fact about this moment. The next press tries again.
+        stopCapture()
+        recorder.finish()
+        state = .ready
+        indicator.show(message: Self.reason(forRecording: error), tone: .warning)
+        hideIndicator(after: 2.5)
+    }
+
+    /// The hold is certain and the microphone is open. From here on, what is heard is the
+    /// sentence, and a sound says so.
+    ///
+    /// A sound, because whoever is dictating is looking at what they are writing and not
+    /// at the indicator. It is asked for after listening has begun and not before: see
+    /// `CueSound` for why nothing waits for it to pass.
+    private func listen() {
+        guard state == .recording, !isListening else { return }
+        // The room while the key was being held down.
+        recorder.discardCaptured()
+        if settings.playsStartCue { cue.play() }
         isListening = true
         recordingStartedAt = ProcessInfo.processInfo.systemUptime
+        // How long the person waited between being understood and being heard.
+        let waited = Int((recordingStartedAt - askedAt) * 1000)
+        Self.log.notice("listening \(waited) ms after the key was understood")
         let previewing = showsLivePreview && canPreview
         indicator.show(ending: endingHint, previewing: previewing)
         if policy.phase == .latched {
@@ -602,9 +696,9 @@ final class DictationController {
         stopCapture()
 
         guard isListening else {
-            // Let go before the microphone had opened, so there is nothing to recognise.
-            // Brushing the key gets no comment. Someone who held it for a second and
-            // more was speaking, and is owed the reason nothing came of it.
+            // Let go before the microphone was listening, so there is nothing to
+            // recognise. Brushing the key gets no comment. Someone who held it for a
+            // second and more was speaking, and is owed the reason nothing came of it.
             let waited = ProcessInfo.processInfo.systemUptime - askedAt
             recorder.finish()
             state = .ready

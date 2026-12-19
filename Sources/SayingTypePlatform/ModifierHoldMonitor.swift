@@ -62,6 +62,8 @@ public final class ModifierHoldMonitor {
     private var ticker: Timer?
     private var policy: ModifierHoldPolicy
 
+    private var onPrepare: (@MainActor () -> Void)?
+    private var onAbandon: (@MainActor () -> Void)?
     private var onStart: (@MainActor () -> Bool)?
     private var onStop: (@MainActor () -> Void)?
     private var onCancel: (@MainActor () -> Void)?
@@ -80,12 +82,17 @@ public final class ModifierHoldMonitor {
     /// Starts watching.
     ///
     /// - Parameters:
+    ///   - onPrepare: the key went down alone and may become a hold. Nothing should be
+    ///     shown for it. Followed by `onStart` or `onAbandon`.
+    ///   - onAbandon: it did not become a hold: a tap, or the first key of a shortcut.
     ///   - onStart: the hold passed the threshold. Returns false if recording could not
     ///     begin, so the rest of this press is ignored.
     ///   - onStop: the key was released after a recording began.
     ///   - onCancel: another key or a click arrived during the recording, so it was a
     ///     shortcut after all and what was captured should be thrown away.
     public func start(
+        onPrepare: @escaping @MainActor () -> Void = {},
+        onAbandon: @escaping @MainActor () -> Void = {},
         onStart: @escaping @MainActor () -> Bool,
         onStop: @escaping @MainActor () -> Void,
         onCancel: @escaping @MainActor () -> Void
@@ -133,6 +140,8 @@ public final class ModifierHoldMonitor {
 
         tap = created
         source = runLoopSource
+        self.onPrepare = onPrepare
+        self.onAbandon = onAbandon
         self.onStart = onStart
         self.onStop = onStop
         self.onCancel = onCancel
@@ -150,6 +159,8 @@ public final class ModifierHoldMonitor {
             self.tap = nil
         }
         policy.reset()
+        onPrepare = nil
+        onAbandon = nil
         onStart = nil
         onStop = nil
         onCancel = nil
@@ -195,6 +206,12 @@ public final class ModifierHoldMonitor {
         // Callbacks last. They may call `reset`, and nothing here should read the policy
         // after that as if it were still in the state that produced the decision.
         switch decision {
+        case .prepare:
+            syncTicker()
+            onPrepare?()
+        case .abandon:
+            syncTicker()
+            onAbandon?()
         case .start:
             syncTicker()
             if onStart?() != true { reset() }

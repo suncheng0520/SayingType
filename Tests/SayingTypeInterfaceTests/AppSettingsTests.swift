@@ -40,6 +40,8 @@ struct AppSettingsTests {
         #expect(fresh.microphoneUID == nil)
         #expect(fresh.showsResults)
         #expect(fresh.showsLivePreview)
+        #expect(fresh.playsStartCue)
+        #expect(fresh.opensMicrophoneEarly)
     }
 
     @Test("every setting survives a relaunch")
@@ -53,6 +55,8 @@ struct AppSettingsTests {
         before.trigger = chord
         before.showsResults = false
         before.showsLivePreview = false
+        before.playsStartCue = false
+        before.opensMicrophoneEarly = false
         before.chooseMicrophone(
             InputDevice(deviceID: 7, uid: "a-microphone", name: "A Microphone", transport: .usb))
 
@@ -63,6 +67,8 @@ struct AppSettingsTests {
         #expect(after.trigger == chord)
         #expect(!after.showsResults)
         #expect(!after.showsLivePreview)
+        #expect(!after.playsStartCue)
+        #expect(!after.opensMicrophoneEarly)
         #expect(after.microphoneUID == "a-microphone")
         #expect(after.microphoneName == "A Microphone")
     }

@@ -110,6 +110,25 @@ package final class AppSettings {
         }
     }
 
+    /// Whether a sound says when to start speaking.
+    package var playsStartCue: Bool {
+        didSet {
+            guard playsStartCue != oldValue else { return }
+            defaults.set(playsStartCue, forKey: Key.playsStartCue)
+            onChange?(.display)
+        }
+    }
+
+    /// Whether the microphone is opened when the key goes down, before the hold is known
+    /// to be one, so that it is listening by the time it is.
+    package var opensMicrophoneEarly: Bool {
+        didSet {
+            guard opensMicrophoneEarly != oldValue else { return }
+            defaults.set(opensMicrophoneEarly, forKey: Key.opensMicrophoneEarly)
+            onChange?(.display)
+        }
+    }
+
     private enum Key {
         static let mode = "mode"
         static let profile = "profile"
@@ -118,6 +137,8 @@ package final class AppSettings {
         static let microphoneName = "microphone.name"
         static let showsResults = "results.show"
         static let showsLivePreview = "preview.live"
+        static let playsStartCue = "cue.start"
+        static let opensMicrophoneEarly = "microphone.early"
     }
 
     /// - Parameters:
@@ -142,6 +163,9 @@ package final class AppSettings {
         microphoneName = defaults.string(forKey: Key.microphoneName)
         showsResults = defaults.object(forKey: Key.showsResults) as? Bool ?? true
         showsLivePreview = defaults.object(forKey: Key.showsLivePreview) as? Bool ?? true
+        playsStartCue = defaults.object(forKey: Key.playsStartCue) as? Bool ?? true
+        opensMicrophoneEarly =
+            defaults.object(forKey: Key.opensMicrophoneEarly) as? Bool ?? true
     }
 
     /// Names the microphone to record from, or nil to follow the system's input.

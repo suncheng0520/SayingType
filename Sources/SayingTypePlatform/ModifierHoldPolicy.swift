@@ -17,11 +17,21 @@ import Foundation
 /// every sentence starts with a wait. 0.5 s sits above a deliberate tap and a quick chord,
 /// and below the point where waiting is noticeable.
 ///
+/// It also says when a press might become a hold, which is the moment the key goes down
+/// alone, and when it turns out not to have been one. A microphone takes about as long to
+/// open as the threshold lasts, so opening it at the first of those has it listening by
+/// the time the hold is recognised. Whoever does that must undo it at the second: `prepare`
+/// is always followed by `start` or by `abandon`, unless `reset` is called in between.
+///
 /// A value type with no timer and no event tap, so every ordering of events can be tested
 /// without a keyboard.
 public struct ModifierHoldPolicy: Equatable, Sendable {
 
     public enum Decision: Equatable, Sendable {
+        /// The key went down alone and may be held. Get ready, and show nothing.
+        case prepare
+        /// It was a tap or a shortcut after all. Undo what `prepare` did.
+        case abandon
         /// The hold has lasted long enough. Begin capturing audio.
         case start
         /// The key was released. Transcribe what was captured.
@@ -75,26 +85,36 @@ public struct ModifierHoldPolicy: Equatable, Sendable {
         case .idle, .pending:
             // From .pending this is also a lost release. Starting over is right: the person
             // has let go and pressed again, whatever the events said.
+            let wasPending = phase == .pending
             pressedAt = now
             pollHasSeenKeyDown = false
             // A press that is part of a chord simply never becomes pending. There is no
             // separate state for "down but disqualified" because nothing would distinguish
             // it from idle: only a pending press can start a recording.
             phase = alone ? .pending : .idle
-            return .ignore
+            if alone { return .prepare }
+            return wasPending ? .abandon : .ignore
         }
     }
 
     /// The modifier came up.
     public mutating func modifierUp(at now: TimeInterval) -> Decision {
         defer { phase = .idle }
-        return phase == .recording ? .stop : .ignore
+        switch phase {
+        case .recording: return .stop
+        case .pending: return .abandon
+        case .idle: return .ignore
+        }
     }
 
     /// Any other key, another modifier, or a mouse button went down.
     public mutating func otherInput() -> Decision {
         defer { phase = .idle }
-        return phase == .recording ? .cancel : .ignore
+        switch phase {
+        case .recording: return .cancel
+        case .pending: return .abandon
+        case .idle: return .ignore
+        }
     }
 
     /// Called repeatedly while `needsTicks` is true.

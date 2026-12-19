@@ -87,9 +87,14 @@ public final class AudioRecorder: @unchecked Sendable {
     private let commands = DispatchQueue(
         label: "dev.sayingtype.recorder.commands", qos: .userInteractive)
 
-    /// Its own lock, so that choosing a microphone never waits for one to open.
+    /// Its own lock, so that choosing a microphone never waits for one to open. Also
+    /// held for the three that follow, which are asked about from the main thread.
     private let choosing = NSLock()
     private var chosen: String?
+    /// Counts the times `begin` was called, and the last of them `finish` has ended.
+    private var begun = 0
+    private var ended = 0
+    private var awake = false
 
     private let lock = NSLock()
     private var samples: [Float] = []
@@ -271,20 +276,72 @@ public final class AudioRecorder: @unchecked Sendable {
     /// takes. So a recording that is ended before its device has opened is opened, closed
     /// at once and has nothing in it, and one begun straight after it waits its turn and
     /// is not mistaken for the first.
+    ///
+    /// One that is ended before its turn has come is not opened at all, and is told
+    /// `Abandoned`. A key tapped five times in a second asks for the microphone five
+    /// times; it should be opened once, not five times one after the other with the
+    /// sixth press waiting behind them.
     public func begin(_ opened: @escaping @Sendable (Result<Void, any Error>) -> Void) {
+        choosing.lock()
+        begun += 1
+        let number = begun
+        choosing.unlock()
         commands.async { [self] in
-            opened(Result { try start() })
+            choosing.lock()
+            let wanted = number > ended
+            choosing.unlock()
+            opened(wanted ? Result { try start() } : .failure(Abandoned()))
         }
     }
+
+    /// What `begin` answers when `finish` was called before its turn came.
+    public struct Abandoned: Error {}
 
     /// Stops capture without waiting for the device, and hands over everything recorded.
     ///
     /// The same as `stop`, done elsewhere, after whatever `begin` came before it.
     /// `recorded` is called on the recorder's own queue.
     public func finish(_ recorded: @escaping @Sendable ([Float]) -> Void = { _ in }) {
+        choosing.lock()
+        ended = begun
+        choosing.unlock()
         commands.async { [self] in
             recorded(stop())
         }
+    }
+
+    /// Forgets what has been captured so far and goes on listening.
+    ///
+    /// For a microphone that was opened before anyone was asked to speak. What it heard
+    /// until then is the room, and whatever sound said "now"; it is nobody's sentence and
+    /// is not kept. Never waits.
+    public func discardCaptured() {
+        lock.lock()
+        samples.removeAll(keepingCapacity: true)
+        lock.unlock()
+    }
+
+    /// Wakes the audio system, on the recorder's own queue, so that the first recording
+    /// does not wait for it. See `InputDevices.warmUp`. A recording begun meanwhile waits
+    /// its turn behind this, which is the wait it would have had anyway.
+    public func warmUp() {
+        commands.async {
+            let began = ProcessInfo.processInfo.systemUptime
+            InputDevices.warmUp()
+            let took = Int((ProcessInfo.processInfo.systemUptime - began) * 1000)
+            Self.log.notice("the audio system answered in \(took) ms")
+            self.choosing.lock()
+            self.awake = true
+            self.choosing.unlock()
+        }
+    }
+
+    /// Whether `warmUp` has finished. Until it has, asking the audio system anything
+    /// may wait for seconds, so nothing that must not wait should ask.
+    public var hasWarmedUp: Bool {
+        choosing.lock()
+        defer { choosing.unlock() }
+        return awake
     }
 
     /// Returns once everything asked of `begin` and `finish` so far has been done. For

@@ -57,9 +57,10 @@ Built and working today:
   been tried.
 - `sayingtype bench-record` and `sayingtype bench`, which record you reading sentences and
   score every engine on your own voice.
-- `SayingType.app`, a menu-bar app: hold right Command for half a second, speak, let go.
-  It records, recognises, corrects and inserts at the cursor. Recording has been tried by
-  hand; whether the text then arrives at the cursor has not been confirmed.
+- `SayingType.app`, a menu-bar app: hold right Command for half a second, speak when the
+  sound says so, let go. It records, recognises, corrects and inserts at the cursor. It
+  has been dictated with, and text has arrived in a native text field; that it arrives by
+  paste in applications that describe nothing has not been confirmed.
 - The words show in the indicator while you are still speaking, about a quarter of a
   second behind with Qwen3-ASR and a second behind with Whisper. It is a preview: what is
   typed is recognised once, from the whole recording, after you let go. `sayingtype live
@@ -71,7 +72,7 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 406 tests in 44 suites pass. Five run only where the Qwen3-ASR model is installed, and
+- 413 tests in 44 suites pass. Five run only where the Qwen3-ASR model is installed, and
   seven that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.

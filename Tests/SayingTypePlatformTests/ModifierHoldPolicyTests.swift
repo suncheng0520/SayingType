@@ -27,7 +27,7 @@ struct ModifierHoldPolicyTests {
     @Test("Held alone past the threshold, it starts; released, it stops")
     func holdStartsThenReleaseStops() {
         var policy = ModifierHoldPolicy()
-        #expect(policy.modifierDown(at: 0, alone: true) == .ignore)
+        #expect(policy.modifierDown(at: 0, alone: true) == .prepare)
         #expect(policy.phase == .pending)
         #expect(tick(&policy, from: 0.05, to: 0.45).isEmpty)
         #expect(policy.tick(at: 0.5, modifierIsDown: true) == .start)
@@ -43,12 +43,12 @@ struct ModifierHoldPolicyTests {
         #expect(tick(&policy, from: 0.05, to: 5.0) == [.start])
     }
 
-    @Test("A tap shorter than the threshold does nothing")
+    @Test("A tap shorter than the threshold starts nothing, and is abandoned")
     func tapDoesNothing() {
         var policy = ModifierHoldPolicy()
         _ = policy.modifierDown(at: 0, alone: true)
         #expect(tick(&policy, from: 0.05, to: 0.2).isEmpty)
-        #expect(policy.modifierUp(at: 0.2) == .ignore)
+        #expect(policy.modifierUp(at: 0.2) == .abandon)
         #expect(policy.phase == .idle)
         // A timer that fires after the release must not start anything.
         #expect(policy.tick(at: 0.6, modifierIsDown: false) == .ignore)
@@ -69,7 +69,7 @@ struct ModifierHoldPolicyTests {
     func chordBeforeThreshold() {
         var policy = ModifierHoldPolicy()
         _ = policy.modifierDown(at: 0, alone: true)
-        #expect(policy.otherInput() == .ignore)
+        #expect(policy.otherInput() == .abandon)
         // Still holding Command long after Command-C: nothing may start.
         #expect(tick(&policy, from: 0.05, to: 3.0).isEmpty)
         #expect(policy.modifierUp(at: 3.0) == .ignore)
@@ -120,7 +120,7 @@ struct ModifierHoldPolicyTests {
         var policy = ModifierHoldPolicy()
         _ = policy.modifierDown(at: 0, alone: true)
         #expect(policy.tick(at: 0.05, modifierIsDown: true) == .ignore)
-        #expect(policy.tick(at: 0.10, modifierIsDown: false) == .ignore)
+        #expect(policy.tick(at: 0.10, modifierIsDown: false) == .abandon)
         #expect(policy.phase == .idle)
         #expect(tick(&policy, from: 0.15, to: 3.0, down: false).isEmpty)
     }
@@ -155,10 +155,57 @@ struct ModifierHoldPolicyTests {
         var policy = ModifierHoldPolicy()
         _ = policy.modifierDown(at: 0, alone: true)
         // The release at 0.2 was lost; the person presses again at 0.4.
-        _ = policy.modifierDown(at: 0.4, alone: true)
+        #expect(policy.modifierDown(at: 0.4, alone: true) == .prepare)
         // Measured from the first press this would start at 0.5, after 0.1 s of holding.
         #expect(policy.tick(at: 0.5, modifierIsDown: true) == .ignore)
         #expect(policy.tick(at: 0.95, modifierIsDown: true) == .start)
+    }
+
+    // MARK: - Getting ready before the hold is known to be one
+
+    /// The microphone is opened when the key goes down, so that it is listening by the
+    /// time the hold is recognised. Whatever was opened for a press that came to nothing
+    /// has to be closed again, every time, or a microphone is left on.
+    @Test("Every press that might be a hold ends in a start or in being abandoned")
+    func prepareIsAlwaysAnswered() {
+        typealias Decision = ModifierHoldPolicy.Decision
+        let endings: [(String, (inout ModifierHoldPolicy) -> Decision, Decision)] = [
+            ("released early", { $0.modifierUp(at: 0.2) }, .abandon),
+            ("another key", { $0.otherInput() }, .abandon),
+            ("the poll saw it come up", { $0.tick(at: 0.2, modifierIsDown: false) }, .abandon),
+            ("held", { $0.tick(at: 0.5, modifierIsDown: true) }, .start),
+            (
+                "pressed again beside another key", { $0.modifierDown(at: 0.3, alone: false) },
+                .abandon
+            ),
+        ]
+        for (name, ending, expected) in endings {
+            var policy = ModifierHoldPolicy()
+            #expect(policy.modifierDown(at: 0, alone: true) == .prepare, "\(name)")
+            _ = policy.tick(at: 0.05, modifierIsDown: true)
+            #expect(ending(&policy) == expected, "\(name)")
+        }
+    }
+
+    @Test("A press that is part of a chord is never prepared for")
+    func aChordIsNotPreparedFor() {
+        var policy = ModifierHoldPolicy()
+        #expect(policy.modifierDown(at: 0, alone: false) == .ignore)
+        #expect(policy.modifierUp(at: 0.2) == .ignore)
+    }
+
+    @Test("Nothing is abandoned twice, and nothing after a recording has begun")
+    func abandonedOnce() {
+        var policy = ModifierHoldPolicy()
+        _ = policy.modifierDown(at: 0, alone: true)
+        #expect(policy.otherInput() == .abandon)
+        #expect(policy.otherInput() == .ignore)
+        #expect(policy.modifierUp(at: 0.3) == .ignore)
+
+        _ = policy.modifierDown(at: 5, alone: true)
+        #expect(tick(&policy, from: 5.05, to: 5.6) == [.start])
+        #expect(policy.modifierUp(at: 6) == .stop)
+        #expect(policy.modifierUp(at: 6.1) == .ignore)
     }
 
     // MARK: - Ended from outside

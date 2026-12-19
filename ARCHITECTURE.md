@@ -675,6 +675,12 @@ that whoever builds the rest does not rediscover it.
 - **Nothing that waits for a device runs on the main thread.** `AudioRecorder.begin` and
   `finish` do their waiting on the recorder's own queue, in the order asked. The
   indicator is shown before the microphone has opened and says so.
+- **A microphone opened early keeps nothing.** It is opened when the key goes down, so
+  that it is listening when the hold is understood half a second later. What it heard
+  until then is dropped, a press that was not a hold closes it again, and a microphone
+  whose owner would notice it being opened (Bluetooth, a phone) is not opened early.
+- **The first question asked of the audio system is asked at launch.** It took 2.8 s to
+  answer in the app, and the first recording used to be the one that waited.
 - **The HUD must not take focus.** A recording indicator that activates steals focus from the
   app the user was typing in, and insertion then goes to the wrong place.
 - **TCC grants are tied to the signing identity.** Ad-hoc signing (`-`) produces a new
