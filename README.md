@@ -43,18 +43,19 @@ Built and working today:
   fixed order. Modes `raw` and `correct`.
 - `sayingtype correct`, which runs the pipeline on a sentence with no audio involved.
 - `sayingtype transcribe`, which goes from an audio file through recognition and the whole
-  pipeline. It works end to end. The default model is OpenAI's large-v3-turbo through
-  WhisperKit. Measured on one person's voice, 25 sentences: 15.8% of characters wrong after
-  correction, about eleven points of which are the reader leaving the script, at 0.83 s a
-  sentence with the model loaded. Silence comes back as nothing.
-  [docs/measurements.md](docs/measurements.md) section 24 has the comparison with the other
-  engines and models tried.
-- A second engine, Qwen3-ASR 1.7B on MLX, chosen with `--model qwen3-asr` or in the app's
-  settings. On the same 25 sentences it is as accurate, 16.4%, and answers in 0.23 s
-  where Whisper takes 0.87 s. It is written in this repository against mlx-swift, not
-  wrapped: tokenizer, audio features, both networks and a download checked by SHA-256.
-  Section 25 has the measurements. Whisper stays the default until more than one voice has
-  been tried.
+  pipeline. It works end to end.
+- Two engines. The default is Qwen3-ASR 1.7B on MLX, written in this repository against
+  mlx-swift, not wrapped: tokenizer, audio features, both networks and a download checked
+  by SHA-256. The other is OpenAI's large-v3-turbo through WhisperKit, chosen with
+  `--model openai_whisper-large-v3-v20240930` or in the app's settings. Measured on one
+  person's voice, 25 sentences, the two are as accurate as each other: 15.4% and 15.0% of
+  characters wrong after correction, about eleven points of which are the reader leaving
+  the script.
+  Qwen3-ASR answers in 0.23 s where Whisper takes 0.87 s, and it keeps its text and its
+  punctuation when the speaker pauses, where Whisper lost commas and sometimes the end of
+  what was said. That, and its being what the person measured chose to dictate with, is
+  why it is the default. One voice has been measured. Silence comes back as nothing from either.
+  [docs/measurements.md](docs/measurements.md) sections 24, 25 and 34.
 - `sayingtype bench-record` and `sayingtype bench`, which record you reading sentences and
   score every engine on your own voice.
 - `SayingType.app`, a menu-bar app: hold right Command for half a second, speak when the
@@ -106,25 +107,25 @@ Then run the pipeline on text:
 swift run sayingtype correct --profile writing "我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。"
 ```
 
-Or from an audio file. The first use downloads the model, 1.5 GB, into
+Or from an audio file. The first use downloads the model, 2.5 GB, into
 `~/Library/Application Support/SayingType/models`; after that nothing touches the network.
 
 ```bash
-swift run sayingtype transcribe Tests/Fixtures/audio/acceptance-001.wav
-```
-
-To use the second engine, which downloads 2.5 GB the first time:
-
-```bash
-swift run -c release sayingtype transcribe --model qwen3-asr Tests/Fixtures/audio/acceptance-001.wav
+swift run -c release sayingtype transcribe Tests/Fixtures/audio/acceptance-001.wav
 ```
 
 Build it for release. MLX is three times slower unoptimised.
 
-The recording is synthesised, and Whisper hears one name in it wrongly unless it is told
-which names to expect. `--vocabulary-tokens 60` sends it some dictionary terms, at a cost in
-time on every sentence; on a real voice with a large personal dictionary that cost bought
-nothing, so it is off unless asked for.
+To use Whisper, which downloads 1.5 GB the first time:
+
+```bash
+swift run sayingtype transcribe --model openai_whisper-large-v3-v20240930 Tests/Fixtures/audio/acceptance-001.wav
+```
+
+The recording is synthesised, and Whisper hears two names in it wrongly; the dictionary
+puts both right. `--vocabulary-tokens 60` sends the recogniser some dictionary terms, at a
+cost in time on every sentence; on a real voice with a large personal dictionary that cost
+bought nothing, so it is off unless asked for.
 
 ## Seeing what changed
 

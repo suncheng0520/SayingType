@@ -2216,3 +2216,51 @@ T恤 becomes T 恤, and A咖 A 咖. That is what "everywhere" means, and it is w
 convention does; a person who wants one kept whole lists it in their dictionary.
 
 It reaches the preview too, which goes through the same pipeline.
+
+---
+
+## 36. Qwen3-ASR as the default engine
+
+2026-12-19. Decided by the person using the app, who has it set to Qwen3-ASR, does
+their writing with it, and finds its results the best of the engines offered.
+
+What there is to go on, all of it one voice:
+
+| | Qwen3-ASR | Whisper large-v3-turbo | |
+|---|---|---|---|
+| characters wrong, 25 recordings, recognised | 16.4% | 15.8% | sections 25 and 33 |
+| after correction | 15.4% | 15.0% | section 33 |
+| the wait for a sentence | 0.23 s | 0.87 s | section 25 |
+| behind the speaker, in the preview | 0.3 s | 1 s | sections 26 and 34 |
+| full stops in 25 recordings: as recorded, then with a 4 s pause | 24, 24 | 26, 30 | section 34 |
+| recordings of 25 with no punctuation at all, 4 s pause | 0 | 3 | section 34 |
+| long recordings of 25 that lost a third of the text | 0 | 2 | section 34 |
+| everyday English words right, of 19, synthesised | 19 | 17 | section 32 |
+
+Accuracy does not separate them. Speed does, and what happens at a pause does more: a
+person dictating stops to think, and an engine that loses the end of what was said has
+failed in the one way nothing after it can mend.
+
+What was wanted before this and has not happened (backlog 13e): a second voice, a second
+microphone, and a first run that shows the download. The model is 2.5 GB against
+Whisper's 1.5 GB. While it arrives the settings window says 第一次使用，正在下載並載入，
+需要幾分鐘, a key press says the model is still loading, and nothing says how far it has
+got. The load is given an hour before it is called failed, where a model already on disk
+is given five minutes.
+
+What changed:
+
+- `DictationController.defaultModel`, and the order of the settings' list. Somebody who
+  never chose an engine had Whisper and has Qwen3-ASR from the next launch, with the
+  download. Somebody who chose keeps what they chose.
+- `sayingtype transcribe` and `sayingtype live` with no `--model`, and `sayingtype bench`
+  with no `--models`, which now compares Qwen3-ASR with large-v3-turbo.
+- Nothing in either engine.
+
+The acceptance recording, run the same day through `sayingtype transcribe` with no model
+named and with Whisper named, shipped dictionaries only, no vocabulary sent: both give
+the expected sentence. Qwen3-ASR heard every name and wrote the title marks itself;
+Whisper heard 奧德塞 and 卡妙, which the dictionary knows.
+
+Not done: dictation with the default by anyone else. A release build is the only one
+worth running it in; unoptimised MLX is three times slower.

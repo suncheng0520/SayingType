@@ -27,8 +27,8 @@ struct Live: AsyncParsableCommand {
 
     @OptionGroup var options: PipelineOptions
 
-    @Option(name: .long, help: "A WhisperKit model name, qwen3-asr, or apple-speech.")
-    var model = WhisperKitEngine.defaultModel
+    @Option(name: .long, help: "qwen3-asr, a WhisperKit model name, or apple-speech.")
+    var model = Qwen3ASREngine.engineName
 
     @Flag(name: .long, help: "Ask for no previews, to measure the wait after release alone.")
     var noPreview = false

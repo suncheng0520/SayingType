@@ -181,8 +181,8 @@ struct Transcribe: AsyncParsableCommand {
 
     @OptionGroup var options: PipelineOptions
 
-    @Option(name: .long, help: "A WhisperKit model name, qwen3-asr, or apple-speech.")
-    var model = WhisperKitEngine.defaultModel
+    @Option(name: .long, help: "qwen3-asr, a WhisperKit model name, or apple-speech.")
+    var model = Qwen3ASREngine.engineName
 
     @Flag(
         name: .long,
@@ -194,7 +194,7 @@ struct Transcribe: AsyncParsableCommand {
         name: .long,
         help: """
             Decoder tokens of dictionary terms to send. Defaults to what the engine asks \
-            for, which for Whisper is none: each term costs time on every sentence.
+            for, which for Qwen3-ASR and for Whisper is none: terms bought nothing measurable.
             """
     )
     var vocabularyTokens: Int?

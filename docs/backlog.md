@@ -96,17 +96,22 @@ is given an hour, also with nothing on screen; its download reports progress to 
 and the app does not show it. A partial file is thrown away and not resumed.
 
 **13. Choose the default model** `area:asr` `kind:spike` **done**
-OpenAI's large-v3-turbo, unquantised, on one person's real voice. Section 24.
+OpenAI's large-v3-turbo, unquantised, on one person's real voice. Section 24. That is
+the Whisper to use; the default engine is Qwen3-ASR since 2026-12-19 (13e).
 
 **13a. Qwen3-ASR engine** `area:asr` **done**
 `Qwen3ASREngine`, on mlx-swift, the dependency approved on 2026-12-16. The same accuracy as
-the default Whisper on the 25 recordings and a quarter of the wait, 0.23 s. Offered in the
-settings and as `--model qwen3-asr`; not the default. Section 25.
+Whisper's large-v3-turbo on the 25 recordings and a quarter of the wait, 0.23 s. Section 25.
 
-**13e. Which engine should be the default** `area:asr` `kind:decision`
+**13e. Which engine should be the default** `area:asr` `kind:decision` **decided**
 Qwen3-ASR is four times quicker and no less accurate on one voice. Before it replaces
 Whisper it needs a second voice, a second microphone, and a first run that shows its 2.5 GB
 download happening (item 12).
+
+Decided on 2026-12-19 by the person using it: Qwen3-ASR. None of the three has happened.
+What has is their own dictation with it, and 18e, which is a fault of Whisper's and not
+a matter of speed. The three are still wanted, and the download most: item 12 is
+now about the engine everybody gets. Section 36.
 
 **13f. Does vocabulary help Qwen3-ASR** `area:asr` `kind:spike`
 Thirty terms cost 0.07 s and changed nothing measurable, but none of the 25 sentences was
@@ -243,10 +248,10 @@ listening 0 ms after the hold was understood.
 Found while measuring 18g. Five sentences run together into 40 s, and in two of 25 such
 recordings Whisper wrote two thirds of what was said and stopped. A pause inside a
 sentence also costs it commas, and in three of 25 at four seconds all punctuation.
-Qwen3-ASR did none of this in 100 recordings. Whisper is the default engine. Not looked
-into: whether it is the 30-second window, the style prompt, or the first-token gate.
-It bears on which engine should be the default, which is the user's to decide.
-Section 34.
+Qwen3-ASR did none of this in 100 recordings. Not looked into: whether it is the
+30-second window, the style prompt, or the first-token gate. Whisper was the default
+engine when this was found and stopped being it the same day (13e), so this is now a
+fault of the second engine. Section 34.
 
 **18f. A long recording is joined with full stops** `area:core`
 A recording over a minute is cut at quiet moments and each piece recognised alone, and

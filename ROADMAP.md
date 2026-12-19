@@ -196,10 +196,16 @@ five minutes. Download progress is now the thing to build. `docs/measurements.md
 **Qwen3-ASR as a second engine. Settled: built.** The dependency on MLX for Swift was
 approved on 2026-12-16 and the engine was written the same day. It matches the default
 Whisper's accuracy on the 25 recordings and answers in 0.23 s where Whisper takes 0.87 s.
-It is offered in the settings and is not the default. What remains for a human is which
-engine should be: the evidence is one voice, and the first run downloads 2.5 GB with nothing
-on screen. Recommended default: leave Whisper until download progress exists and a second
-person has tried both. `docs/measurements.md` section 25.
+What remained for a human was which engine should be the default: the evidence is one
+voice, and the first run downloads 2.5 GB with nothing on screen. The recommendation was
+to leave Whisper until download progress exists and a second person has tried both.
+
+**Settled on 2026-12-19 by the person using it: Qwen3-ASR is the default.** It is what
+they dictate with, and that day's measurement added a reason that is not speed:
+Whisper loses commas, and sometimes the end of what was said, when the speaker pauses, and
+Qwen3-ASR does not. Neither thing the recommendation waited for has happened. Download
+progress is still the thing to build, and more so now. `docs/measurements.md` sections 25,
+34 and 36.
 
 **How aggressive pronunciation matching should be.** It is built and on by default, but the
 real control is per entry: a term must declare `match: phonetic`, and a silent substitution

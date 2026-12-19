@@ -16,7 +16,7 @@ must not take focus and a menu-bar item are the parts SwiftUI cannot state. The 
 must stay in a non-activating panel, so that showing it never takes focus from the app being
 typed into; `OnScreenTests` checks exactly that on the real screen when asked.
 
-Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global push-to-talk key, speak, release: audio is transcribed on-device (WhisperKit), corrected deterministically, and inserted at the cursor of the frontmost app. Output is Traditional Chinese (Taiwan). Nothing leaves the machine.
+Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global push-to-talk key, speak, release: audio is transcribed on-device (Qwen3-ASR on MLX, or WhisperKit), corrected deterministically, and inserted at the cursor of the frontmost app. Output is Traditional Chinese (Taiwan). Nothing leaves the machine.
 
 **Core principle: "Don't rewrite me. Understand me."** What the user said is what gets written. The system fixes recognition errors, proper nouns, punctuation and formatting. It never changes meaning, adds content, or restyles the user's voice unless the user opted into Polish mode.
 
@@ -76,20 +76,26 @@ Built and covered by tests:
   T恤 becomes T 恤 unless it is a dictionary term; section 35
 - `Pipeline`, script then dictionary then rules, with modes raw/correct/polish
 - `TranscriptionEngine` and `WhisperKitEngine`. The engine itself has no tests, because it
-  cannot run without a model; what it decides is in `docs/measurements.md` section 24. The
+  cannot run without a model; what it decides is in `docs/measurements.md` section 24. Its
   default model is OpenAI's large-v3-turbo (`openai_whisper-large-v3-v20240930`, 1.5 GB),
-  chosen on a real voice. Each engine states how much vocabulary it wants in its prompt
+  chosen on a real voice. It was the app's default engine until 2026-12-19 and is now the
+  second. Each engine states how much vocabulary it wants in its prompt
   (`vocabularyTokenBudget`); WhisperKit's is none, because terms cost time on every sentence
   and bought nothing measurable. It sends one style sentence instead, which is what makes
   the model punctuate. Silence returns nothing, by a first-token gate set per model
-- `Qwen3ASREngine`, the second engine: Qwen3-ASR 1.7B (8-bit, 2.5 GB) on MLX, written in
+- `Qwen3ASREngine`, the default engine: Qwen3-ASR 1.7B (8-bit, 2.5 GB) on MLX, written in
   this repository against mlx-swift's array operations and not wrapped. Tokenizer, log-mel
   features, audio encoder, language model, and a download from a pinned commit checked by
-  SHA-256 are all in the target. Chosen with `--model qwen3-asr` or in the app's settings,
-  which remember the choice. On the 25 bench recordings it is as accurate as the
-  default Whisper (16.4% against 15.8%, not a real difference) and answers in 0.23 s
-  against 0.87 s. **Whisper is still the default**: one voice has been measured, and the
-  first run downloads 2.5 GB with nothing on screen. It sends no vocabulary by default,
+  SHA-256 are all in the target. On the 25 bench recordings it is as accurate as
+  Whisper's large-v3-turbo (16.4% against 15.8%, not a real difference) and answers in
+  0.23 s against 0.87 s, and it keeps its text and punctuation across a pause, where
+  Whisper does not (section 34). **It is the default since 2026-12-19, by the user's
+  decision** after dictating with it: in the app until a person chooses otherwise, and
+  for `transcribe`, `live` and `bench` when no model is named. What was wanted first and
+  is still missing: a second voice, and a first run that shows its 2.5 GB arriving. The
+  settings window says a first download is under way; nothing shows how far it has got
+  (backlog 12). Whisper is `--model openai_whisper-large-v3-v20240930`, or in the
+  settings, which remember the choice. It sends no vocabulary by default,
   because terms measured as no help and, with the language forced, the model recited them
   over silence. Silence is detected by letting the model name the language itself: it
   writes `None`. Recordings over a minute are cut at quiet moments by `AudioSplitting`,
@@ -208,10 +214,10 @@ Built and covered by tests:
   the panel is sized once, before there are any words, and empty text asked for 22 points
   less than one word did; `docs/measurements.md` sections 28 and 29
 
-Acceptance case 001 passes from text. From its synthesised audio it passes when dictionary
-terms are sent to the recogniser (`--vocabulary-tokens 60`) and not with the default of none,
-where one name is misheard. Case 002, whose input is the literal output of a real recognition
-run, passes too.
+Acceptance case 001 passes from text, and from its synthesised audio with either engine
+and no vocabulary sent (run on 2026-12-19; Whisper mishears two names in it and the
+dictionary puts both right). Case 002, whose input is the literal output of a real
+recognition run, passes too.
 
 Not built: Polish mode.
 
@@ -263,9 +269,9 @@ swift build                                       # all targets
 ./Scripts/test.sh --filter idempotent                   # one test, by its function name
 ./Scripts/make-fixture-audio.sh                   # regenerate the synthesised audio fixtures
 swift run sayingtype correct --profile writing "raw text"   # text pipeline, no audio
-swift run sayingtype transcribe path/to/audio.wav           # full pipeline from a file
-swift run -c release sayingtype transcribe --model qwen3-asr path/to/audio.wav   # second engine
-swift run -c release sayingtype live --model qwen3-asr path/to/audio.wav         # the preview, timed
+swift run -c release sayingtype transcribe path/to/audio.wav   # full pipeline from a file, Qwen3-ASR
+swift run sayingtype transcribe --model openai_whisper-large-v3-v20240930 path/to/audio.wav   # Whisper
+swift run -c release sayingtype live path/to/audio.wav         # the preview, timed
 swift run sayingtype import-vocabulary --terms a.yaml --corrections b.yaml   # personal dictionary
 swift run sayingtype bench-record                           # record yourself reading sentences
 swift run sayingtype bench --details                        # compare engines on those recordings
@@ -345,7 +351,7 @@ bundle's Resources.
 Microphone → Audio/VAD → Context Engine → ASR → Dictionary Resolver → Rule Engine → Optional LLM → Cursor Output
 
 - **Context Engine** runs before ASR. It decides the active profile and dictionaries (from the frontmost app; later per project) and can feed vocabulary hints to the engine as a Whisper prompt. Per-App Vocabulary, Per-Project Vocabulary and context-aware dictionary retrieval plug in here later. Keep the seam, do not build them in the MVP.
-- **ASR** sits behind a `TranscriptionEngine` protocol. `WhisperKitEngine` is the default, `Qwen3ASREngine` the second, `AppleSpeechEngine` the third. Planned: `WhisperCppEngine`, `CloudEngine`. Nothing outside `WhisperKitEngine` may import WhisperKit, and nothing outside `Qwen3ASREngine` may import MLX.
+- **ASR** sits behind a `TranscriptionEngine` protocol. `Qwen3ASREngine` is the default, `WhisperKitEngine` the second, `AppleSpeechEngine` the third. Planned: `WhisperCppEngine`, `CloudEngine`. Nothing outside `WhisperKitEngine` may import WhisperKit, and nothing outside `Qwen3ASREngine` may import MLX.
 - **Script normalization** (Simplified → Traditional, Taiwan variant) is a mandatory step right after ASR. Qwen3-ASR writes Simplified throughout and Whisper has mixed Simplified characters in, and dictionaries and rules are written in Traditional only. The converter is ICU's, with `ScriptNormalizer` deciding which of its changes to make; text that is already Traditional is left alone. On Simplified text OpenCC's phrase table is laid over ICU where the two differ and the table has earned belief. Only its character conversion is used: its vocabulary table (软件 to 軟體) would be rewriting what was said.
 - The intermediate representation is **annotated text, not a plain String**. Spans carry their source (asr, dictionary, rule, llm), category and confidence. Rules need dictionary spans (see acceptance test 1), the UI needs to show what changed, and the LLM guard needs protected spans.
 
@@ -424,7 +430,7 @@ Nothing else may change: no author names, no background on the works, no rewordi
 
 ## Development principles
 
-- Reliable dictation first, agents later. No RAG, meeting transcription, automatic routing between models or a full Prompter in early milestones. Keep the seams (engine protocol, Context Engine, dictionary layers) so they can be added. Qwen3-ASR was brought forward as a second engine on 2026-12-16, at the user's decision, because it measured four times quicker; the person chooses the engine, nothing routes.
+- Reliable dictation first, agents later. No RAG, meeting transcription, automatic routing between models or a full Prompter in early milestones. Keep the seams (engine protocol, Context Engine, dictionary layers) so they can be added. Qwen3-ASR was brought forward as a second engine on 2026-12-16, at the user's decision, because it measured four times quicker, and made the default on 2026-12-19, at theirs again; the person chooses the engine, nothing routes.
 - Every milestone must run and be testable end-to-end on this machine. A milestone that only compiles is not done.
 - A change that makes the system "improve" the user's wording is wrong by definition unless it lives inside Polish mode.
 - Future scope to design for but not build now: Per-App Vocabulary, Per-Project Vocabulary, context-aware dictionary retrieval, Ollama polish, meeting transcription, conversation context, real-time prompter, and an iPhone app (the user asked for it on 2026-12-18 as a later goal). The last is one more reason logic belongs in `SayingTypeCore`, which imports no AppKit; `ROADMAP.md` says what carries over and what does not.

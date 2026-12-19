@@ -448,7 +448,7 @@ stated reason rather than as a convenience: the only reference lives in the acto
 handed out solely inside that actor's own methods, and the actor serialises them. Storing a
 `WhisperKit` anywhere else breaks that argument.
 
-The default model is `openai_whisper-large-v3-v20240930`, OpenAI's large-v3-turbo,
+The engine's default model is `openai_whisper-large-v3-v20240930`, OpenAI's large-v3-turbo,
 unquantised, 1.5 GB. It replaced `openai_whisper-small` once there was a real voice to
 measure on: 15.8% of characters wrong against 27.1%, at 0.83 s a sentence against 0.58 s.
 `small` had been chosen on synthesised speech, where it did better than the quantised turbo.
@@ -493,7 +493,7 @@ written, so it sits naturally in the model's prior rather than looking like mark
 **How much vocabulary to send is the engine's decision**, stated as
 `TranscriptionEngine.vocabularyTokenBudget`, because the price differs between engines by an
 order of magnitude. A Whisper decoder reads its prompt a token at a time on every sentence:
-five terms cost a quarter of a second on the default model and thirty cost three quarters.
+five terms cost a quarter of a second on large-v3-turbo and thirty cost three quarters.
 On a real voice with a personal dictionary of several hundred terms, of which the prompt can
 hold the thirty misheard most often, that bought no measurable accuracy, so WhisperKit asks
 for none. What it always sends is one sentence written the way the output should look,
@@ -527,7 +527,13 @@ public var spokenForm: String {
 The general lesson is worth keeping. When a bug appears at a boundary, check whether
 something crossed it that should not have.
 
-### The second engine: Qwen3-ASR on MLX
+### The second engine to be built, and the default: Qwen3-ASR on MLX
+
+It became the default on 2026-12-19, by the decision of the person using it: as accurate
+as Whisper on their voice, a quarter of the wait, and the same text with a pause in the
+sentence as without one. The default is stated in two places that do not share a module,
+`DictationController.defaultModel` for the app and the `--model` option of each command;
+both read `Qwen3ASREngine.engineName`.
 
 `Qwen3ASREngine` is not a wrapper. mlx-swift supplies arrays and their operations on the
 GPU, and everything that makes those into a recogniser is in the target: a byte-level BPE

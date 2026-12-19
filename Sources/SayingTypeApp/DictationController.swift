@@ -95,30 +95,34 @@ final class DictationController {
         onStateChange?(state)
     }
 
-    /// Models offered in the menu, with what each costs.
+    /// Models offered in the settings, with what each costs.
     ///
-    /// Large v3 turbo is the default on measurement: on a real voice it made a third fewer
+    /// Qwen3-ASR is the default, by the decision of the person who uses this, on
+    /// 2026-12-19, after dictating with it. On their voice it was as accurate as Whisper's
+    /// large-v3-turbo within what twenty-five sentences can show, and took a quarter of the
+    /// time, 0.23 s against 0.87 s. And it keeps its text and its punctuation across a
+    /// pause, where Whisper lost commas and, in two long recordings of twenty-five, a third
+    /// of what was said. `Qwen3ASREngine` has the rest. One voice was measured, so the
+    /// ranking may differ for another, which is why the choice is offered rather than fixed.
+    ///
+    /// Large v3 turbo is the Whisper to choose: on the same voice it made a third fewer
     /// character errors than `small` for a third of a second more per sentence. `small`
     /// stays for machines where 1.5 GB or that third of a second is too much, and `base`
     /// for the same reason again, though on the same voice it got most characters wrong.
     /// The full large-v3 is gone: no more accurate than turbo and nine times slower.
-    /// `WhisperKitEngine.defaultModel` has the figures. One voice was measured, so the
-    /// ranking may differ for another, which is why the choice is offered rather than fixed.
-    ///
-    /// Qwen3-ASR is a different engine, not another Whisper. On the same voice it was as
-    /// accurate as turbo within what twenty-five sentences can show and took a quarter of
-    /// the time, 0.23 s against 0.87 s. It is offered and not yet the default because it is
-    /// new here: nobody has dictated a day's work with it. `Qwen3ASREngine` has the rest.
+    /// `WhisperKitEngine.defaultModel` has the figures.
     static let offeredModels: [AppSettings.Model] = [
-        .init(name: WhisperKitEngine.defaultModel, title: "Whisper large-v3-turbo・1.5 GB・建議"),
-        .init(name: Qwen3ASREngine.engineName, title: "Qwen3-ASR 1.7B・2.5 GB・最快"),
+        .init(name: Qwen3ASREngine.engineName, title: "Qwen3-ASR 1.7B・2.5 GB・建議，最快"),
+        .init(name: WhisperKitEngine.defaultModel, title: "Whisper large-v3-turbo・1.5 GB"),
         .init(name: appleSpeech, title: "Apple 內建・繁體中文・不必下載"),
         .init(name: "openai_whisper-small", title: "Whisper small・477 MB・較輕，較不準"),
         .init(name: "openai_whisper-base", title: "Whisper base・146 MB・最輕，最不準"),
     ]
 
-    /// What is loaded until a person chooses otherwise.
-    static let defaultModel = WhisperKitEngine.defaultModel
+    /// What is loaded until a person chooses otherwise. Somebody who never chose, and so
+    /// had Whisper, has this from the next launch, and it downloads 2.5 GB the first time;
+    /// the settings say so while it does.
+    static let defaultModel = Qwen3ASREngine.engineName
 
     /// Selects the system recogniser rather than a Whisper model.
     ///

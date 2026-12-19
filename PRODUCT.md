@@ -181,9 +181,10 @@ Working today:
 
 - The text pipeline: script normalisation, dictionary resolution, rule engine, in
   Raw and Correct modes.
-- Recognition through WhisperKit, with dictionary vocabulary fed to the decoder when asked.
-- A second recogniser, Qwen3-ASR on MLX, as accurate on the one voice measured and four
-  times quicker. Offered, not the default.
+- Recognition by Qwen3-ASR on MLX, the default: as accurate as Whisper on the one voice
+  measured, four times quicker, and unmoved by a pause.
+- A second recogniser, Whisper's large-v3-turbo through WhisperKit, with dictionary
+  vocabulary fed to the decoder when asked.
 - A command line tool. `sayingtype correct "..."` runs the text pipeline with no audio, and
   `--explain` prints every change and the layer that made it. `sayingtype transcribe
   file.wav` runs an audio file through the whole pipeline.

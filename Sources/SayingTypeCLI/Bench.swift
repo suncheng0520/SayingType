@@ -177,7 +177,7 @@ struct Bench: AsyncParsableCommand {
         name: .long,
         help: "Comma-separated engines: WhisperKit model names, qwen3-asr, or apple-speech."
     )
-    var models = "\(WhisperKitEngine.defaultModel),openai_whisper-small"
+    var models = "\(Qwen3ASREngine.engineName),\(WhisperKitEngine.defaultModel)"
 
     @Flag(
         name: .long,
