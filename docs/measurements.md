@@ -1586,3 +1586,160 @@ that needs the key.
   out`, once, 11 ms after an update to the status item's scene. It did not happen under
   the debugger, nor in a twenty-line program with only a status item and a menu. Nothing
   visibly follows from it. Noted in case it stops being harmless.
+
+## 29. A microphone opened elsewhere, four white corners, and a paste that asks nobody
+
+2026-12-19. Step 5 (backlog 18c), and two things reported by the person using the app on
+its first day: "all four corners of the panel have a white edge", and "some windows
+cannot tell where the cursor is". A third fault was found in a photograph taken for the
+first.
+
+### The key is answered before the microphone is
+
+The app's own log for the afternoon: seven recordings, `start()` taking 460 to 488 ms each
+time, all of it on the main thread. For that half second nothing was drawn and no key was
+heard. The hold is understood at 0.5 s; the indicator appeared at about 1.0 s.
+
+`AudioRecorder` now has `begin` and `finish` beside `start` and `stop`. They do the same
+two things on a serial queue of the recorder's own and say when they are done. The
+controller shows the indicator at once, in a look of its own (grey bars, 麥克風啟動中…),
+and changes it to the listening look when the recorder answers. On the display's
+microphone, three rounds in a test process:
+
+| | returned to the caller in | done after |
+|---|---|---|
+| `begin` | 0.01 to 0.02 ms | 55 to 117 ms |
+| `finish` | 0.02 to 0.08 ms | 10 to 18 ms |
+
+The 55 to 117 ms is not the 0.47 s of section 28 and of the afternoon's log, on the same
+device. Not explained. A device another program already has running would open this
+quickly, and that was not checked.
+
+Because the two are done in the order asked, the cases that needed thought need no code:
+
+- let go before the microphone opened: it is opened, closed at once, and has nothing in
+  it. The app says nothing if the key was merely brushed, and 麥克風還沒啟動，沒有錄到 if it
+  was held for more than a second;
+- pressed again straight after that: the second recording waits for the first to be
+  closed, and the answer to the first is not taken for the answer to the second (the
+  controller counts them);
+- a microphone that will not open: said for 2.5 s and forgotten, as before.
+
+Five tests, with a scripted device whose opening waits until it is told to proceed.
+Choosing a microphone used to wait on the lock that is held while a device opens; it has
+its own now, and a test that would hang otherwise.
+
+**What this does not do is make the microphone any quicker.** The half second is the
+device starting. It used to be hidden behind a frozen screen; now it is on screen as grey
+bars. Someone who begins to speak at the first sight of the panel, and not when the bars
+turn red, loses the start of the sentence, where before the panel only appeared once
+sound was arriving. Whether that happens to a person has not been observed. The way to
+remove the wait is to start opening the microphone when the key goes down and not when
+the hold is recognised, at the cost of the microphone light coming on for every use of
+right Command as a shortcut. Not done, and not to be done without asking.
+
+Not tested: any of this with a key. The controller's path is not under test, and no key
+press is made from the context this was written in.
+
+### Four white corners
+
+Nothing drawn off screen showed them, and neither did the real panel the first time it
+appeared. They came after the panel had changed size, which in the app is every
+recording that shows words: a narrow notice, then the wide panel.
+
+Photographed over a white page, a point and a half inside a bottom corner of the window's
+rectangle, which is outside its rounded shape:
+
+| | that pixel | the page just outside the window |
+|---|---|---|
+| corner radius on the layer, first appearance | shadowed | shadowed |
+| corner radius on the layer, after a change of size | 255, 254, 255 | 234 |
+| mask image on the content view, after a change of size | 235 | 241 |
+
+Rounding the background's layer rounds what is drawn. The window stays a rectangle as far
+as the system knows, and once the panel had been resized the system drew the shadow for
+that rectangle: none inside it, so each corner showed the page with no shadow on it, a
+white notch against the grey around it. `NSVisualEffectView.maskImage`, on the view that
+is the window's content, is what changes the window's shape. The mask is 2 × 1.6 radii
+and a point across, with the middle marked to stretch.
+
+`OnScreenTests` has a test for it. Run against the layer's corner radius it fails at both
+bottom corners; with the mask it passes.
+
+**How the photograph is taken**, since section 28 said it could not be: `screencapture`
+is another program and needs Screen Recording. `CGWindowListCreateImage` gives a process
+its own windows without it. It is marked unavailable to new code, so the test looks it up
+by name, and takes no picture the day it is gone. A white window of the test's own is put
+behind the panel first, so that everything in the picture is the test's whatever is open
+on the machine.
+
+### A panel 22 points too short
+
+The first real photograph of the recording panel had the status line against the top edge.
+
+| words in the panel | height SwiftUI asks for |
+|---|---|
+| none yet | 67 |
+| one word | 89 |
+| two lines | 91 |
+
+The words are given two lines "reserving space", and text with nothing in it reserves 14
+points where one word reserves 36. The panel is sized once, when the recording starts and
+there are no words, and only redrawn after that. So every sentence was shown in a panel
+22 points too short: the content, centred, lost 11 points off the top and the second line
+of a long sentence was cut through the middle. Section 28's table has the 440 × 67 and
+took it for right.
+
+The room for words is a stated 40 points now, and the panel is 93 points with none, one
+line or two. A test holds it to that.
+
+### "Some windows cannot tell where the cursor is"
+
+Twenty applications were open. Each was asked which of its elements has keyboard focus,
+reading the role and nothing else:
+
+| it answered | applications | what was done | what is done now |
+|---|---|---|---|
+| a text area that can be written into | 2 | written, read back | the same |
+| a text area that cannot (a terminal) | 1 | pasted | the same |
+| some other element that names no subrole: a list, an outline, a heading | 4 | refused as possibly a password field | pasted |
+| some other element with a subrole: a window, a group | 4 | pasted | the same |
+| that there is none | 8 | "no field has keyboard focus", clipboard only | pasted |
+| nothing, in half a second | 1 | the same | pasted |
+
+Six of the eight that name no element carry the Electron framework: note-taking, code
+editors, chat and assistant apps. They build no accessibility tree until a screen reader
+asks for one. So for the applications a person most often writes in, the sentence was
+left on the clipboard and the paste that would have put it at the cursor was never sent.
+One chat application that is not Electron answered with a list at one moment and a button
+at another while its message box was in use, and was refused as "an element that will not
+say what it is".
+
+Command-V goes where the keyboard goes whether or not anything can be asked about the
+place, so pasting no longer waits to be told. `TextInserter.plan` decides from what is
+known, which may be nothing, and it is tested as a value (9 tests):
+
+- a field that says it is a secure field: refused;
+- the system's secure input on, and no field that says it is ordinary text: refused. This
+  is the only sign of a password in an application that describes nothing;
+- anything whose selected text can be set: written, read back, pasted if nothing arrived;
+- otherwise: pasted.
+
+A paste is sent and not seen to arrive, so the panel says 已貼上 for it and keeps 已輸入 for
+a write that was read back. The log has a line for every insertion: the method, the
+application's identifier and the role of the element. Never the text.
+
+`SAYINGTYPE_FOCUS=1 ./Scripts/test.sh --filter TextInserterTests` prints the survey above
+for whatever is open.
+
+Not tested, and it is the half that matters:
+
+- **No paste was sent.** Nothing here synthesises a key press into the session of the
+  person at the machine. What is verified is the decision for each application, with the
+  real lookup. That the text then arrives in an Electron window is for them to see.
+- That browsers, and applications built from them, turn secure input on in a password
+  field. It is how they are understood to behave; it was not measured here.
+- Pasting where nothing takes text does nothing in most applications, and the panel will
+  have said 已貼上. The sentence is in the history.
+- The clipboard is put back 0.3 s after the paste, as before. An application slower than
+  that to read it would paste what was there before.

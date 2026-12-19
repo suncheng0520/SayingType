@@ -52,6 +52,7 @@ private final class ScriptedInput: @unchecked Sendable {
     private var droppedPerRun = 0
     private var onAttempt: (@Sendable (Int) -> Void)?
     private var asked: [String?] = []
+    private var gate: DispatchSemaphore?
 
     /// Makes the next `count` attempts to open the input fail.
     func failNext(_ count: Int) {
@@ -71,6 +72,22 @@ private final class ScriptedInput: @unchecked Sendable {
         lock.lock()
         onAttempt = body
         lock.unlock()
+    }
+
+    /// Makes every attempt to open the input wait for `letOpen`, as a real device makes
+    /// whoever opens it wait.
+    func holdOpenings() {
+        lock.lock()
+        gate = DispatchSemaphore(value: 0)
+        lock.unlock()
+    }
+
+    /// Lets one waiting attempt through.
+    func letOpen() {
+        lock.lock()
+        let gate = gate
+        lock.unlock()
+        gate?.signal()
     }
 
     /// Every run that opened, oldest first.
@@ -105,9 +122,11 @@ private final class ScriptedInput: @unchecked Sendable {
             let run = Run(deliver: deliver, changed: changed, dropped: droppedPerRun)
             if !fails { opened.append(run) }
             let told = onAttempt
+            let gate = gate
             lock.unlock()
 
             told?(number)
+            gate?.wait()
             if fails { throw NotReady() }
             return run
         }
@@ -377,5 +396,159 @@ struct AudioRecorderTests {
         try recorder.start()
         #expect(recorder.dropped == 4)
         recorder.stop()
+    }
+
+    // MARK: - Without waiting
+
+    /// Collects what `begin` and `finish` report, from whichever thread they report on.
+    private final class Reports: @unchecked Sendable {
+        private let lock = NSLock()
+        private var openings: [Bool] = []
+        private var recordings: [[Float]] = []
+
+        func opened(_ result: Result<Void, any Error>) {
+            lock.lock()
+            openings.append((try? result.get()) != nil)
+            lock.unlock()
+        }
+
+        func recorded(_ samples: [Float]) {
+            lock.lock()
+            recordings.append(samples)
+            lock.unlock()
+        }
+
+        /// Whether each `begin` so far opened, oldest first.
+        var opens: [Bool] {
+            lock.lock()
+            defer { lock.unlock() }
+            return openings
+        }
+
+        /// What each `finish` so far handed over, oldest first.
+        var takes: [[Float]] {
+            lock.lock()
+            defer { lock.unlock() }
+            return recordings
+        }
+    }
+
+    /// The reason it exists: the key is held, the indicator has to appear, and the
+    /// device takes half a second to open.
+    @Test("beginning does not wait for the device")
+    func beginsWithoutWaiting() {
+        let input = ScriptedInput()
+        let recorder = input.recorder()
+        let reports = Reports()
+        let attempted = DispatchSemaphore(value: 0)
+        input.holdOpenings()
+        input.whenAttempted { _ in attempted.signal() }
+
+        recorder.begin(reports.opened)
+        // Back here with the device still opening, and able to ask what has been heard.
+        attempted.wait()
+        #expect(reports.opens == [])
+        #expect(recorder.recentPeak() == 0)
+        #expect(recorder.samples(from: 0) == [])
+
+        input.letOpen()
+        recorder.drain()
+        #expect(reports.opens == [true])
+        input.runs[0].deliver([1, 2])
+        #expect(recorder.recentPeak() == 2)
+
+        recorder.finish(reports.recorded)
+        recorder.drain()
+        #expect(reports.takes == [[1, 2]])
+        #expect(input.runs[0].timesStopped == 1)
+    }
+
+    @Test("a recording ended before its device opened closes it, with nothing in it")
+    func endedBeforeItOpened() {
+        let input = ScriptedInput()
+        let recorder = input.recorder()
+        let reports = Reports()
+        input.holdOpenings()
+
+        recorder.begin(reports.opened)
+        recorder.finish(reports.recorded)
+        #expect(reports.takes == [])
+
+        input.letOpen()
+        recorder.drain()
+        #expect(reports.opens == [true])
+        #expect(reports.takes == [[]])
+        #expect(input.runs.count == 1)
+        #expect(input.runs[0].timesStopped == 1)
+    }
+
+    /// Let go too soon, and pressed again at once: the second press must not be taken
+    /// for the first, nor find the device still held by it.
+    @Test("a recording begun straight after one that was abandoned waits its turn")
+    func theNextWaitsItsTurn() {
+        let input = ScriptedInput()
+        let recorder = input.recorder()
+        let reports = Reports()
+        input.holdOpenings()
+
+        recorder.begin(reports.opened)
+        recorder.finish(reports.recorded)
+        recorder.begin(reports.opened)
+        input.letOpen()
+        input.letOpen()
+        recorder.drain()
+
+        #expect(reports.opens == [true, true])
+        #expect(input.runs.count == 2)
+        #expect(input.runs[0].timesStopped == 1)
+        #expect(input.runs[1].timesStopped == 0)
+
+        input.runs[0].deliver([9])
+        input.runs[1].deliver([5])
+        recorder.finish(reports.recorded)
+        recorder.drain()
+        #expect(reports.takes == [[], [5]])
+    }
+
+    @Test("a device that will not open is reported, and the next beginning tries again")
+    func aRefusalIsReported() {
+        let input = ScriptedInput()
+        let recorder = input.recorder()
+        let reports = Reports()
+
+        input.failNext(2)
+        recorder.begin(reports.opened)
+        recorder.drain()
+        #expect(reports.opens == [false])
+        #expect(input.attempts == 2)
+
+        recorder.begin(reports.opened)
+        recorder.drain()
+        #expect(reports.opens == [false, true])
+        input.runs[0].deliver([3])
+        recorder.finish(reports.recorded)
+        recorder.drain()
+        #expect(reports.takes == [[3]])
+    }
+
+    @Test("choosing a microphone does not wait for one that is opening")
+    func choosingDoesNotWait() {
+        let input = ScriptedInput()
+        let recorder = input.recorder()
+        let reports = Reports()
+        let attempted = DispatchSemaphore(value: 0)
+        input.holdOpenings()
+        input.whenAttempted { _ in attempted.signal() }
+
+        recorder.begin(reports.opened)
+        attempted.wait()
+        // Would never come back if this needed what the opening holds.
+        recorder.microphoneUID = "the-display"
+        #expect(recorder.microphoneUID == "the-display")
+
+        input.letOpen()
+        recorder.finish()
+        recorder.drain()
+        #expect(input.chosen == [nil])
     }
 }

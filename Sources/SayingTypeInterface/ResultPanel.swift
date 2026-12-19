@@ -144,13 +144,17 @@ struct ResultView: View {
 package final class ResultPanel {
 
     package enum Outcome: Equatable {
+        /// Written at the cursor, and seen to have arrived.
         case inserted
+        /// Pasted. It was sent to whatever had the keyboard, and not seen to arrive.
+        case pasted
         case copiedBecauseInsertionFailed(reason: String, needsPermission: Bool)
         case nothingHeard(reason: String)
 
         var headline: String {
             switch self {
             case .inserted: "已輸入"
+            case .pasted: "已貼上"
             case .copiedBecauseInsertionFailed: "無法輸入到游標，已複製到剪貼簿"
             case .nothingHeard: "沒有聽到內容"
             }
@@ -165,7 +169,7 @@ package final class ResultPanel {
 
         package var isProblem: Bool {
             switch self {
-            case .inserted: false
+            case .inserted, .pasted: false
             case .copiedBecauseInsertionFailed, .nothingHeard: true
             }
         }
@@ -175,7 +179,7 @@ package final class ResultPanel {
         /// one needs a different thing done about it.
         var detail: String {
             switch self {
-            case .inserted: ""
+            case .inserted, .pasted: ""
             case .copiedBecauseInsertionFailed(let why, _): why
             case .nothingHeard(let why): why
             }

@@ -15,6 +15,13 @@ import SwiftUI
 ///
 /// What is drawn inside is SwiftUI. The window, its blurred background and its rounded
 /// corners are AppKit, because those are the parts SwiftUI cannot state.
+///
+/// The corners are a mask on the background and not a corner radius on its layer. Rounding
+/// the layer rounds what is drawn and leaves the window itself a rectangle as far as the
+/// system knows, and once the panel had changed size the system drew its shadow for that
+/// rectangle: none inside it, so each corner showed a square of whatever was behind,
+/// unshadowed, which on a light page is a white notch at all four. A mask on the view that
+/// is the window's content is the one thing that changes the window's own shape.
 @MainActor
 final class FloatingPanel<Content: View> {
 
@@ -67,6 +74,7 @@ final class FloatingPanel<Content: View> {
     private var panel: Panel?
     private var background: Background?
     private var hosting: Hosting?
+    private var cornerRadius: CGFloat = 0
     private let sizer = Sizer()
     /// The screen it appeared on, kept until it is hidden, so that it does not follow the
     /// pointer to another screen halfway through a sentence.
@@ -120,9 +128,33 @@ final class FloatingPanel<Content: View> {
         } else {
             panel.setContentSize(size)
         }
-        background.layer?.cornerRadius = cornerRadius
+        if cornerRadius != self.cornerRadius {
+            background.maskImage = Self.mask(cornerRadius: cornerRadius)
+            self.cornerRadius = cornerRadius
+        }
         panel.invalidateShadow()
         panel.orderFrontRegardless()
+    }
+
+    /// The shape of the panel: opaque where the panel is, clear outside its corners.
+    ///
+    /// As small as it can be, with the middle marked as the part to stretch, so one image
+    /// serves a panel of any size.
+    static func mask(cornerRadius radius: CGFloat) -> NSImage {
+        // A continuous corner leaves the straight edge sooner than its radius says.
+        let corner = (radius * 1.6).rounded(.up)
+        let side = corner * 2 + 1
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.addPath(
+                Path(roundedRect: rect, cornerRadius: radius, style: .continuous).cgPath)
+            context.setFillColor(NSColor.black.cgColor)
+            context.fillPath()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: corner, left: corner, bottom: corner, right: corner)
+        image.resizingMode = .stretch
+        return image
     }
 
     /// How large the panel will be for this content.
@@ -163,9 +195,6 @@ final class FloatingPanel<Content: View> {
         background.material = .hudWindow
         background.state = .active
         background.blendingMode = .behindWindow
-        background.wantsLayer = true
-        background.layer?.cornerCurve = .continuous
-        background.layer?.masksToBounds = true
 
         let hosting = Hosting(rootView: content)
         // Sized by `show`, from what the content asks for. Left to itself the hosting

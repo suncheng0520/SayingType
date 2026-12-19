@@ -24,14 +24,15 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-18)
+## Status (2026-12-19)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 231 core tests in
-25 suites, 56 platform tests in 6, 21 interface tests in 5 and 78 Qwen3-ASR engine tests in
+25 suites, 71 platform tests in 7, 26 interface tests in 5 and 78 Qwen3-ASR engine tests in
 7 pass. Five of the last run the real model and are skipped on a machine that does not have
-it, CI included. Five of the interface tests draw the screens or show the real panels, and
-run only when asked.
+it, CI included. Six of the interface tests draw the screens or show the real panels, and
+one platform test asks every open application where its keyboard focus is; they run only
+when asked.
 
 Built and covered by tests:
 
@@ -101,7 +102,19 @@ Built and covered by tests:
   a listen-only event tap); the Carbon chords remain in the settings as toggles. It builds,
   runs and stays resident.
   The user has held the key and recorded with it, and the same capture code made the 25
-  bench recordings. Whether the text then arrives at the cursor has not been confirmed
+  bench recordings. On 2026-12-19 they reported that in some windows the text did not
+  arrive; see `TextInserter` below. Whether it arrives there now has not been confirmed
+- `TextInserter`, which writes into the focused field when it will take a write and pastes
+  everywhere else (2026-12-19). **The paste does not wait to be told where the cursor
+  is.** It used to, and every Electron application, which names no focused element until
+  a screen reader asks, got no paste at all: of twenty applications open, eight named
+  none. The only reason to refuse is a password: a field that says it is secure, or the
+  system's secure input being on with no field that says it is ordinary text.
+  `TextInserter.plan` is that decision, tested as a value. A paste is not seen to arrive,
+  so the panel says 已貼上 for it and 已輸入 only for a write that was read back. Every
+  insertion is logged with its method, the application and the element's role, never the
+  text. No paste has been sent from a test: nothing here presses keys in the session of
+  the person at the machine; `docs/measurements.md` section 29
 - `AudioRecorder`, which is the recording, and `MicrophoneRun`, which is one
   `AVAudioEngine` on one device. They are separate so that what a recording does when its
   device goes away is tested with a scripted device, no microphone needed. A new engine for
@@ -110,7 +123,15 @@ Built and covered by tests:
   report on 2026-12-18: with Bluetooth headphones as the input, starting them changed
   their format, the engine refused, and the app called that a failed engine for good. **A
   recording that will not start is said and forgotten; only a model that will not load
-  sets `.failed`.** Not re-run with headphones since; `docs/measurements.md` section 27
+  sets `.failed`.** Not re-run with headphones since; `docs/measurements.md` section 27.
+  The app does not call `start` and `stop`, which wait for the device, half a second for
+  a display's microphone. It calls `begin` and `finish` (2026-12-19), which do the same
+  on the recorder's own queue in the order asked and say when they are done, so the
+  indicator is on screen at once, with grey bars and 麥克風啟動中… until the microphone
+  answers. **Nothing that waits for a device runs on the main thread.** The microphone
+  itself is no quicker, and someone who speaks before the bars turn red loses the start
+  of the sentence: backlog 18d, which is the user's to decide. Not tried with a key;
+  section 29
 - A microphone that stays put (`InputDevices`, `MicrophoneChoice`, `DeviceRun`,
   2026-12-18). The settings offer every input device; the choice is kept by its Core Audio
   UID and the default is to follow the system. A chosen device is read straight from Core
@@ -129,8 +150,16 @@ Built and covered by tests:
   view's `fittingSize`**, which answered zero in the real window while every drawing of it
   looked right. `SAYINGTYPE_SNAPSHOTS=folder` draws every screen to PNG, which is how to
   look at an interface change without a person; `SAYINGTYPE_ONSCREEN=1` puts the real
-  panels on the real screen and checks where they went and that nothing lost focus. The
-  user has not seen any of it yet; `docs/measurements.md` section 28
+  panels on the real screen and checks where they went and that nothing lost focus, and
+  with both set it photographs them over a white page of its own, which needs no Screen
+  Recording permission. **Look at those photographs after any change to a panel**: two
+  faults so far showed only in the real window. The user saw it on 2026-12-19 and reported
+  white corners. **A panel's shape is a mask image on its background
+  (`NSVisualEffectView.maskImage`), never a corner radius on a layer**, which leaves the
+  window a rectangle to the system and its corners without their shadow once it has
+  changed size. And the room for the words in the indicator is a stated height, because
+  the panel is sized once, before there are any words, and empty text asked for 22 points
+  less than one word did; `docs/measurements.md` sections 28 and 29
 
 Acceptance case 001 passes from text. From its synthesised audio it passes when dictionary
 terms are sent to the recogniser (`--vocabulary-tokens 60`) and not with the default of none,
@@ -144,7 +173,8 @@ Untested rather than unbuilt: everything that needs a key press or a focused tex
 path has to be checked by hand. The microphone does open from here as of 2026-12-18, so the
 recorder alone can be tried. When the app misbehaves, read what it wrote first:
 `/usr/bin/log show --last 30m --predicate 'subsystem == "dev.sayingtype.SayingType"'`
-has every recording's start time and device format and every failure, never any words. `CODESIGN_IDENTITY="Dictation Dev" ./Scripts/make-app.sh`
+has every recording's start time and device format, every insertion's method, application
+and element role, and every failure, never any words. `CODESIGN_IDENTITY="Dictation Dev" ./Scripts/make-app.sh`
 then `open build/SayingType.app`, hold right Command until the indicator appears, speak, and
 let go.
 
@@ -194,6 +224,8 @@ swift run sayingtype bench-record                           # record yourself re
 swift run sayingtype bench --details                        # compare engines on those recordings
 SAYINGTYPE_SNAPSHOTS=/tmp/ui ./Scripts/test.sh --filter SnapshotTests   # draw every screen to PNG
 SAYINGTYPE_ONSCREEN=1 ./Scripts/test.sh --filter OnScreenTests           # the real panels, for a second
+SAYINGTYPE_ONSCREEN=1 SAYINGTYPE_SNAPSHOTS=/tmp/ui ./Scripts/test.sh --filter OnScreenTests   # and photographed
+SAYINGTYPE_FOCUS=1 ./Scripts/test.sh --filter TextInserterTests          # where each open app says its cursor is
 ```
 
 Use `./Scripts/test.sh`. Under Xcode it is plain `swift test`, and it is what CI runs. It
@@ -226,7 +258,8 @@ Sources/
   SayingTypeApp/               # the menu, and the controller that joins the rest together
 Tests/
   SayingTypeCoreTests/
-  SayingTypePlatformTests/    # the recorder with a scripted device, the key policies
+  SayingTypePlatformTests/    # the recorder with a scripted device, the key policies,
+                              #   what is done with what an app says about its focus
   SayingTypeInterfaceTests/   # settings and panels; draws or shows them only when asked
   Qwen3ASREngineTests/        # no model needed, except InstalledModelTests, which skips
   Fixtures/acceptance/        # acceptance cases as YAML data, not inline strings
@@ -311,7 +344,7 @@ Local via Ollama. The prompt forbids adding, removing or reordering content. Dic
 
 ### Cursor output and platform constraints
 
-- Insertion order: Accessibility API on the focused element, then fall back to pasteboard + ⌘V with the previous pasteboard contents restored. Synthesized keystrokes cannot type CJK reliably.
+- Insertion order: Accessibility API on the focused element, then fall back to pasteboard + ⌘V with the previous pasteboard contents restored. Synthesized keystrokes cannot type CJK reliably. An application that names no focused element is pasted into all the same; only a password is refused.
 - The app must be **non-sandboxed**: controlling other apps through Accessibility and posting synthesized input do not work under App Sandbox. Distribution is direct download or Homebrew cask, notarized, not the Mac App Store.
 - Permissions: Microphone, Accessibility (insertion and key monitoring), possibly Input Monitoring. Detect missing grants and explain them in the UI; never fail silently.
 - Push-to-talk needs both key-down and key-up. Carbon `RegisterEventHotKey` delivers both for modifier+key combos without any permission. Modifier-only keys need a CGEvent tap plus Accessibility; right Command is done this way, listen-only, and gets no keyboard events while Secure Input is on.

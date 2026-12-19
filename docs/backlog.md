@@ -214,11 +214,22 @@ slow part. `DeviceRun` reads the chosen device from Core Audio directly, and the
 no aggregate being made. 0.47 s to open, against 0.6 s or more. A chosen device that is missing
 falls back to the system's. `docs/measurements.md` section 28.
 
-**18c. Opening the microphone off the main thread** `area:app`
-`AudioRecorder.start()` is called on the main thread and returns when the device is
-running: 0.6 s on a display's USB microphone, 19 s the one time headphones were measured.
-Nothing is drawn meanwhile, the indicator included. Needs a state between ready and
-recording, and a key released before the device opened has to end what has not begun.
+**18c. Opening the microphone off the main thread** `area:app` **done, untested with a key**
+`AudioRecorder.start()` was called on the main thread and returned when the device was
+running: half a second on a display's USB microphone, 19 s the one time headphones were
+measured. Nothing was drawn meanwhile, the indicator included. `begin` and `finish` now
+do the same work on the recorder's own queue, in the order asked, so a key released
+before the device opened ends what has not begun without any code for the case. The
+indicator appears at once with grey bars and 麥克風啟動中…, and turns to the listening look
+when the recorder answers. `docs/measurements.md` section 29.
+
+**18d. The half second that is left** `area:app` **a decision, not a task**
+The microphone is no quicker for 18c: the wait is the device starting, and it is now on
+screen where it used to be a frozen screen. Someone who speaks at the first sight of the
+panel loses the start of the sentence. Opening the microphone when the key goes down, and
+not when the hold is recognised, would have it listening by the time the panel appears.
+The cost is the microphone light for every shortcut that uses right Command, in an app
+whose promise is that it listens only when asked. The person using it decides.
 
 **19. Permissions** `area:app` **done**
 Microphone, Accessibility, Input Monitoring and posting events, each with the consequence of
@@ -226,13 +237,20 @@ its absence in the user's terms and a deep link to the right System Settings pan
 `sayingtype permissions` reports them, and the app asks for Accessibility at launch, because
 that one cannot be granted in place and the answer only arrives on a later launch.
 
-**20. Insert at the cursor** `area:app` **done, untested on hardware**
+**20. Insert at the cursor** `area:app` **done, the paste not seen to arrive by anyone yet**
 Accessibility write first, verified by reading the value back rather than trusting the API's
 success return, because several applications accept the write and do nothing. Falls back to
 pasteboard plus command-V, restoring the previous clipboard across all its types after a
-delay, and skipping the restore if something else wrote to the clipboard meanwhile. Refuses
-password fields, and treats an element that will not report its role as secure rather than
-as safe.
+delay, and skipping the restore if something else wrote to the clipboard meanwhile.
+
+Changed on 2026-12-19, after a day's use: the paste no longer waits to be told where the
+cursor is. An application that named no focused element was reported as having none and
+got no paste at all, and that is every Electron application; an element that named no
+subrole was refused as a possible password field. `TextInserter.plan` now refuses only a
+field that says it is secure, or anything that does not say it is ordinary text while the
+system's secure input is on, and pastes otherwise. 9 tests on the decision, a survey of
+whatever is open with `SAYINGTYPE_FOCUS=1`, and a log line per insertion with the method,
+the application and the element's role. `docs/measurements.md` section 29.
 
 **21. Recording indicator** `area:app` **done, checked on screen, not yet seen by a person**
 A non-activating `NSPanel` that returns false from `canBecomeKey`, ignores mouse events and
@@ -240,7 +258,11 @@ floats below the menu bar. All three together are what keep it from taking focus
 would move the insertion point away from the application the user was typing into. Redrawn
 in SwiftUI on 2026-12-18 (item 34): level bars, the words as they are said, a spinner while
 the answer is worked out, and notices with a tone. `OnScreenTests` shows the real panel and
-checks that the application in front stays in front.
+checks that the application in front stays in front. Seen by a person on 2026-12-19, who
+reported white corners: the panel's shape is a mask image now and not a corner radius on a
+layer, and the room for the words is a stated height, the panel having been 22 points too
+short for every sentence. Both are held by tests, the first by a photograph of the real
+panel. `docs/measurements.md` section 29.
 
 **22. End-to-end in Cursor** `area:app` **needs a human**
 Hold the key, speak, release, corrected Traditional Chinese appears at the cursor. Every

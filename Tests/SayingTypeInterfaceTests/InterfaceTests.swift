@@ -49,6 +49,77 @@ struct IndicatorTests {
         #expect(listening.height > notice.height + 20)
     }
 
+    /// Found in a photograph of the real panel: it was sized for no words, which took
+    /// less room than one word, and it is not sized again as words arrive.
+    @Test("the panel is the same size with no words, one line of them, or two")
+    func roomForWordsIsFixed() {
+        let panel = FloatingPanel<IndicatorView>(takesClicks: false)
+        let twoLines =
+            "我昨天讀《奧德賽》和《鼠疫》，我覺得卡繆對「荒謬」的處理跟《異鄉人》有點不同。"
+            + "我在用 Ollama 跑本地模型，也試過 WhisperKit"
+        let sizes = ["", "卡繆", "WhisperKit", twoLines].map { words in
+            panel.size(
+                of: IndicatorView(
+                    content: IndicatorContent(
+                        glyph: .level(IndicatorContent.stillBars),
+                        status: "放開右 ⌘ 結束・Esc 取消", words: words)))
+        }
+        #expect(Set(sizes.map(\.height)).count == 1)
+        #expect(Set(sizes.map(\.width)) == [IndicatorContent.wide])
+        // The status line, the gap, two lines and the padding above and below.
+        #expect(sizes[0].height == 12 + 20 + 9 + IndicatorContent.wordsHeight + 12)
+    }
+
+    /// The panel is on screen before the microphone has opened, and it must not jump when
+    /// the microphone answers: only the bars and the line of status change.
+    @Test("the panel is the same size while the microphone opens as when it listens")
+    func openingIsTheSizeOfListening() {
+        let panel = FloatingPanel<IndicatorView>(takesClicks: false)
+        for words: String? in [nil, ""] {
+            let opening = IndicatorContent(glyph: .opening, status: "麥克風啟動中…", words: words)
+            let listening = IndicatorContent(
+                glyph: .level(IndicatorContent.stillBars), status: "放開右 ⌘ 結束・Esc 取消",
+                words: words)
+            #expect(opening.cornerRadius == listening.cornerRadius)
+            #expect(
+                panel.size(of: IndicatorView(content: opening))
+                    == panel.size(of: IndicatorView(content: listening)))
+        }
+    }
+
+    /// The shape handed to the window: what is clear here is outside the panel, shadow
+    /// and all. See `FloatingPanel` for the white corners this replaced.
+    @Test("the panel's shape is clear outside its corners and solid within")
+    func maskShape() throws {
+        let radius: CGFloat = 16
+        let mask = FloatingPanel<IndicatorView>.mask(cornerRadius: radius)
+        // The corners are kept as drawn and only the middle is stretched.
+        #expect(mask.capInsets.left >= radius && mask.capInsets.top >= radius)
+        #expect(mask.size.width > mask.capInsets.left + mask.capInsets.right)
+        #expect(mask.size.height > mask.capInsets.top + mask.capInsets.bottom)
+
+        let side = Int(mask.size.width)
+        let bitmap = try #require(
+            NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
+                samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        mask.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        NSGraphicsContext.restoreGraphicsState()
+
+        func alpha(_ x: Int, _ y: Int) -> CGFloat {
+            bitmap.colorAt(x: x, y: y)?.alphaComponent ?? -1
+        }
+        for (x, y) in [(0, 0), (side - 1, 0), (0, side - 1), (side - 1, side - 1)] {
+            #expect(alpha(x, y) < 0.05)
+        }
+        #expect(alpha(side / 2, side / 2) > 0.95)
+        #expect(alpha(side / 2, 0) > 0.95)
+        #expect(alpha(0, side / 2) > 0.95)
+    }
+
     @Test("a quiet room still moves the bars, and nothing exceeds the top")
     func barHeights() {
         #expect(RecordingIndicator.height(ofPeak: 0) == 0)
@@ -111,7 +182,22 @@ struct ResultContentTests {
     @Test("a result stays a moment, a problem long enough to read")
     func stays() {
         #expect(ResultPanel.stay(for: .inserted) == 1.5)
+        #expect(ResultPanel.stay(for: .pasted) == 1.5)
         #expect(ResultPanel.stay(for: .nothingHeard(reason: "")) == 4)
+    }
+
+    /// A paste is sent to whatever has the keyboard and is not seen to arrive, so it is
+    /// not called more than it is, and it is not called a problem either.
+    @Test("a paste says it was pasted, and is not a problem")
+    func pasted() {
+        let pasted = ResultContent(
+            id: 1, recognised: "卡繆", result: text("卡繆"), outcome: .pasted)
+        #expect(pasted.headline == "已貼上")
+        #expect(!pasted.isProblem)
+        #expect(pasted.detail.isEmpty)
+        let written = ResultContent(
+            id: 2, recognised: "卡繆", result: text("卡繆"), outcome: .inserted)
+        #expect(written.headline == "已輸入")
     }
 }
 
@@ -182,6 +268,11 @@ struct SnapshotTests {
     func indicators() throws {
         let level: IndicatorContent.Glyph = .level([0.15, 0.4, 0.9, 0.55, 0.3])
         try indicator(
+            IndicatorContent(glyph: .opening, status: "麥克風啟動中…"), "0-opening")
+        try indicator(
+            IndicatorContent(glyph: .opening, status: "麥克風啟動中…", words: ""),
+            "0-opening-with-room-for-words")
+        try indicator(
             IndicatorContent(glyph: level, status: "放開右 ⌘ 結束・Esc 取消"), "1-listening")
         try indicator(
             IndicatorContent(glyph: level, status: "放開右 ⌘ 結束・Esc 取消", words: ""),
@@ -227,6 +318,7 @@ struct SnapshotTests {
         let cases: [(String, String, String, ResultPanel.Outcome)] = [
             ("1-inserted", "我昨天讀《奧德賽》和《鼠疫》", "我昨天讀奧德賽跟鼠疫", .inserted),
             ("2-inserted-same", "今天天氣很好。", "今天天氣很好。", .inserted),
+            ("2-pasted", "今天天氣很好。", "今天天氣很好。", .pasted),
             (
                 "3-not-inserted", "我昨天讀《奧德賽》和《鼠疫》", "我昨天讀奧德賽跟鼠疫",
                 .copiedBecauseInsertionFailed(
@@ -324,25 +416,63 @@ struct OnScreenTests {
         try await Task.sleep(for: .seconds(seconds))
     }
 
-    private func photograph(window: Int?, as name: String) {
-        guard let folder = Self.folder, let window else { return }
-        let shot = Process()
-        shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        shot.arguments = [
-            "-x", "-l", "\(window)", folder.appendingPathComponent("\(name).png").path,
-        ]
-        let complaint = Pipe()
-        shot.standardError = complaint
-        guard (try? shot.run()) != nil else { return }
-        shot.waitUntilExit()
-        // Photographing needs Screen Recording to be allowed for whatever ran the tests.
-        // Without it there is no picture, and the checks above still mean what they say.
-        if shot.terminationStatus != 0 {
-            let said = String(
-                decoding: complaint.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            print(
-                "no photograph of \(name): \(said.trimmingCharacters(in: .whitespacesAndNewlines))")
+    /// A plain white window of this process's own, to stand behind a panel.
+    ///
+    /// It is what makes a photograph safe to take and possible to judge: everything in
+    /// the picture is ours, whatever the person at the machine has open, and what shows
+    /// through a panel's corners is a known white.
+    private func page(behind rect: NSRect) -> NSWindow {
+        let window = NSWindow(
+            contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue - 1)
+        window.backgroundColor = .white
+        window.hasShadow = false
+        window.ignoresMouseEvents = true
+        window.orderFrontRegardless()
+        return window
+    }
+
+    /// Photographs part of the screen, or returns nil where that cannot be done.
+    ///
+    /// Looked up by name because it is no longer offered to new code: its replacement
+    /// wants Screen Recording to be allowed even for a process's own windows, and this
+    /// does not. The day it is gone there is no picture, and what needs one says so.
+    private func photograph(_ rect: NSRect, as name: String) -> NSBitmapImageRep? {
+        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard
+            let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+            let first = NSScreen.screens.first
+        else { return nil }
+        let capture = unsafeBitCast(symbol, to: Capture.self)
+        // Quartz counts down from the top of the first screen, AppKit up from its bottom.
+        let flipped = CGRect(
+            x: rect.minX, y: first.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
+        // Windows that are on screen (1), at the screen's own resolution.
+        guard let image = capture(flipped, 1, 0, 0)?.takeRetainedValue() else { return nil }
+        let picture = NSBitmapImageRep(cgImage: image)
+        if let folder = Self.folder, let png = picture.representation(using: .png, properties: [:])
+        {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? png.write(to: folder.appendingPathComponent("\(name).png"))
         }
+        return picture
+    }
+
+    /// Photographs a panel over a white page of our own, with some room around it.
+    private func photograph<V: View>(
+        _ panel: FloatingPanel<V>, as name: String
+    ) async throws -> (picture: NSBitmapImageRep, margin: CGFloat)? {
+        guard let frame = panel.frame else { return nil }
+        let margin: CGFloat = 40
+        let around = frame.insetBy(dx: -margin, dy: -margin)
+        let page = page(behind: around)
+        defer { page.orderOut(nil) }
+        try await wait(0.25)
+        guard let picture = photograph(around, as: name) else {
+            print("no photograph of \(name): this system would not take one")
+            return nil
+        }
+        return (picture, margin)
     }
 
     private func expectAtBottomCentre<V: View>(_ panel: FloatingPanel<V>) throws {
@@ -372,14 +502,56 @@ struct OnScreenTests {
         #expect(NSApp.keyWindow == nil)
         #expect(!NSApp.isActive)
         #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == front)
-        photograph(window: indicator.panel.windowNumber, as: "onscreen-indicator")
+        _ = try await photograph(indicator.panel, as: "onscreen-indicator")
 
         // The same panel, narrower, for a notice.
         indicator.show(message: "已取消")
         try await wait(0.4)
         try expectAtBottomCentre(indicator.panel)
         #expect(indicator.panel.frame?.width == IndicatorContent.narrow)
-        photograph(window: indicator.panel.windowNumber, as: "onscreen-notice")
+        _ = try await photograph(indicator.panel, as: "onscreen-notice")
+    }
+
+    /// Reported by the person using it: "all four corners have a white edge". Nothing
+    /// drawn off screen showed it, and neither did the panel the first time it appeared.
+    /// It came once the panel had changed size, when the system took the window for a
+    /// rectangle and left its corners without their shadow.
+    @Test(
+        "the shadow goes round the corners after the panel has changed size",
+        .enabled(if: OnScreenTests.isAsked))
+    func corners() async throws {
+        _ = NSApplication.shared
+        let indicator = RecordingIndicator()
+        defer { indicator.hide() }
+
+        // As it goes in the app: a narrow notice, then the wide panel of a sentence.
+        indicator.show(message: "已取消")
+        try await wait(0.3)
+        indicator.hide()
+        try await wait(0.2)
+        indicator.show(opening: "麥克風啟動中…", previewing: true)
+        try await wait(0.3)
+        _ = try await photograph(indicator.panel, as: "onscreen-opening")
+        indicator.show(ending: "放開右 ⌘ 結束", previewing: true)
+        for peak: Float in [0.02, 0.2, 0.08, 0.3, 0.05] { indicator.update(peak: peak) }
+        indicator.update(preview: "我昨天讀《奧德賽》和《鼠疫》")
+        try await wait(0.4)
+
+        guard let (picture, margin) = try await photograph(indicator.panel, as: "onscreen-corners")
+        else { return }
+        let frame = try #require(indicator.panel.frame)
+        let scale = CGFloat(picture.pixelsWide) / (frame.width + 2 * margin)
+        // A point and a half inside each bottom corner of the window's rectangle, which
+        // is outside its rounded shape. The shadow falls there when the system knows the
+        // shape. When it takes the window for a rectangle nothing falls there and the
+        // page shows through, as white as it is.
+        let inside: CGFloat = 1.5
+        let y = Int((margin + frame.height - inside) * scale)
+        for x in [margin + inside, margin + frame.width - inside] {
+            let colour = try #require(picture.colorAt(x: Int(x * scale), y: y))
+            let brightness = try #require(colour.usingColorSpace(.sRGB)).brightnessComponent
+            #expect(brightness < 0.975, "a corner of the panel has no shadow in it")
+        }
     }
 
     @Test(
@@ -402,7 +574,7 @@ struct OnScreenTests {
         #expect(NSApp.keyWindow == nil)
         #expect(!NSApp.isActive)
         #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == front)
-        photograph(window: results.panel.windowNumber, as: "onscreen-result")
+        _ = try await photograph(results.panel, as: "onscreen-result")
 
         // It leaves by itself: a moment for a result that went where it should.
         try await wait(ResultPanel.stay(for: .inserted) + 0.3)

@@ -158,7 +158,15 @@ final class DictationController {
     /// Whether the last attempt to register a shortcut was turned down.
     private var shortcutWasRefused = false
     private var holdRetry: Timer?
+    /// When the key was understood, and when the microphone began to listen. The half
+    /// second or so between them is the device opening.
+    private var askedAt: TimeInterval = 0
     private var recordingStartedAt: TimeInterval = 0
+    /// False from the moment a recording is asked for until its microphone has opened.
+    private var isListening = false
+    /// Counts recordings asked for, so that word of one microphone opening is not taken
+    /// for another's: the one that was let go of too soon, with the next already begun.
+    private var take = 0
     private var runawayTimer: Timer?
 
     /// A latched recording has nothing holding it open, so a forgotten one would record until
@@ -249,7 +257,7 @@ final class DictationController {
         results.onInsertAgain = { text in
             // The panel never takes focus, so the insertion point is still wherever the
             // person was typing when they pressed the button.
-            try? TextInserter.insert(text)
+            _ = try? TextInserter.insert(text)
         }
         registerTrigger()
         guard !isFailed else { return }
@@ -267,7 +275,8 @@ final class DictationController {
         policy.reset()
         runawayTimer?.invalidate()
         levelTimer?.invalidate()
-        recorder.stop()
+        isListening = false
+        recorder.finish()
         indicator.hide()
         results.hide()
     }
@@ -461,27 +470,61 @@ final class DictationController {
             }
             return false
         }
-        do {
-            try recorder.start()
-        } catch {
-            // Said, and then forgotten. This used to be recorded as the engine having
-            // failed, which nothing ever cleared, so one press made in the second that
-            // headphones were connecting left every later press answering "the engine
-            // cannot be used" until the app was relaunched. A microphone that would not
-            // start is a fact about this moment. The next press tries again.
-            indicator.show(message: Self.reason(forRecording: error), tone: .warning)
-            hideIndicator(after: 2.5)
-            return false
-        }
+        // The indicator now, and the microphone opened elsewhere. Opening it takes half
+        // a second on a good day, and while this thread waited for it nothing was drawn
+        // and no key was heard: the hold was understood at half a second and shown at one.
+        take += 1
+        let take = take
+        isListening = false
         state = .recording
-        recordingStartedAt = ProcessInfo.processInfo.systemUptime
+        askedAt = ProcessInfo.processInfo.systemUptime
         try? cancelKey.register(
             .escape,
             onPress: { [weak self] in self?.cancelRecording() },
             onRelease: {}
         )
+        indicator.show(opening: "麥克風啟動中…", previewing: showsLivePreview && canPreview)
+        runawayTimer = Timer.scheduledTimer(
+            withTimeInterval: Self.maximumRecording, repeats: false
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.state == .recording else { return }
+                self.endRecording()
+            }
+        }
+        recorder.begin { [weak self] opened in
+            Task { @MainActor in self?.microphoneAnswered(opened, take: take) }
+        }
+        return true
+    }
+
+    /// The microphone is listening, or has refused.
+    private func microphoneAnswered(_ opened: Result<Void, any Error>, take: Int) {
+        // Let go of, or cancelled, before the microphone answered. Whatever ended it has
+        // already asked for the microphone to be closed again.
+        guard take == self.take, state == .recording, !isListening else { return }
+
+        if case .failure(let error) = opened {
+            // Said, and then forgotten. This used to be recorded as the engine having
+            // failed, which nothing ever cleared, so one press made in the second that
+            // headphones were connecting left every later press answering "the engine
+            // cannot be used" until the app was relaunched. A microphone that would not
+            // start is a fact about this moment. The next press tries again.
+            stopCapture()
+            state = .ready
+            indicator.show(message: Self.reason(forRecording: error), tone: .warning)
+            hideIndicator(after: 2.5)
+            return
+        }
+
+        isListening = true
+        recordingStartedAt = ProcessInfo.processInfo.systemUptime
         let previewing = showsLivePreview && canPreview
         indicator.show(ending: endingHint, previewing: previewing)
+        if policy.phase == .latched {
+            // The key was let go while the microphone was opening.
+            indicator.setStatus("再按一次結束・Esc 取消")
+        }
         if previewing { startPreview() }
         levelTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -498,15 +541,6 @@ final class DictationController {
                 }
             }
         }
-        runawayTimer = Timer.scheduledTimer(
-            withTimeInterval: Self.maximumRecording, repeats: false
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.state == .recording else { return }
-                self.endRecording()
-            }
-        }
-        return true
     }
 
     /// Throws away the recording in progress. Nothing is transcribed, nothing is inserted,
@@ -514,7 +548,8 @@ final class DictationController {
     private func cancelRecording() {
         guard state == .recording else { return }
         stopCapture()
-        _ = recorder.stop()
+        isListening = false
+        recorder.finish()
         state = .ready
         indicator.show(message: "已取消")
         hideIndicator(after: 1.2)
@@ -566,10 +601,26 @@ final class DictationController {
         guard state == .recording else { return }
         stopCapture()
 
-        let samples = recorder.stop()
+        guard isListening else {
+            // Let go before the microphone had opened, so there is nothing to recognise.
+            // Brushing the key gets no comment. Someone who held it for a second and
+            // more was speaking, and is owed the reason nothing came of it.
+            let waited = ProcessInfo.processInfo.systemUptime - askedAt
+            recorder.finish()
+            state = .ready
+            if waited > 1 {
+                indicator.show(message: "麥克風還沒啟動，沒有錄到", tone: .warning)
+                hideIndicator(after: 2)
+            } else {
+                indicator.hide()
+            }
+            return
+        }
+        isListening = false
+
         // Anything this short is a stray keypress rather than speech.
-        let seconds = Double(samples.count) / AudioRecorder.sampleRate
-        guard seconds > 0.3 else {
+        guard recorder.capturedSeconds > 0.3 else {
+            recorder.finish()
             indicator.hide()
             state = .ready
             return
@@ -584,7 +635,9 @@ final class DictationController {
         // place.
         let target = TextInserter.frontmostApplication
 
-        Task { await self.finish(samples: samples, target: target) }
+        recorder.finish { [weak self] samples in
+            Task { @MainActor in await self?.finish(samples: samples, target: target) }
+        }
     }
 
     private func finish(samples: [Float], target: String?) async {
@@ -615,9 +668,13 @@ final class DictationController {
             lastResult = text
 
             do {
-                try TextInserter.insert(text)
+                let method = try TextInserter.insert(text)
                 history.add(text, at: Date(), reachedCursor: true)
-                remember(recognised: transcript.text, result: result, outcome: .inserted)
+                // A paste is sent and not seen to arrive, so it is not called more than
+                // it is. If nothing appeared, the sentence is in the history.
+                remember(
+                    recognised: transcript.text, result: result,
+                    outcome: method.isVerified ? .inserted : .pasted)
             } catch {
                 history.add(text, at: Date(), reachedCursor: false)
                 // The sentence must not be lost. Insertion fails for reasons a person can act
@@ -643,7 +700,7 @@ final class DictationController {
 
     /// Turns an insertion failure into something the person can act on.
     ///
-    /// The three ways insertion fails need three different responses, and the raw error
+    /// The ways insertion fails need different responses, and the raw error
     /// says so only in English and only in terms of the API. The first case is by far the
     /// most common and the least guessable: macOS keys Accessibility to the signing
     /// identity, an ad-hoc signed build gets a new identity every time it is rebuilt, and so
@@ -703,12 +760,10 @@ final class DictationController {
         switch insertion {
         case .notTrusted:
             return "沒有輔助使用權限。重新建置過的 app 在 macOS 眼中是新的程式，之前授權過的不算，要到「系統設定 → 隱私權與安全性 → 輔助使用」重新勾選。"
-        case .noFocusedElement:
-            return "前景 app 沒有任何欄位有鍵盤焦點。先點一下要輸入的地方再講。"
         case .secureField:
-            return "焦點在密碼欄，或那個欄位不願說明自己是什麼，SayingType 不會往可能是密碼欄的地方打字。"
+            return "現在正在輸入密碼，SayingType 不會往密碼欄打字。"
         case .everyMethodFailed:
-            return "前景 app 既不接受直接寫入也不接受貼上。文字在剪貼簿裡，手動貼上即可。"
+            return "寫不進目前的欄位，也送不出貼上。文字在剪貼簿裡，手動貼上即可。"
         }
     }
 

@@ -22,6 +22,12 @@ import os
 /// and nowhere else. So every recording opens the input afresh (`MicrophoneRun`), and a
 /// recording whose device changes under it is carried on with the new device, keeping what
 /// it already has.
+///
+/// A device also takes its time to open: half a second for a display's microphone, and
+/// nineteen seconds once for headphones. `start` and `stop` wait for it, which suits a
+/// command-line tool. An app that has an indicator to draw uses `begin` and `finish`,
+/// which do the same two things on a queue of the recorder's own and say when they are
+/// done.
 public final class AudioRecorder: @unchecked Sendable {
 
     public enum RecordingError: Error, CustomStringConvertible {
@@ -65,7 +71,7 @@ public final class AudioRecorder: @unchecked Sendable {
     private static let log = Logger(subsystem: "dev.sayingtype.SayingType", category: "audio")
 
     private let open: Opening
-    /// Held to start, stop or replace a run, and to read or write the five that follow.
+    /// Held to start, stop or replace a run, and to read or write the six that follow.
     private let control = NSLock()
     private var run: (any CaptureRun)?
     private var isRunning = false
@@ -75,9 +81,15 @@ public final class AudioRecorder: @unchecked Sendable {
     private var session = 0
     private var changes = 0
     private var droppedBefore = 0
-    private var chosen: String?
     /// Where a change of device is dealt with: never on the thread that announces it.
     private let restarts = DispatchQueue(label: "dev.sayingtype.recorder.restarts")
+    /// Where `begin` and `finish` do their waiting, one after the other.
+    private let commands = DispatchQueue(
+        label: "dev.sayingtype.recorder.commands", qos: .userInteractive)
+
+    /// Its own lock, so that choosing a microphone never waits for one to open.
+    private let choosing = NSLock()
+    private var chosen: String?
 
     private let lock = NSLock()
     private var samples: [Float] = []
@@ -160,14 +172,14 @@ public final class AudioRecorder: @unchecked Sendable {
     /// whatever the system's input is. Takes effect at the next recording.
     public var microphoneUID: String? {
         get {
-            control.lock()
-            defer { control.unlock() }
+            choosing.lock()
+            defer { choosing.unlock() }
             return chosen
         }
         set {
-            control.lock()
+            choosing.lock()
             chosen = newValue
-            control.unlock()
+            choosing.unlock()
         }
     }
 
@@ -246,6 +258,41 @@ public final class AudioRecorder: @unchecked Sendable {
         return captured
     }
 
+    // MARK: - Without waiting
+
+    /// Starts a recording without waiting for the device, and says how it went.
+    ///
+    /// The same as `start`, done elsewhere. `opened` is called on the recorder's own
+    /// queue, when sound is arriving or when the device has refused twice; what was heard
+    /// in between is already being kept. Until then `recentPeak` and `samples(from:)`
+    /// answer at once with nothing, and never wait.
+    ///
+    /// `begin` and `finish` are done in the order they were asked for, however long each
+    /// takes. So a recording that is ended before its device has opened is opened, closed
+    /// at once and has nothing in it, and one begun straight after it waits its turn and
+    /// is not mistaken for the first.
+    public func begin(_ opened: @escaping @Sendable (Result<Void, any Error>) -> Void) {
+        commands.async { [self] in
+            opened(Result { try start() })
+        }
+    }
+
+    /// Stops capture without waiting for the device, and hands over everything recorded.
+    ///
+    /// The same as `stop`, done elsewhere, after whatever `begin` came before it.
+    /// `recorded` is called on the recorder's own queue.
+    public func finish(_ recorded: @escaping @Sendable ([Float]) -> Void = { _ in }) {
+        commands.async { [self] in
+            recorded(stop())
+        }
+    }
+
+    /// Returns once everything asked of `begin` and `finish` so far has been done. For
+    /// tests.
+    func drain() {
+        commands.sync {}
+    }
+
     // MARK: - Runs
 
     /// Opens the input and begins keeping its audio. `control` must be held.
@@ -255,7 +302,7 @@ public final class AudioRecorder: @unchecked Sendable {
         accept(serial)
         do {
             run = try open(
-                chosen,
+                microphoneUID,
                 { [weak self] samples in self?.keep(samples, from: serial) },
                 { [weak self] in self?.inputChanged(under: serial) }
             )

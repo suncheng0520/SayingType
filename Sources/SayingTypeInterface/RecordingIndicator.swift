@@ -11,6 +11,8 @@ struct IndicatorContent: Equatable {
     enum Glyph: Equatable {
         /// The microphone's level over the last few moments, oldest first, each 0 to 1.
         case level([Float])
+        /// The microphone has been asked for and is not listening yet.
+        case opening
         /// Something is being worked out.
         case working
         /// An SF Symbol.
@@ -30,6 +32,10 @@ struct IndicatorContent: Equatable {
     static let glyphWidth: CGFloat = 26
     static let spacing: CGFloat = 10
     static let statusSize: CGFloat = 13
+    /// Room for two lines of words at their size, Han or Latin.
+    static let wordsHeight: CGFloat = 40
+    static let bars = 5
+    static let stillBars = [Float](repeating: 0, count: bars)
 
     init(glyph: Glyph, status: String, words: String? = nil) {
         self.glyph = glyph
@@ -69,11 +75,19 @@ struct IndicatorView: View {
                 Text(words)
                     .font(.system(size: 15))
                     .foregroundStyle(Color.primary)
-                    .lineLimit(2, reservesSpace: true)
+                    .lineLimit(2)
                     // If the estimate of what fits was wrong, lose the beginning and not
                     // the end, which is the part being read.
                     .truncationMode(.head)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    // A height that is stated, and not left to the text. Asked to keep
+                    // room for two lines, text with nothing in it kept 14 points and text
+                    // with one word kept 36, and the panel is sized once, before there
+                    // are any words: so the first word arrived in a panel 22 points too
+                    // short, which pushed the status against the top edge and cut the
+                    // second line of every long sentence in half.
+                    .frame(
+                        maxWidth: .infinity, minHeight: IndicatorContent.wordsHeight,
+                        maxHeight: IndicatorContent.wordsHeight, alignment: .topLeading)
             }
         }
         .padding(.horizontal, IndicatorContent.padding)
@@ -85,6 +99,8 @@ struct IndicatorView: View {
         switch content.glyph {
         case .level(let levels):
             LevelBars(levels: levels)
+        case .opening:
+            LevelBars(levels: IndicatorContent.stillBars, isListening: false)
         case .working:
             ProgressView()
                 .controlSize(.small)
@@ -106,14 +122,19 @@ struct IndicatorView: View {
 
 /// A few bars that move with the voice. An indicator that does not move cannot be told
 /// from a broken microphone, so they also move a little with the room.
+///
+/// Grey and still until the microphone is listening, red from then on. The panel is on
+/// screen before the microphone has opened, and whoever sees it is inclined to start
+/// speaking; the colour is what says "not yet".
 struct LevelBars: View {
     let levels: [Float]
+    var isListening = true
 
     var body: some View {
         HStack(alignment: .center, spacing: 2.5) {
             ForEach(levels.indices, id: \.self) { index in
                 Capsule()
-                    .fill(Color(nsColor: .systemRed))
+                    .fill(isListening ? Color(nsColor: .systemRed) : Color.secondary.opacity(0.6))
                     .frame(width: 3, height: 4 + 16 * CGFloat(levels[index]))
             }
         }
@@ -142,21 +163,32 @@ package final class RecordingIndicator {
     /// because text that overflows is cut, which nobody should have to read around.
     package static let previewColumns = 88
 
-    private static let bars = 5
-
     let panel = FloatingPanel<IndicatorView>(takesClicks: false)
-    private var levels = [Float](repeating: 0, count: RecordingIndicator.bars)
+    private var levels = IndicatorContent.stillBars
     private var content = IndicatorContent(glyph: .working, status: "")
 
     package init() {}
 
-    /// Shows that a recording has begun.
+    /// Shows that the key was understood and the microphone is being opened.
+    ///
+    /// The same size as the listening panel that follows it, so that nothing moves when
+    /// the microphone answers but the bars and the line of status.
+    ///
+    /// - Parameters:
+    ///   - message: what is being waited for, such as "麥克風啟動中…".
+    ///   - previewing: whether the words will be shown as they are said.
+    package func show(opening message: String, previewing: Bool = false) {
+        present(
+            IndicatorContent(glyph: .opening, status: message, words: previewing ? "" : nil))
+    }
+
+    /// Shows that the microphone is listening.
     ///
     /// - Parameters:
     ///   - ending: how to finish, such as "放開右 ⌘ 結束".
     ///   - previewing: whether the words will be shown as they are said.
     package func show(ending: String, previewing: Bool = false) {
-        levels = [Float](repeating: 0, count: Self.bars)
+        levels = IndicatorContent.stillBars
         present(
             IndicatorContent(
                 glyph: .level(levels),

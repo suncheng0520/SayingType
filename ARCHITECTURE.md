@@ -660,6 +660,21 @@ that whoever builds the rest does not rediscover it.
   pasteboard plus Command-V second, with the previous pasteboard contents restored.
   Synthesized keystrokes cannot type CJK reliably, so keystroke synthesis is not an option.
   The first target app is Cursor, so the chain has to work in Electron.
+- **The paste does not wait to be told where the cursor is.** An Electron application
+  builds no accessibility tree until a screen reader asks, so it names no focused element
+  at all, and several native ones name something that is not the field being typed in.
+  Command-V goes where the keyboard goes regardless. What is known about the focused
+  element decides only whether to write first and whether there is a reason to refuse,
+  and the one reason is a password: a field that says it is secure, or the system's secure
+  input being on with no field that says it is ordinary text. `TextInserter.plan`.
+- **A floating panel's shape is a mask image, not a corner radius.** Rounding the layer
+  leaves the window a rectangle to the system, which then draws no shadow inside that
+  rectangle and leaves four unshadowed corners. `NSVisualEffectView.maskImage` on the
+  content view changes the window's own shape. It showed only after a change of size and
+  only on the real screen.
+- **Nothing that waits for a device runs on the main thread.** `AudioRecorder.begin` and
+  `finish` do their waiting on the recorder's own queue, in the order asked. The
+  indicator is shown before the microphone has opened and says so.
 - **The HUD must not take focus.** A recording indicator that activates steals focus from the
   app the user was typing in, and insertion then goes to the wrong place.
 - **TCC grants are tied to the signing identity.** Ad-hoc signing (`-`) produces a new
