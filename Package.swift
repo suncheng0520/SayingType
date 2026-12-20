@@ -59,8 +59,12 @@ let package = Package(
                 .product(name: "MLX", package: "mlx-swift"),
             ]
         ),
-        .executableTarget(
-            name: "SayingTypeCLI",
+        // Every command, as a library, so that two programs can run them: `sayingtype`,
+        // and the app when it is started with `--command`. The second exists because of
+        // the system's recogniser, which macOS lets an app ask for and a bare executable
+        // not; the app runs only the commands that read a file.
+        .target(
+            name: "SayingTypeCommands",
             dependencies: [
                 "SayingTypeCore",
                 "SayingTypePlatform",
@@ -69,6 +73,10 @@ let package = Package(
                 "AppleSpeechEngine",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]
+        ),
+        .executableTarget(
+            name: "SayingTypeCLI",
+            dependencies: ["SayingTypeCommands"]
         ),
         // Microphone, hotkey, permissions and cursor insertion. Separate from the app so
         // that the platform pieces can be exercised from the CLI, where they are far easier
@@ -99,6 +107,7 @@ let package = Package(
             dependencies: [
                 "SayingTypeCore", "SayingTypePlatform", "SayingTypeInterface",
                 "WhisperKitEngine", "AppleSpeechEngine", "Qwen3ASREngine",
+                "SayingTypeCommands",
             ],
             linkerSettings: [.linkedFramework("AppKit")]
         ),

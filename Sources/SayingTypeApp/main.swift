@@ -1,4 +1,5 @@
 import AppKit
+import SayingTypeCommands
 import SayingTypeCore
 import SayingTypeInterface
 import SayingTypePlatform
@@ -343,6 +344,19 @@ enum Configuration {
         }
         return URL(fileURLWithPath: name)
     }
+}
+
+// Started with `--command`, this is not the app: no menu, no key, no microphone. It runs
+// one command that reads a recording and ends. It is here because the system's recogniser
+// answers an application and not a bare executable, so `sayingtype bench` could never
+// score it; `FileCommands` says which commands and why only those.
+if let arguments = FileCommands.arguments(inLaunch: CommandLine.arguments) {
+    Task.detached {
+        await FileCommands.main(arguments)
+        exit(0)
+    }
+    // The system's recogniser answers on the main queue, so the main queue is served.
+    dispatchMain()
 }
 
 let delegate = AppDelegate()

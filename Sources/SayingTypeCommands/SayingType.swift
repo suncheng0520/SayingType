@@ -7,9 +7,11 @@ import SayingTypeCore
 import SayingTypePlatform
 import WhisperKitEngine
 
-@main
-struct SayingType: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(
+/// Every command. `sayingtype` is this and nothing else.
+public struct SayingType: AsyncParsableCommand {
+    public init() {}
+
+    public static let configuration = CommandConfiguration(
         commandName: "sayingtype",
         abstract: "SayingType for Traditional Chinese.",
         discussion: """
@@ -24,27 +26,71 @@ struct SayingType: AsyncParsableCommand {
     )
 }
 
-/// Locates the repository's `dictionary/` and `rules/` directories.
+/// The commands the app runs when it is started with `--command`.
 ///
-/// They live at the top level as user-facing configuration rather than inside a SwiftPM
-/// target, so they are found by walking up from the executable or the working directory.
-/// A packaged app gets them from its bundle instead; see Scripts/make-app.sh.
+/// macOS gives speech recognition to an application that says why it wants it, and kills
+/// a bare executable that asks. So the system's recogniser could be dictated with and
+/// never measured: `bench`, `transcribe` and `live` all refused it. Started this way the
+/// same commands run as the app, with what the app has been granted:
+///
+///     open -n -W --stdout out.txt --stderr err.txt build/SayingType.app \
+///         --args --command bench --models apple-speech
+///
+/// **Only commands that read a file are here, and that is the point of the list.** The
+/// app holds the microphone and Accessibility. A command that listened, started like
+/// this, would lend the app's microphone to whatever program started it; these three are
+/// given recordings their caller already has and can do nothing with the app's grants
+/// but recognise them.
+public struct FileCommands: AsyncParsableCommand {
+    public init() {}
+
+    public static let configuration = CommandConfiguration(
+        commandName: "SayingType --command",
+        abstract: "The commands that read a recording, run as the app.",
+        subcommands: [Transcribe.self, Live.self, Bench.self]
+    )
+
+    /// What starts the app as a command and not as an app.
+    public static let flag = "--command"
+
+    /// The arguments for a command, or nil when the program was started as the app.
+    ///
+    /// The flag has to come first. Anywhere else it is somebody's text, or an argument
+    /// the system added, and the app starts as it always does.
+    public static func arguments(inLaunch launch: [String]) -> [String]? {
+        guard launch.dropFirst().first == flag else { return nil }
+        return Array(launch.dropFirst(2))
+    }
+}
+
+/// Locates the `dictionary/` and `rules/` directories.
+///
+/// They live at the top level of the repository as user-facing configuration rather than
+/// inside a SwiftPM target, so they are found by walking up from the working directory.
+/// A command run as the app is started in no directory to speak of, and finds the copies
+/// in the bundle's Resources; see Scripts/make-app.sh.
 enum Configuration {
     static func directory(named name: String, override: String?) throws -> URL {
         if let override { return URL(fileURLWithPath: override) }
         var candidate = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         for _ in 0..<6 {
             let target = candidate.appendingPathComponent(name)
-            var isDirectory: ObjCBool = false
-            if FileManager.default.fileExists(atPath: target.path, isDirectory: &isDirectory),
-                isDirectory.boolValue
-            {
-                return target
-            }
+            if isDirectory(target) { return target }
             candidate = candidate.deletingLastPathComponent()
+        }
+        if let bundled = Bundle.main.resourceURL?.appendingPathComponent(name),
+            isDirectory(bundled)
+        {
+            return bundled
         }
         throw ValidationError(
             "cannot find a \(name)/ directory above \(FileManager.default.currentDirectoryPath)")
+    }
+
+    private static func isDirectory(_ url: URL) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
+            && isDirectory.boolValue
     }
 }
 
