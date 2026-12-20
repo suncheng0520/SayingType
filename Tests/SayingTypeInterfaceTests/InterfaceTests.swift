@@ -195,14 +195,76 @@ struct ResultContentTests {
         #expect(Outcome.inserted.ending(showingNotices: true) == .notice("輸入成功"))
         #expect(Outcome.pasted.ending(showingNotices: true) == .notice("已貼上"))
         #expect(failed.ending(showingNotices: true) == .panel)
-        #expect(Outcome.nothingHeard(reason: "").ending(showingNotices: true) == .panel)
 
         // With the notices switched off, the one thing still said is that a sentence did
         // not reach the cursor.
         #expect(Outcome.inserted.ending(showingNotices: false) == .nothing)
         #expect(Outcome.pasted.ending(showingNotices: false) == .nothing)
         #expect(failed.ending(showingNotices: false) == .panel)
-        #expect(Outcome.nothingHeard(reason: "").ending(showingNotices: false) == .nothing)
+    }
+
+    @Test("nothing heard is said in a few words, and explained only when the microphone was dead")
+    func nothingHeard() {
+        typealias Outcome = ResultPanel.Outcome
+        let nobodySpoke = Outcome.nothingHeard(reason: "音量正常，但辨識結果是空的。")
+        let deadMicrophone = Outcome.nothingHeard(
+            reason: "幾乎沒有聲音訊號。", microphoneSilent: true)
+        // Whatever the setting: there is no text, and somebody may be waiting for it.
+        for showing in [true, false] {
+            // A key held with nothing said is not a failure, and is not called one.
+            #expect(nobodySpoke.ending(showingNotices: showing) == .remark("沒有聽到內容"))
+            // A microphone that gave nothing has a reason to read and something to do.
+            #expect(deadMicrophone.ending(showingNotices: showing) == .panel)
+        }
+        #expect(nobodySpoke.headline == "沒有聽到內容")
+        #expect(deadMicrophone.detail == "幾乎沒有聲音訊號。")
+        // It stays longer than good news and is gone well inside what a fault gets.
+        #expect(ResultPanel.remarkStay > ResultPanel.noticeStay)
+        #expect(ResultPanel.remarkStay < ResultPanel.stay(for: deadMicrophone))
+    }
+
+    @Test("how loud a recording was says why nothing was heard in it")
+    func silences() {
+        typealias Silence = ResultPanel.Silence
+        // Two seconds at 16 kHz, with one loud sample: the peak is what is looked at.
+        func recording(peak: Float) -> [Float] {
+            var samples = [Float](repeating: 0.0001, count: 32_000)
+            samples[100] = -peak
+            return samples
+        }
+
+        let dead = Silence(samples: recording(peak: 0.0002))
+        #expect(dead.seconds == 2)
+        #expect(dead.peak == 0.0002)
+        #expect(dead.isMicrophoneSilent)
+        #expect(dead.reason.contains("麥克風權限"))
+        #expect(dead.reason.contains("2.0 秒"))
+        #expect(dead.outcome == .nothingHeard(reason: dead.reason, microphoneSilent: true))
+        #expect(dead.outcome.ending(showingNotices: false) == .panel)
+
+        // A quiet room through a working microphone, at the level one was measured at.
+        // The level this used to be judged by, 0.004, was a hair under it.
+        let room = Silence(samples: recording(peak: 0.0043))
+        #expect(!room.isMicrophoneSilent)
+        #expect(room.outcome.ending(showingNotices: true) == .remark("沒有聽到內容"))
+        #expect(Silence(samples: recording(peak: Silence.noSignal)).isMicrophoneSilent == false)
+
+        let faint = Silence(samples: recording(peak: 0.01))
+        #expect(!faint.isMicrophoneSilent)
+        #expect(faint.reason.contains("微弱"))
+        #expect(faint.outcome.ending(showingNotices: true) == .remark("沒有聽到內容"))
+
+        // A room with a person in it who said nothing.
+        let quietRoom = Silence(samples: recording(peak: 0.2))
+        #expect(!quietRoom.isMicrophoneSilent)
+        #expect(quietRoom.reason.contains("音量正常"))
+        #expect(quietRoom.outcome == .nothingHeard(reason: quietRoom.reason))
+        #expect(quietRoom.outcome.ending(showingNotices: true) == .remark("沒有聽到內容"))
+
+        // No recording at all is no signal.
+        let none = Silence(samples: [])
+        #expect(none.seconds == 0)
+        #expect(none.isMicrophoneSilent)
     }
 
     @Test("a file of one's own that was left out is said with the sentence that went in")
@@ -226,9 +288,10 @@ struct ResultContentTests {
         // Not on top of a failure, which has a reason of its own to give.
         let failed = Outcome.copiedBecauseInsertionFailed(reason: "", needsPermission: false)
         #expect(failed.ending(showingNotices: true, filesLeftOut: true) == .panel)
+        // Nor on a sentence that never was: it is still owed to the next one that goes in.
         #expect(
-            Outcome.nothingHeard(reason: "").ending(showingNotices: false, filesLeftOut: true)
-                == .nothing)
+            Outcome.nothingHeard(reason: "").ending(showingNotices: true, filesLeftOut: true)
+                == .remark("沒有聽到內容"))
     }
 
     @Test("the word that a sentence went in is gone within a second and a half")
@@ -395,6 +458,14 @@ struct SnapshotTests {
                     glyph: .symbol("exclamationmark.triangle.fill", .warning), status: words),
                 "12-went-in-file-left-out")
         }
+        // A key held with nothing said.
+        if case .remark(let words) = ResultPanel.Outcome.nothingHeard(reason: "").ending(
+            showingNotices: true)
+        {
+            try indicator(
+                IndicatorContent(glyph: .symbol("info.circle.fill", .plain), status: words),
+                "13-nothing-heard")
+        }
     }
 
     @Test("the result", .enabled(if: SnapshotTests.folder != nil))
@@ -411,7 +482,9 @@ struct SnapshotTests {
             ),
             (
                 "4-nothing-heard", "", "",
-                .nothingHeard(reason: "錄到 2.1 秒，但幾乎沒有聲音訊號（峰值 0.0010）。可能是輸入裝置選錯，或該裝置靜音。")
+                .nothingHeard(
+                    reason: "錄到 2.1 秒，但幾乎沒有聲音訊號（峰值 0.0002）。可能是沒有麥克風權限、輸入裝置選錯，或該裝置靜音。",
+                    microphoneSilent: true)
             ),
         ]
         for (name, written, heard, outcome) in cases {
@@ -451,6 +524,20 @@ struct SnapshotTests {
                         dark: dark),
                     named: "result-\(name)", dark: dark)
             }
+        }
+
+        // And when nothing was heard because the microphone gave no signal: the one
+        // kind of nothing that gets more than a few words in the indicator.
+        let silent = ResultPanel.Silence(samples: [Float](repeating: 0.0002, count: 33_600))
+        let content = ResultContent(
+            id: 1, recognised: "", result: AnnotatedText(raw: ""), outcome: silent.outcome,
+            brief: true)
+        for dark in [true, false] {
+            _ = try draw(
+                onPanel(
+                    ResultView(content: content, actions: ResultActions()), radius: 16,
+                    dark: dark),
+                named: "result-7-microphone-silent", dark: dark)
         }
     }
 

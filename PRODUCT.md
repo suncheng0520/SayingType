@@ -214,7 +214,9 @@ Working today:
   you pause, and only the last piece used to be written.
 - A switch that leaves the full stop off the end of each dictation, for whoever says one
   thought in several holds of the key. Off until you ask.
-- 593 tests in 64 suites pass. Acceptance cases 001 and 002 both pass.
+- Holding the key and saying nothing is answered with 沒有聽到內容, where it was called
+  a failed recognition.
+- 595 tests in 64 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

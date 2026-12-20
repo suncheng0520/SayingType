@@ -1,5 +1,6 @@
 import AppKit
 import SayingTypeCore
+import SayingTypePlatform
 import SwiftUI
 
 /// What the result panel says about one utterance.
@@ -169,7 +170,9 @@ package final class ResultPanel {
         /// Pasted. It was sent to whatever had the keyboard, and not seen to arrive.
         case pasted
         case copiedBecauseInsertionFailed(reason: String, needsPermission: Bool)
-        case nothingHeard(reason: String)
+        /// Nothing was recognised. `microphoneSilent` is the one kind of nothing that is
+        /// a fault: the recording had no signal in it at all.
+        case nothingHeard(reason: String, microphoneSilent: Bool = false)
 
         var headline: String {
             switch self {
@@ -210,6 +213,12 @@ package final class ResultPanel {
         /// and not on top of a failure, which has its own reason to give; whoever asked
         /// goes on owing it until a sentence goes in.
         ///
+        /// Nothing heard is said too, whatever the setting, and in as few words: a key
+        /// held with nothing said is no failure, and whoever did speak wants to know why
+        /// there is no text. It was 辨識失敗 for three seconds, which it was not. Only a
+        /// microphone that gave no signal at all gets the panel, because that one has a
+        /// reason to read and something to do about it.
+        ///
         /// - Parameters:
         ///   - showingNotices: the setting that a person may switch off.
         ///   - filesLeftOut: whether there is such a file to tell them of.
@@ -224,8 +233,8 @@ package final class ResultPanel {
                 return showingNotices ? .notice("已貼上") : .nothing
             case .copiedBecauseInsertionFailed:
                 return .panel
-            case .nothingHeard:
-                return showingNotices ? .panel : .nothing
+            case .nothingHeard(_, let microphoneSilent):
+                return microphoneSilent ? .panel : .remark(headline)
             }
         }
 
@@ -236,8 +245,60 @@ package final class ResultPanel {
             switch self {
             case .inserted, .pasted: ""
             case .copiedBecauseInsertionFailed(let why, _): why
-            case .nothingHeard(let why): why
+            case .nothingHeard(let why, _): why
             }
+        }
+    }
+
+    /// A recording that nothing was recognised in, and what its loudness says about why.
+    ///
+    /// Two unrelated faults both look like "nothing was heard". Either the microphone
+    /// delivered no signal, in which case the loudest sample in the whole recording is
+    /// near zero and the problem is a permission, a muted input or the wrong device; or
+    /// it delivered sound the recogniser made nothing of, which is somebody not having
+    /// spoken, or not loudly enough. Without the level there is no way to tell them
+    /// apart, and they have nothing in common to do about them.
+    package struct Silence: Equatable {
+        package var seconds: Double
+        /// The loudest sample, of a full scale of 1.
+        package var peak: Float
+
+        package init(samples: [Float], sampleRate: Double = AudioRecorder.sampleRate) {
+            seconds = Double(samples.count) / sampleRate
+            peak = samples.reduce(Float(0)) { max($0, abs($1)) }
+        }
+
+        /// The loudest sample of a recording with no signal in it stays under this.
+        ///
+        /// It was 0.004 while it only chose a sentence to explain with. Now it chooses
+        /// between a few words and a panel, and a room with nobody speaking in it is
+        /// hardly louder than that: over 25 recordings from one display's microphone
+        /// the quietest quarter second peaked between 0.0043 and 0.0070. A device that
+        /// is muted, or the wrong one, gives nothing at all.
+        package static let noSignal: Float = 0.001
+
+        /// No signal at all. A room with nobody speaking in it is louder than this.
+        package var isMicrophoneSilent: Bool { peak < Self.noSignal }
+
+        package var reason: String {
+            let duration = String(format: "%.1f", seconds)
+            if isMicrophoneSilent {
+                return
+                    "錄到 \(duration) 秒，但幾乎沒有聲音訊號（峰值 \(String(format: "%.4f", peak))）。"
+                    + "可能是沒有麥克風權限、輸入裝置選錯，或該裝置靜音。"
+            }
+            if peak < 0.03 {
+                return
+                    "錄到 \(duration) 秒，訊號很微弱（峰值 \(String(format: "%.3f", peak))）。"
+                    + "可能離麥克風太遠，或輸入音量太低。"
+            }
+            return
+                "錄到 \(duration) 秒、音量正常（峰值 \(String(format: "%.2f", peak))），"
+                + "但辨識結果是空的。"
+        }
+
+        package var outcome: Outcome {
+            .nothingHeard(reason: reason, microphoneSilent: isMicrophoneSilent)
         }
     }
 
@@ -250,12 +311,19 @@ package final class ResultPanel {
         /// A line in the indicator that stays long enough to read, because it carries
         /// something that needs doing.
         case warning(String)
+        /// A few words in the indicator for what is neither good news nor a fault: said,
+        /// and gone.
+        case remark(String)
         /// The panel, in its short form, with the reason.
         case panel
     }
 
     /// How long the word that a sentence went in stays before it goes.
     package static let noticeStay = 0.8
+
+    /// How long a remark stays. Longer than good news, which is expected and only has
+    /// to be glimpsed; this is not what the person thought would happen.
+    package static let remarkStay = 1.5
 
     /// How long a result stays on screen, in seconds.
     ///

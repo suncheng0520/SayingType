@@ -350,9 +350,38 @@ final class DictationController {
             owesFileWarning = false
             indicator.show(message: words, tone: .warning)
             hideIndicator(after: 5)
+        case .remark(let words):
+            indicator.show(message: words)
+            hideIndicator(after: ResultPanel.remarkStay)
         case .panel:
             indicator.hide()
             results.show(recognised: recognised, result: result, outcome: outcome, brief: true)
+        }
+    }
+
+    /// Says that nothing was heard, and keeps nothing.
+    ///
+    /// Not through `remember`: the last sentence is what somebody asks the menu for when
+    /// a sentence did not arrive, and a key held by accident must not take its place.
+    private func sayNothingWasHeard(in samples: [Float]) {
+        let silence = ResultPanel.Silence(samples: samples)
+        // How long and how loud, for whoever did speak and is told this.
+        Self.log.notice(
+            """
+            nothing was heard in \(String(format: "%.1f", silence.seconds), privacy: .public) s, \
+            peak \(String(format: "%.4f", silence.peak), privacy: .public)
+            """)
+        let outcome = silence.outcome
+        switch outcome.ending(showingNotices: showsResults) {
+        case .panel:
+            indicator.hide()
+            results.show(
+                recognised: "", result: AnnotatedText(raw: ""), outcome: outcome, brief: true)
+        case .remark(let words), .notice(let words), .warning(let words):
+            indicator.show(message: words)
+            hideIndicator(after: ResultPanel.remarkStay)
+        case .nothing:
+            indicator.hide()
         }
     }
 
@@ -885,11 +914,18 @@ final class DictationController {
             let text = result.rendered
 
             guard !text.isEmpty else {
-                remember(
-                    recognised: transcript.text,
-                    result: result,
-                    outcome: .nothingHeard(reason: Self.silenceReason(samples: samples))
-                )
+                if transcript.text.allSatisfy(\.isWhitespace) {
+                    // An engine that answers with nothing, where the others throw.
+                    sayNothingWasHeard(in: samples)
+                } else {
+                    // Something was written and the rules took all of it. That is kept,
+                    // so that what was written can be looked at.
+                    remember(
+                        recognised: transcript.text,
+                        result: result,
+                        outcome: ResultPanel.Silence(samples: samples).outcome
+                    )
+                }
                 return
             }
             lastResult = text
@@ -922,6 +958,11 @@ final class DictationController {
                         needsPermission: Self.isPermissionProblem(error)
                     ))
             }
+        } catch TranscriptionError.emptyResult {
+            // Every engine says it heard nothing by throwing this. It is no failure of
+            // recognition: nobody spoke, or the microphone gave nothing to recognise.
+            state = .ready
+            sayNothingWasHeard(in: samples)
         } catch {
             // The state is still "thinking" until this function has returned, and a
             // notice is not taken away while it is; so it is said to be over first.
@@ -929,40 +970,6 @@ final class DictationController {
             indicator.show(message: "辨識失敗", tone: .warning)
             hideIndicator(after: 3)
         }
-    }
-
-    /// Turns an insertion failure into something the person can act on.
-    ///
-    /// The ways insertion fails need different responses, and the raw error
-    /// says so only in English and only in terms of the API. The first case is by far the
-    /// most common and the least guessable: macOS keys Accessibility to the signing
-    /// identity, an ad-hoc signed build gets a new identity every time it is rebuilt, and so
-    /// a grant given yesterday silently stops applying today with nothing on screen to say
-    /// why.
-    /// Separates the two unrelated faults that both look like "nothing was heard".
-    ///
-    /// Either the microphone delivered no signal, in which case the loudest sample in the
-    /// whole recording is near zero and the problem is a permission, a muted input or the
-    /// wrong device; or it delivered sound the recogniser made nothing of, which is a
-    /// different problem entirely. Without the level there is no way to tell them apart, and
-    /// they have no fix in common.
-    static func silenceReason(samples: [Float]) -> String {
-        let seconds = Double(samples.count) / AudioRecorder.sampleRate
-        let peak = samples.reduce(Float(0)) { max($0, abs($1)) }
-        let duration = String(format: "%.1f", seconds)
-        if peak < 0.004 {
-            return
-                "錄到 \(duration) 秒，但幾乎沒有聲音訊號（峰值 \(String(format: "%.4f", peak))）。"
-                + "可能是沒有麥克風權限、輸入裝置選錯，或該裝置靜音。"
-        }
-        if peak < 0.03 {
-            return
-                "錄到 \(duration) 秒，訊號很微弱（峰值 \(String(format: "%.3f", peak))）。"
-                + "可能離麥克風太遠，或輸入音量太低。"
-        }
-        return
-            "錄到 \(duration) 秒、音量正常（峰值 \(String(format: "%.2f", peak))），"
-            + "但辨識結果是空的。"
     }
 
     /// Why a recording could not begin, in words that say what to do next.
@@ -986,6 +993,14 @@ final class DictationController {
         return false
     }
 
+    /// Turns an insertion failure into something the person can act on.
+    ///
+    /// The ways insertion fails need different responses, and the raw error
+    /// says so only in English and only in terms of the API. The first case is by far the
+    /// most common and the least guessable: macOS keys Accessibility to the signing
+    /// identity, an ad-hoc signed build gets a new identity every time it is rebuilt, and so
+    /// a grant given yesterday silently stops applying today with nothing on screen to say
+    /// why.
     static func reason(for error: Error) -> String {
         guard let insertion = error as? TextInserter.InsertionError else {
             return "\(error)"

@@ -28,7 +28,7 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 379 core tests in
-43 suites, 78 platform tests in 7, 45 interface tests in 6, 78 Qwen3-ASR engine tests in
+43 suites, 78 platform tests in 7, 47 interface tests in 6, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Nine of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -237,6 +237,18 @@ Built and covered by tests:
   screen. The indicator is not hidden in `finish`'s `defer` any more: it hid the notice
   辨識失敗 in the moment it was shown, and nobody ever saw it. Not yet dictated with;
   `docs/measurements.md` section 41
+- Nothing heard is not a failure (2026-12-20, backlog 21b, at the user's word). Every
+  engine says it heard nothing by throwing `TranscriptionError.emptyResult`, and the
+  controller called that 辨識失敗 like any other error. It is caught by itself now and
+  the indicator says 沒有聽到內容 for 1.5 s (`Ending.remark`, `ResultPanel.remarkStay`),
+  whatever the setting. **It is not kept**: 顯示上一句的結果 goes on showing the last
+  sentence there was, and the history has no entry. The panel with a reason is only
+  for a recording with no signal in it at all (`ResultPanel.Silence`), a loudest
+  sample under 0.001: no permission, a muted device or the wrong one. That reason
+  existed before and was never reached. The level was 0.004 and a quiet room through
+  one display's microphone measured 0.0043, so do not raise it without measuring.
+  The log says `nothing was heard in 2.1 s, peak 0.0051`, which is where to look
+  when somebody spoke and was told this. Not yet tried with a key; section 45
 - The history window and teaching a word (2026-12-19, step 8 of the second plan).
   `HistoryWindow` in the interface target, an ordinary window that takes the keyboard,
   opened from the top of the menu's history. Each sentence shows what the dictionary and

@@ -3118,3 +3118,96 @@ mark, a second pass, a person's own files asking and refusing, and the everyday
 sentences with the first acceptance case. Two for the setting: each switch asks for
 its own rule and the pipeline is built again once, and the note says what is left
 alone.
+
+## 45. Nothing said was called a failure
+
+2026-12-20, backlog 21b, at the user's word: 改成「沒有聽到內容」.
+
+### What was wrong
+
+Each engine says it heard nothing by throwing `TranscriptionError.emptyResult`, and
+the controller answered every error alike, with 辨識失敗 in the indicator for three
+seconds. Until section 41 the indicator was hidden in the same moment and nobody saw
+it. Since then a key held by accident, or held while thinking of what to say, was told
+that recognition had failed. It had not: there was nothing to recognise.
+
+That all three engines do throw was run and not assumed. Two generated recordings of
+three seconds, one of noise at the level of a quiet room (peak 0.0071 of full scale)
+and one of zeros:
+
+| | Qwen3-ASR | Whisper large-v3-turbo |
+|---|---|---|
+| noise of a room | `the engine returned no text` | `the engine returned no text` |
+| no signal | `the engine returned no text` | `the engine returned no text` |
+
+The built-in recogniser answered noise alone the same way in section 43.
+
+The controller did have an explanation for a recording with no signal in it, that the
+permission may be missing or the device muted. It was composed only when an engine
+answered with empty text, and no engine does: each throws from inside itself. So a
+microphone that gave nothing was told 辨識失敗 as well, and the explanation was never
+reached.
+
+### What it does now
+
+`emptyResult` is caught by itself. The indicator says 沒有聽到內容 with the plain
+glyph, for 1.5 s (`ResultPanel.remarkStay`), and is gone without rising. It is said
+whatever 輸入完成時顯示提示 is set to, because there is no text and somebody may be
+waiting for it. It is `Ending.remark`, beside the notice and the warning, and
+`Outcome.ending` decides it, so it is tested as a value like the rest.
+
+Nothing is kept of it. 顯示上一句的結果 goes on showing the last sentence there was,
+which is what somebody opens it for, and the history has no entry. Other errors still
+say 辨識失敗 for three seconds.
+
+One kind of nothing is a fault and gets the panel's short form with its reason: a
+recording with no signal in it, from a microphone the app has no permission for, or a
+device that is muted or is the wrong one. Nothing here refuses to record without the
+permission, so that recording arrives as any other does, with nothing in it.
+`ResultPanel.Silence` is the recording's length and loudest sample and says which
+kind it was; the reason it gives is the text the controller used to compose, and is
+now reached.
+
+### The level that counts as no signal
+
+That text was chosen by the loudest sample being under 0.004. It only chose between
+sentences then. Choosing between three words and a panel, it had to be looked at, and
+it was too high. Over the 25 bench recordings, all from one display's microphone:
+
+| peak of the quietest | least | median | most |
+|---|---|---|---|
+| quarter second | 0.0043 | 0.0048 | 0.0070 |
+| half second | 0.0043 | 0.0056 | 0.0377 |
+
+A room with nobody speaking in it was less than a tenth over the level at its
+quietest, so a quieter moment, or a quieter microphone, would have told a person who
+said nothing that their microphone might have no permission. It is 0.001 now
+(`Silence.noSignal`).
+
+With the sound that says when to speak switched on and played through loudspeakers,
+no hold is anywhere near either level: it reaches the microphone at 0.039 to 0.046
+(section 30).
+
+Every time nothing is heard the log says how long and how loud, and no words:
+`nothing was heard in 2.1 s, peak 0.0051`.
+
+### What is not known
+
+- Nobody has held the key and said nothing with this build. The decision and the
+  reason are tested; the controller that acts on them has no tests, and nothing here
+  presses a key.
+- What a muted device gives, and what a microphone without permission gives. Zeros
+  are expected of both and neither was measured: it means muting the microphone of
+  the person at the machine, or taking the permission from their app.
+- A microphone whose quiet room is under 0.001. It would get the panel, with a reason
+  that is wrong for it.
+- Somebody who spoke too quietly, or too far away, gets the same three words as
+  somebody who said nothing. The log has the level; the screen does not.
+
+### Tests
+
+595 in 64 suites, from 593. One for the ending: a few words whatever the setting, the
+panel only for a microphone that gave nothing, and a stay between the notice's and a
+fault's. One for `Silence`: no signal, a quiet room at the level measured, faint,
+ordinary and no recording at all. The file warning is not put on it. Two drawings,
+`13-nothing-heard` and `result-7-microphone-silent`, were looked at.

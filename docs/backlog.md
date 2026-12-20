@@ -327,11 +327,15 @@ whole panel is still shown to whoever asks for the last sentence from the menu.
 `docs/measurements.md` section 41. Open: whether 0.8 s is the right stay, and whether
 the capsule should be as narrow as its word.
 
-**21b. Nothing said is called a failure** `area:app`
-Every engine reports silence by throwing, and the controller answers any error with
+**21b. Nothing said is called a failure** `area:app` **done, not yet tried with a key**
+Every engine reports silence by throwing, and the controller answered any error with
 辨識失敗 in the indicator for three seconds. Until section 41 that notice was hidden in
-the moment it was shown; now a key held by accident says recognition failed. It should
-say nothing was heard, and say why only when the microphone gave no signal at all.
+the moment it was shown; after it a key held by accident said recognition had failed.
+Now it says 沒有聽到內容 for a second and a half, whatever the setting, and the panel
+with the reason is kept for a recording with no signal in it at all. The level that
+counts as no signal went from 0.004 to 0.001, because a quiet room measured 0.0043.
+`docs/measurements.md` section 45. Open: somebody who spoke too quietly to be heard
+gets the same three words as somebody who said nothing, and only the log has the level.
 
 **22. End-to-end in Cursor** `area:app` **needs a human**
 Hold the key, speak, release, corrected Traditional Chinese appears at the cursor. Every

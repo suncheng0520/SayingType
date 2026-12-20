@@ -76,8 +76,9 @@ Built and working today:
   would have shown and when. Section 26.
 - A sentence that went in gets one word, 輸入成功 or 已貼上, which rises and is gone
   inside a second. One that did not reach the cursor says so and why, and is on the
-  clipboard. Every sentence is kept under History in the menu, where choosing one copies
-  it. The history is in memory only and ends when the app quits. Section 41.
+  clipboard. A key held with nothing said gets 沒有聽到內容 and is not called a failure.
+  Every sentence is kept under History in the menu, where choosing one copies
+  it. The history is in memory only and ends when the app quits. Sections 41 and 45.
 - A history window lists every sentence since the app was opened with what the dictionary
   and the rules changed in it. When a word came out wrong you say there what it should
   have been, see what the sentence would become, and it is right from the next sentence
@@ -86,7 +87,7 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 593 tests in 64 suites pass. Five run only where the Qwen3-ASR model is installed, and
+- 595 tests in 64 suites pass. Five run only where the Qwen3-ASR model is installed, and
   ten that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.
