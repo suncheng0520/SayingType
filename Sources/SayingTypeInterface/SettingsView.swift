@@ -123,6 +123,9 @@ struct SettingsView: View {
             Toggle("去掉停頓時的「嗯」", isOn: $settings.dropsHesitations)
                 .disabled(!settings.mode.usesDictionary)
             note(Self.hesitationNote(on: settings.dropsHesitations, mode: settings.mode))
+            Toggle("句尾不加句號", isOn: $settings.dropsFinalFullStop)
+                .disabled(!settings.mode.usesDictionary)
+            note(Self.fullStopNote(on: settings.dropsFinalFullStop, mode: settings.mode))
         } header: {
             Text("辨識")
         } footer: {
@@ -237,6 +240,16 @@ struct SettingsView: View {
                 + "句子裡面的不動，整句只有「嗯」時照樣打出來。去掉了什麼，歷史記錄視窗看得到。"
             : "想事情時發出的聲音，有時會被聽成「嗯，」或「哦。」打出來。"
                 + "打開後，自成一小句的這類字不會打出來。"
+    }
+
+    /// What the full stop switch does, and what it leaves alone.
+    static func fullStopNote(on: Bool, mode: Mode) -> String {
+        guard mode.usesDictionary else { return "「原樣」不套用規則，這個選項不會作用。" }
+        return on
+            ? "每次聽寫最後的句號不會打出來，例如「我覺得可以。」會打成「我覺得可以」。"
+                + "中間的句號、問號和驚嘆號都留著。"
+            : "有些引擎每次放開按鍵都會補上句號，一段話分幾次講就成了好幾句。"
+                + "打開後，最後那個句號不會打出來。"
     }
 
     private func note(_ text: String, warning: Bool = false) -> some View {

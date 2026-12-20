@@ -37,7 +37,8 @@ public struct ChangeSummary: Sendable, Equatable {
     public enum Routine: String, Sendable, CaseIterable {
         /// Simplified characters written as Traditional.
         case script
-        /// Half-width marks made full-width.
+        /// Half-width marks made full-width, and the full stop left off the end where
+        /// that was asked for.
         case punctuation
         /// Spaces added or taken out.
         case spacing

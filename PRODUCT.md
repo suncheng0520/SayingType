@@ -212,7 +212,9 @@ Working today:
   fault in it is left out and named and does not stop dictation.
 - The built-in recogniser keeps a whole dictation. It answers in pieces, divided where
   you pause, and only the last piece used to be written.
-- 583 tests in 63 suites pass. Acceptance cases 001 and 002 both pass.
+- A switch that leaves the full stop off the end of each dictation, for whoever says one
+  thought in several holds of the key. Off until you ask.
+- 593 tests in 64 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

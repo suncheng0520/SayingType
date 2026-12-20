@@ -3038,3 +3038,83 @@ quarter second of overlap still a new piece, no comma after a mark, an empty pie
 nothing heard, pieces without times, the words' times kept in order, a language written
 with spaces, and the mark for a pause in three languages. The recogniser itself is in
 none of them.
+
+---
+
+## 44. A full stop at the end of every hold
+
+2026-12-20, the same morning as section 43, and what it led to. The built-in recogniser
+never writes a full stop; Qwen3-ASR and Whisper close whatever they are given with one.
+Said in one hold of the key, that is right. But this person's log has seven holds in
+two and a half minutes into one text field: a message is said a piece at a time, each
+piece ends in a full stop, and a piece let go of in the middle of a sentence ends in a
+full stop the sentence had not got to. Offered a rule that leaves it off, they said to
+build it. They have not said that this is what they meant by sentences breaking badly;
+it is the part of it that could be found without hearing them speak.
+
+### The rule
+
+`punctuation.final-full-stop` in `rules/default.yaml`, with `enabled: false`: it is a
+preference, and the first acceptance case ends in a full stop that must stay there for
+whoever has not asked. It is switched on as the hesitation rule is (section 40): the
+setting 句尾不加句號, `--enable-rule punctuation.final-full-stop`, or `enable:` in a
+rule file of one's own, whose `disable:` still has the last word.
+
+It leaves off one full-width full stop standing at the very end, and that is all:
+
+| heard | typed |
+|---|---|
+| 今天很好。明天也是。 | 今天很好。明天也是 |
+| 我覺得可以. | 我覺得可以 |
+| 你明天會來嗎？ | 你明天會來嗎？ |
+| 然後。。。 | 然後。。。 |
+| 他說「好。」 | 他說「好。」 |
+| I think so. | I think so. |
+| 。 | 。 |
+
+Full stops inside stay, being where sentences ended. A question mark and an
+exclamation mark say something a full stop does not. A run of full stops or an
+ellipsis was meant. An English sentence keeps its period, which may belong to its last
+word. Text that is only a full stop is left, by `unlessWholeText`, or nothing would be
+typed. It runs after `punctuation.period`, so a half-width full stop is seen for what
+it is, and after the hesitation rule, so 好，嗯。 with both asked for is 好.
+
+What it takes is kept as a removal (section 40), so `--explain` prints
+`。 -> (removed)` and `original` is still what was heard. In the history window it is
+counted with the other marks and not listed: it is a mark and not a word, and listing
+it on every sentence would bury what was decided about the sentence.
+
+### Measured
+
+Qwen3-ASR over the 25 recordings, then the text pipeline with this person's own
+dictionary and rules, with the rule off and on:
+
+| | ending in a full stop | the same but for that full stop |
+|---|---|---|
+| as typed today | 24 of 25 | |
+| with the rule | 0 of 25 | 25 of 25 |
+
+The 226 everyday sentences of section 33 through the rule alone: each that ends in one
+full stop loses it and no other character changes, which is a test.
+
+### What is not known
+
+- Nobody has dictated with it on. The person's switch is off, as it is for everybody.
+  Their app was set to Qwen3-ASR again by the end of the morning, which is the engine
+  the rule is for; with the built-in recogniser it has nothing to do.
+- Whether this is what they meant. If a break in their speech is a full stop in the
+  middle of one hold, at a pause to think, this rule does not touch it and nothing
+  here has measured it: Qwen3-ASR put no full stop at a silence inserted into a
+  sentence that was read (section 34), which is not the same as a person hesitating.
+- With it on, pieces said in separate holds meet with no mark between them at all,
+  which is what the built-in recogniser gives too. Whether that reads well is theirs
+  to say.
+
+### Tests
+
+593 in 64 suites, from 583 in 63. Eight for the rule: off until asked for, left off in
+eight shapes, kept in fourteen, with the hesitation rule, on record and counted as a
+mark, a second pass, a person's own files asking and refusing, and the everyday
+sentences with the first acceptance case. Two for the setting: each switch asks for
+its own rule and the pipeline is built again once, and the note says what is left
+alone.

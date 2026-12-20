@@ -2,7 +2,8 @@
 #
 # Every rule here corrects the FORM of what was recognised. None of them changes which words
 # the user chose; that belongs to the dictionary layer or to nothing at all. The one
-# exception is marked, and is off until somebody asks for it.
+# exception is marked, and is off until somebody asks for it. One more is off for another
+# reason: it is a preference, and it is marked too.
 #
 # Recognition really does return mixed punctuation widths: a measured run produced
 # "數義,我覺得卡妙對荒謬的處理,跟異鄉人有點不同。" with half-width commas beside a
@@ -93,6 +94,31 @@ rules:
     replace: ""
     when:
       unlessWholeText: "[嗯呃哦喔欸誒，、。！？…\\s]*"
+
+  # OFF UNLESS ASKED FOR. Not because it takes out a word, as the rule above does, but
+  # because it is a preference.
+  #
+  # Qwen3-ASR and Whisper close whatever they are given with a full stop. Said in one hold
+  # of the key, that is right. A thought said in three holds comes out as three sentences,
+  # and a hold let go in the middle of a sentence ends in a full stop the sentence had not
+  # got to. The system's recogniser writes none at all, and the person who dictated with
+  # both found its text broke less badly (docs/measurements.md sections 43 and 44).
+  #
+  # This leaves the full stop off the end of what was said, and nothing else. Full stops
+  # inside stay. So do ？ and ！, which say something a full stop does not, and a run of
+  # full stops or an ellipsis, which somebody meant. An English sentence keeps its period,
+  # which may belong to its last word: etc., v1.2. And text that is only a full stop is
+  # left as it is.
+  #
+  # It comes after the rule above, so that 好，嗯。 loses its hum and then its full stop,
+  # and after punctuation.period, so that a half-width one is seen for what it is.
+  - id: punctuation.final-full-stop
+    description: "the full stop at the very end is left off"
+    enabled: false
+    match: { regex: "(?<![。．.…])。(?=\\s*$)" }
+    replace: ""
+    when:
+      unlessWholeText: "[。\\s]*"
 
   # English inside Chinese is set off by a space on each side. The engines do not agree
   # about this: one writes "我在 university 上課" and the other "我在university上課", and

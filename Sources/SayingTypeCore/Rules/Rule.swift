@@ -156,6 +156,11 @@ extension Rule {
     /// The shipped rule that drops a clause made only of a hesitation sound. It is off
     /// until somebody asks for it, because it removes something that was said.
     public static let hesitationClause = "fillers.hesitation-clause"
+
+    /// The shipped rule that leaves the full stop off the end of what was said. Off until
+    /// somebody asks for it, because it is a preference: an engine that ends every hold
+    /// of the key with a full stop makes three sentences of a thought said in three holds.
+    public static let finalFullStop = "punctuation.final-full-stop"
 }
 
 /// One `rules/*.yaml` file.

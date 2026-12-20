@@ -44,6 +44,8 @@ struct AppSettingsTests {
         #expect(fresh.opensMicrophoneEarly)
         // The one correction that removes something that was said waits to be asked for.
         #expect(!fresh.dropsHesitations)
+        // And the full stop at the end is a preference nobody has stated yet.
+        #expect(!fresh.dropsFinalFullStop)
         #expect(fresh.enabledRules.isEmpty)
     }
 
@@ -61,6 +63,7 @@ struct AppSettingsTests {
         before.playsStartCue = false
         before.opensMicrophoneEarly = false
         before.dropsHesitations = true
+        before.dropsFinalFullStop = true
         before.chooseMicrophone(
             InputDevice(deviceID: 7, uid: "a-microphone", name: "A Microphone", transport: .usb))
 
@@ -74,7 +77,8 @@ struct AppSettingsTests {
         #expect(!after.playsStartCue)
         #expect(!after.opensMicrophoneEarly)
         #expect(after.dropsHesitations)
-        #expect(after.enabledRules == [Rule.hesitationClause])
+        #expect(after.dropsFinalFullStop)
+        #expect(after.enabledRules == [Rule.hesitationClause, Rule.finalFullStop])
         #expect(after.microphoneUID == "a-microphone")
         #expect(after.microphoneName == "A Microphone")
     }
@@ -147,6 +151,38 @@ struct AppSettingsTests {
         changing.dropsHesitations = true
 
         #expect(heard == [.model, .mode, .profile, .microphone, .display, .rules])
+    }
+
+    @Test("each rule that waits to be asked for is asked for by its own switch")
+    func rulesAskedFor() {
+        let defaults = scratchDefaults()
+        let changing = settings(defaults)
+        var heard: [AppSettings.Change] = []
+        changing.onChange = { heard.append($0) }
+
+        changing.dropsFinalFullStop = true
+        changing.dropsFinalFullStop = true
+        #expect(changing.enabledRules == [Rule.finalFullStop])
+        // The pipeline is built again, once, and nothing else is.
+        #expect(heard == [.rules])
+
+        changing.dropsHesitations = true
+        #expect(changing.enabledRules == [Rule.hesitationClause, Rule.finalFullStop])
+        changing.dropsFinalFullStop = false
+        #expect(changing.enabledRules == [Rule.hesitationClause])
+        #expect(heard == [.rules, .rules, .rules])
+    }
+
+    @Test("the full stop switch says what it leaves alone, and that it does nothing in Raw")
+    func fullStopNote() {
+        let off = SettingsView.fullStopNote(on: false, mode: .correct)
+        let on = SettingsView.fullStopNote(on: true, mode: .correct)
+        #expect(off != on)
+        #expect(on.contains("問號"))
+        #expect(SettingsView.fullStopNote(on: true, mode: .raw).contains("原樣"))
+        #expect(
+            SettingsView.fullStopNote(on: true, mode: .raw)
+                == SettingsView.fullStopNote(on: false, mode: .raw))
     }
 
     @Test("the hesitation switch says what it does, and that it does nothing in Raw")

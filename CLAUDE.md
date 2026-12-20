@@ -27,8 +27,8 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-20)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 371 core tests in
-42 suites, 78 platform tests in 7, 43 interface tests in 6, 78 Qwen3-ASR engine tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 379 core tests in
+43 suites, 78 platform tests in 7, 45 interface tests in 6, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Nine of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -124,6 +124,20 @@ Built and covered by tests:
   sentences beginning 哦， went from 23 to none and the error from 20.4% to 15.8%,
   with the recordings as made untouched. Nobody has dictated with it on;
   `docs/measurements.md` section 40
+- The full stop at the end of a hold (2026-12-20, backlog 18h, built at the user's
+  word). Qwen3-ASR and Whisper close whatever they are given with a full stop, so a
+  thought said in three holds of the key is three sentences; the built-in recogniser
+  writes none. `punctuation.final-full-stop` leaves off one full-width full stop at
+  the very end and nothing else: full stops inside, ？ and ！, a run of full stops, an
+  ellipsis and an English period all stay, and text that is only a full stop is left.
+  **It ships `enabled: false` because it is a preference**, and is asked for as the
+  hesitation rule is: the setting 句尾不加句號 (`AppSettings.dropsFinalFullStop`),
+  `--enable-rule`, or `enable:`. Its identifier begins `punctuation.`, so the history
+  window counts it with the other marks and does not list it. Of 25 recordings through
+  Qwen3-ASR, 24 ended in a full stop and none does with the rule, nothing else
+  changed. **It does not touch a full stop at a pause inside one hold**, and whether
+  that is the break the user sees has not been answered. Nobody has dictated with it
+  on; `docs/measurements.md` section 44
 - `Pipeline`, script then dictionary then rules, with modes raw/correct/polish
 - `TranscriptionEngine` and `WhisperKitEngine`. The engine itself has no tests, because it
   cannot run without a model; what it decides is in `docs/measurements.md` section 24. Its
@@ -391,6 +405,7 @@ swift run sayingtype import-vocabulary --terms a.yaml --corrections b.yaml   # p
 swift run sayingtype teach --dry-run --try "一句話" 寫錯的 應該是             # teach a word; without --dry-run it is kept
 swift run sayingtype correct --no-user-dictionary --no-user-rules "text"     # shipped files only
 swift run sayingtype correct --enable-rule fillers.hesitation-clause --explain "嗯，text"   # a rule that waits to be asked for
+swift run sayingtype correct --enable-rule punctuation.final-full-stop "text。"             # and the other one
 swift run sayingtype bench-record                           # record yourself reading sentences
 swift run sayingtype bench --details                        # compare engines on those recordings
 ./Scripts/as-app.sh bench --models apple-speech,qwen3-asr   # the same as the app, which the built-in engine needs

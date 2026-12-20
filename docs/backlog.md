@@ -262,12 +262,16 @@ mended from the attempt that heard past the cut (18g); the final text has no suc
 attempt to ask. It would need the pieces to overlap. No dictation that long has been
 made yet. Section 34.
 
-**18h. A full stop at the end of every hold** `area:rules` `kind:decision`
+**18h. A full stop at the end of every hold** `area:rules` **done as a rule to ask for, not yet dictated with**
 Qwen3-ASR and Whisper close whatever they are given with a full stop, so a thought said
 in three holds of the key is three sentences. The built-in recogniser writes no full stop
 at all, and the person using the app found its text broke less badly for it (section
-43). A rule could take the last full stop off a dictation, off until asked for as the
-hesitation rule is. Whether that is what they meant has been asked and not answered.
+43). `punctuation.final-full-stop` leaves the last full stop off a dictation and nothing
+else, off until asked for as the hesitation rule is: the setting 句尾不加句號,
+`--enable-rule`, or `enable:`. Of 25 recordings through Qwen3-ASR, 24 ended in one and
+none does with the rule, with no other character changed. Built at the person's word;
+whether a full stop at the end of a hold is what they meant by a bad break has not been
+answered, and a full stop at a pause inside a hold is not touched. Section 44.
 
 **18i. The audio system took twelve seconds to answer, twice** `area:app`
 `the audio system answered in 12605 ms` and `12125 ms` in the log, both at a launch

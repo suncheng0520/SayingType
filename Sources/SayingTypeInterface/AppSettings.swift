@@ -142,9 +142,21 @@ package final class AppSettings {
         }
     }
 
+    /// Whether the full stop at the end of what was said is left off. Off until somebody
+    /// asks: it is a preference, for a person who says one thought in several holds of
+    /// the key and does not want a sentence ended at each.
+    package var dropsFinalFullStop: Bool {
+        didSet {
+            guard dropsFinalFullStop != oldValue else { return }
+            defaults.set(dropsFinalFullStop, forKey: Key.dropsFinalFullStop)
+            onChange?(.rules)
+        }
+    }
+
     /// The shipped rules that are off until asked for, and have been asked for here.
     package var enabledRules: [String] {
-        dropsHesitations ? [Rule.hesitationClause] : []
+        (dropsHesitations ? [Rule.hesitationClause] : [])
+            + (dropsFinalFullStop ? [Rule.finalFullStop] : [])
     }
 
     private enum Key {
@@ -158,6 +170,7 @@ package final class AppSettings {
         static let playsStartCue = "cue.start"
         static let opensMicrophoneEarly = "microphone.early"
         static let dropsHesitations = "rules.hesitations.drop"
+        static let dropsFinalFullStop = "rules.fullstop.drop"
     }
 
     /// - Parameters:
@@ -186,6 +199,8 @@ package final class AppSettings {
         opensMicrophoneEarly =
             defaults.object(forKey: Key.opensMicrophoneEarly) as? Bool ?? true
         dropsHesitations = defaults.object(forKey: Key.dropsHesitations) as? Bool ?? false
+        dropsFinalFullStop =
+            defaults.object(forKey: Key.dropsFinalFullStop) as? Bool ?? false
     }
 
     /// Names the microphone to record from, or nil to follow the system's input.

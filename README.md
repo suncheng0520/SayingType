@@ -86,7 +86,7 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 583 tests in 63 suites pass. Five run only where the Qwen3-ASR model is installed, and
+- 593 tests in 64 suites pass. Five run only where the Qwen3-ASR model is installed, and
   ten that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.
@@ -216,6 +216,12 @@ sometimes written down as `嗯，` or `哦。`; with the rule on, a clause that 
 but such a sound is left out, and `嗯。` said alone is kept. It is off until you ask,
 here or with 去掉停頓時的「嗯」 in the settings, because `喔喔喔，我懂了` would lose its
 `喔喔喔` too. The history window shows each one it left out.
+
+One more shipped rule waits to be asked for, `punctuation.final-full-stop`, or 句尾不加句號
+in the settings. Two of the engines end whatever they are given with a full stop, so a
+thought said in three holds of the key comes out as three sentences. With the rule on,
+the full stop at the very end of each dictation is left off; full stops inside, question
+marks and exclamation marks stay.
 
 Only 在 is edited, so the rule works even where 明天 is a dictionary term.
 
