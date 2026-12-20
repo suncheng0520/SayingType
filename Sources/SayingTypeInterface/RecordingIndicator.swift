@@ -58,15 +58,36 @@ struct IndicatorContent: Equatable {
 
 struct IndicatorView: View {
     let content: IndicatorContent
+    /// How much shows through the panel behind this, which is how much the words need
+    /// something of their own to stand out against.
+    var transparency: Double = 0
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        if transparency > 0 {
+            // The colour of the panel that is no longer all there, close round every
+            // letter.
+            let edge = (scheme == .dark ? Color.black : Color.white).opacity(0.35 + transparency)
+            lines
+                .shadow(color: edge, radius: 1)
+                .shadow(color: edge, radius: 3)
+        } else {
+            lines
+        }
+    }
+
+    private var lines: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .center, spacing: IndicatorContent.spacing) {
                 glyph
                     .frame(width: IndicatorContent.glyphWidth, height: 20)
                 Text(content.status)
                     .font(.system(size: IndicatorContent.statusSize, weight: .medium))
-                    .foregroundStyle(content.words == nil ? Color.primary : Color.secondary)
+                    // Second to the words when there are any, unless it has a page showing
+                    // through behind it, where grey cannot be read.
+                    .foregroundStyle(
+                        content.words == nil || transparency > 0 ? Color.primary : Color.secondary
+                    )
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -147,7 +168,9 @@ struct LevelBars: View {
 /// It has two widths. The narrow one is a line of status beside the level. The wide one
 /// adds two lines for the text so far, and keeps that room from the first moment of a
 /// recording, before there are any words, so the panel does not jump when they arrive.
-/// It never takes focus and never takes a click; see `FloatingPanel`.
+/// It never takes focus; see `FloatingPanel`. It can be dragged out of the way, and what
+/// is behind it shows through as much as a person has asked for. The price of the first is
+/// that a click on it no longer reaches what is underneath.
 @MainActor
 package final class RecordingIndicator {
 
@@ -163,11 +186,37 @@ package final class RecordingIndicator {
     /// because text that overflows is cut, which nobody should have to read around.
     package static let previewColumns = 88
 
-    let panel = FloatingPanel<IndicatorView>(takesClicks: false)
+    let panel = FloatingPanel<IndicatorView>(takesClicks: false, isMovable: true)
     private var levels = IndicatorContent.stillBars
     private var content = IndicatorContent(glyph: .working, status: "")
 
     package init() {}
+
+    /// Called when a person has dragged it somewhere and let go.
+    package var onMoved: ((PanelPlace) -> Void)? {
+        get { panel.onMoved }
+        set { panel.onMoved = newValue }
+    }
+
+    /// Whether a person has hold of it at this moment, which is no time to take it away.
+    package var isHeld: Bool { panel.isHeld }
+
+    /// Whether a press at this point of the screen is taken by the indicator, and so
+    /// reaches nothing underneath it.
+    package func takesPress(at point: NSPoint) -> Bool {
+        panel.isVisible && panel.frame?.contains(point) == true
+    }
+
+    /// How it is to look and where it is to be, from now on and at once if it is showing.
+    ///
+    /// - Parameters:
+    ///   - transparency: how much of what is behind it shows through, from 0 for none.
+    ///   - place: where a person has put it, or nil for where it stands by itself.
+    package func arrange(transparency: Double, place: PanelPlace?) {
+        panel.transparency = transparency
+        panel.place = place
+        if panel.isVisible { panel.redraw(view) }
+    }
 
     /// Shows that the key was understood and the microphone is being opened.
     ///
@@ -201,7 +250,7 @@ package final class RecordingIndicator {
         levels.removeFirst()
         levels.append(Self.height(ofPeak: peak))
         content.glyph = .level(levels)
-        panel.redraw(IndicatorView(content: content))
+        panel.redraw(view)
     }
 
     /// How tall a bar is for a peak amplitude, from 0 to 1.
@@ -217,7 +266,7 @@ package final class RecordingIndicator {
     package func update(preview text: String) {
         guard content.words != nil, panel.isVisible else { return }
         content.words = text
-        panel.redraw(IndicatorView(content: content))
+        panel.redraw(view)
     }
 
     /// Changes the line of status and nothing else, so the words stay where they are.
@@ -258,6 +307,10 @@ package final class RecordingIndicator {
 
     private func present(_ next: IndicatorContent) {
         content = next
-        panel.show(IndicatorView(content: next), cornerRadius: next.cornerRadius)
+        panel.show(view, cornerRadius: next.cornerRadius)
+    }
+
+    private var view: IndicatorView {
+        IndicatorView(content: content, transparency: 1 - panel.backgroundOpacity)
     }
 }

@@ -95,6 +95,27 @@ struct ModifierHoldPolicyTests {
         #expect(policy.otherInput() == .ignore)
     }
 
+    @Test("A click during a hold is a shortcut, unless it takes hold of the indicator")
+    func clickOnTheIndicator() {
+        var policy = ModifierHoldPolicy()
+        _ = policy.modifierDown(at: 0, alone: true)
+        // The last notice may still be there to take hold of before this hold is one.
+        #expect(policy.mouseDown(onIndicator: true) == .ignore)
+        #expect(tick(&policy, from: 0.05, to: 0.6) == [.start])
+        // Dragged while dictating, and the sentence ends as any other does.
+        #expect(policy.mouseDown(onIndicator: true) == .ignore)
+        #expect(policy.isRecording)
+        #expect(tick(&policy, from: 0.65, to: 2.0).isEmpty)
+        #expect(policy.modifierUp(at: 2.0) == .stop)
+
+        // Anywhere else it is a Command-click, before the threshold and after it.
+        _ = policy.modifierDown(at: 5, alone: true)
+        #expect(policy.mouseDown(onIndicator: false) == .abandon)
+        _ = policy.modifierDown(at: 10, alone: true)
+        #expect(tick(&policy, from: 10.05, to: 10.6) == [.start])
+        #expect(policy.mouseDown(onIndicator: false) == .cancel)
+    }
+
     @Test("Ordinary typing with the key up is ignored")
     func typingWhileIdle() {
         var policy = ModifierHoldPolicy()

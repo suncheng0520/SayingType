@@ -339,6 +339,15 @@ counts as no signal went from 0.004 to 0.001, because a quiet room measured 0.00
 `docs/measurements.md` section 45. Open: somebody who spoke too quietly to be heard
 gets the same three words as somebody who said nothing, and only the log has the level.
 
+**21c. An indicator to see through and to move** `area:app` **done, not yet dragged by a person**
+Asked for on 2026-12-20: translucent, and not fixed in one place. It is dragged with the
+mouse and stays where it was put, as a share of the screen, and a slider in the settings
+says how much shows through its background, the words staying as they are. Buttons show it,
+to be moved, and put it back. Dragging it while dictating does not end the sentence.
+`docs/measurements.md` section 47. Open: a click that lands on it no longer
+reaches what is underneath, and whether 30% is the right amount to begin with. Not asked
+for and not built: not showing it at all.
+
 **22. End-to-end in Cursor** `area:app` **needs a human**
 Hold the key, speak, release, corrected Traditional Chinese appears at the cursor. Every
 piece is written and the app runs, but the path has never been exercised against real

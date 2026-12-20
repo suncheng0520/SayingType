@@ -32,7 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     private lazy var dictation = DictationController(settings: settings)
     private lazy var settingsWindow = SettingsWindow(
-        settings: settings, status: dictation.status)
+        settings: settings, status: dictation.status,
+        showIndicator: { [weak self] in self?.dictation.showIndicatorSample() })
     private lazy var historyWindow = HistoryWindow(model: dictation.historyModel)
 
     func applicationDidFinishLaunching(_ notification: Notification) {

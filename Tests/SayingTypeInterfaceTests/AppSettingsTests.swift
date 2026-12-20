@@ -49,6 +49,8 @@ struct AppSettingsTests {
         // And the full stop at the end is a preference nobody has stated yet.
         #expect(!fresh.dropsFinalFullStop)
         #expect(fresh.enabledRules.isEmpty)
+        #expect(fresh.indicatorTransparency == AppSettings.usualTransparency)
+        #expect(fresh.indicatorPlace == nil)
     }
 
     @Test("every setting survives a relaunch")
@@ -66,6 +68,8 @@ struct AppSettingsTests {
         before.opensMicrophoneEarly = false
         before.dropsHesitations = true
         before.dropsFinalFullStop = true
+        before.indicatorTransparency = 0.55
+        before.indicatorPlace = PanelPlace(x: 0.9, y: 0.25)
         before.chooseMicrophone(
             InputDevice(deviceID: 7, uid: "a-microphone", name: "A Microphone", transport: .usb))
 
@@ -81,8 +85,40 @@ struct AppSettingsTests {
         #expect(after.dropsHesitations)
         #expect(after.dropsFinalFullStop)
         #expect(after.enabledRules == [Rule.hesitationClause, Rule.finalFullStop])
+        #expect(after.indicatorTransparency == 0.55)
+        #expect(after.indicatorPlace == PanelPlace(x: 0.9, y: 0.25))
         #expect(after.microphoneUID == "a-microphone")
         #expect(after.microphoneName == "A Microphone")
+    }
+
+    @Test("the indicator is put back by forgetting where it was, and each change is said once")
+    func indicatorPutBack() {
+        let defaults = scratchDefaults()
+        let changing = settings(defaults)
+        var heard: [AppSettings.Change] = []
+        changing.onChange = { heard.append($0) }
+
+        changing.indicatorTransparency = 0.5
+        changing.indicatorTransparency = 0.5
+        changing.indicatorPlace = PanelPlace(x: 0.1, y: 0.1)
+        changing.indicatorPlace = PanelPlace(x: 0.1, y: 0.1)
+        changing.indicatorPlace = nil
+        #expect(heard == [.indicatorTransparency, .indicatorPlace, .indicatorPlace])
+        #expect(settings(defaults).indicatorPlace == nil)
+        #expect(defaults.object(forKey: "indicator.place") == nil)
+    }
+
+    @Test("a stored look that would hide the indicator, or makes no sense, is not used")
+    func unusableIndicator() {
+        let defaults = scratchDefaults()
+        defaults.set(1.0, forKey: "indicator.transparency")
+        defaults.set([0.5], forKey: "indicator.place")
+        #expect(settings(defaults).indicatorTransparency == AppSettings.usualTransparency)
+        #expect(settings(defaults).indicatorPlace == nil)
+        defaults.set("half", forKey: "indicator.transparency")
+        defaults.set(["left", "bottom"], forKey: "indicator.place")
+        #expect(settings(defaults).indicatorTransparency == AppSettings.usualTransparency)
+        #expect(settings(defaults).indicatorPlace == nil)
     }
 
     @Test("a stored model that is no longer offered gives way to the default")

@@ -13,7 +13,8 @@ import CoreGraphics
 /// callback here cannot hold up the keyboard for the rest of the system the way an active
 /// tap can. It is asked for four kinds of event and uses them for one bit each: modifier
 /// changes say whether right Command is down, and key-downs and mouse-downs say only that
-/// something else happened during the hold. The key code of a key-down is never read.
+/// something else happened during the hold. The key code of a key-down is never read. Where
+/// a mouse-down fell is, and only to ask whether it was on the app's own indicator.
 ///
 /// Two limits, both the system's. The tap needs Accessibility, which the app already needs
 /// to insert text, so this asks for nothing new. And while Secure Input is on, as it is in a
@@ -62,6 +63,10 @@ public final class ModifierHoldMonitor {
     private var ticker: Timer?
     private var policy: ModifierHoldPolicy
 
+    /// Whether a press at this point, in AppKit's coordinates, lands on the app's own
+    /// indicator, which makes it a person moving that and not a shortcut.
+    public var isOnIndicator: (@MainActor (CGPoint) -> Bool)?
+
     private var onPrepare: (@MainActor () -> Void)?
     private var onAbandon: (@MainActor () -> Void)?
     private var onStart: (@MainActor () -> Bool)?
@@ -89,7 +94,8 @@ public final class ModifierHoldMonitor {
     ///     begin, so the rest of this press is ignored.
     ///   - onStop: the key was released after a recording began.
     ///   - onCancel: another key or a click arrived during the recording, so it was a
-    ///     shortcut after all and what was captured should be thrown away.
+    ///     shortcut after all and what was captured should be thrown away. Not for a click
+    ///     that `isOnIndicator` says is on the indicator.
     public func start(
         onPrepare: @escaping @MainActor () -> Void = {},
         onAbandon: @escaping @MainActor () -> Void = {},
@@ -123,10 +129,12 @@ public final class ModifierHoldMonitor {
                         .takeUnretainedValue()
                     let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
                     let flags = event.flags.rawValue
+                    let location = event.unflippedLocation
                     // The source is on the main run loop, so this is the main thread; the
                     // compiler cannot know that from a C callback.
                     MainActor.assumeIsolated {
-                        monitor.handle(type: type, keyCode: keyCode, flags: flags)
+                        monitor.handle(
+                            type: type, keyCode: keyCode, flags: flags, location: location)
                     }
                     return Unmanaged.passUnretained(event)
                 },
@@ -175,7 +183,7 @@ public final class ModifierHoldMonitor {
 
     // MARK: - Events
 
-    private func handle(type: CGEventType, keyCode: Int64, flags: UInt64) {
+    private func handle(type: CGEventType, keyCode: Int64, flags: UInt64, location: CGPoint) {
         let now = ProcessInfo.processInfo.systemUptime
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
@@ -189,8 +197,10 @@ public final class ModifierHoldMonitor {
             } else {
                 apply(policy.modifierUp(at: now))
             }
-        case .flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown:
+        case .flagsChanged, .keyDown:
             apply(policy.otherInput())
+        case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+            apply(policy.mouseDown(onIndicator: isOnIndicator?(location) ?? false))
         default:
             break
         }

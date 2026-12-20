@@ -10,8 +10,13 @@ import SwiftUI
 ///
 /// Three things together make that true. `.nonactivatingPanel` stops the panel activating
 /// the application. `canBecomeKey` returning false stops it taking keyboard focus if
-/// something tries to give it. And a panel that has nothing to click ignores the mouse
-/// altogether, so a click passes through to what is underneath.
+/// something tries to give it. And a panel with nothing to click and nothing to move
+/// ignores the mouse altogether, so a click passes through to what is underneath.
+///
+/// A panel that can be moved takes the mouse, and is moved from here and not by the
+/// window server. What it shows changes while it is being dragged, a second counted or a
+/// sentence ended, and each change works out the frame again: the place has to be known
+/// here at every moment, or the panel would jump back to where the drag began.
 ///
 /// What is drawn inside is SwiftUI. The window, its blurred background and its rounded
 /// corners are AppKit, because those are the parts SwiftUI cannot state.
@@ -20,8 +25,12 @@ import SwiftUI
 /// the layer rounds what is drawn and leaves the window itself a rectangle as far as the
 /// system knows, and once the panel had changed size the system drew its shadow for that
 /// rectangle: none inside it, so each corner showed a square of whatever was behind,
-/// unshadowed, which on a light page is a white notch at all four. A mask on the view that
-/// is the window's content is the one thing that changes the window's own shape.
+/// unshadowed, which on a light page is a white notch at all four.
+///
+/// AppKit promises the right shadow for a mask on the view that is the window's content.
+/// This one is on a view inside that, so that the background can fade without the words,
+/// and the shadow has followed it all the same, on macOS 27.3. What holds it is the
+/// on-screen test of the corners, which photographs them, and nothing else does.
 @MainActor
 final class FloatingPanel<Content: View> {
 
@@ -30,10 +39,46 @@ final class FloatingPanel<Content: View> {
         override var canBecomeMain: Bool { false }
     }
 
-    /// The panel's background, which also says when the pointer comes and goes.
-    private final class Background: NSVisualEffectView {
+    private enum Drag {
+        case began, moved, ended
+    }
+
+    /// What the window holds: the background, and what is drawn in front of it. It says
+    /// when the pointer comes and goes, and when it drags.
+    ///
+    /// The two are beside each other and not one inside the other, so that the background
+    /// can be let fade without what is written on it. Fading the whole panel was tried,
+    /// and the words went with it: over a page of text neither could be read.
+    private final class Surface: NSView {
         var onHover: ((Bool) -> Void)?
+        /// Set on a panel that can be moved, which then is one thing to take hold of:
+        /// nothing inside it is told of the mouse.
+        var onDrag: ((Drag) -> Void)?
         private var tracking: NSTrackingArea?
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            let hit = super.hitTest(point)
+            return onDrag == nil || hit == nil ? hit : self
+        }
+
+        /// The panel is never the key window, so the click that takes hold of it is
+        /// always a first one.
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { onDrag != nil }
+
+        override func mouseDown(with event: NSEvent) {
+            guard let onDrag else { return super.mouseDown(with: event) }
+            onDrag(.began)
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let onDrag else { return super.mouseDragged(with: event) }
+            onDrag(.moved)
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            guard let onDrag else { return super.mouseUp(with: event) }
+            onDrag(.ended)
+        }
 
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
@@ -70,9 +115,10 @@ final class FloatingPanel<Content: View> {
     }
 
     private let takesClicks: Bool
+    private let isMovable: Bool
     private let aboveBottom: CGFloat
     private var panel: Panel?
-    private var background: Background?
+    private var background: NSVisualEffectView?
     private var hosting: Hosting?
     private var cornerRadius: CGFloat = 0
     private let sizer = Sizer()
@@ -85,6 +131,37 @@ final class FloatingPanel<Content: View> {
     private var turn = 0
     /// Whether it is fading out at this moment.
     private(set) var isLeaving = false
+
+    /// Where a person has put it, or nil for where it stands of its own accord.
+    var place: PanelPlace? {
+        didSet {
+            guard place != oldValue, grip == nil, !isLeaving, let panel, panel.isVisible,
+                let visible = screen?.visibleFrame
+            else { return }
+            panel.setFrame(frame(of: panel.frame.size, in: visible), display: true)
+        }
+    }
+
+    /// How much of what is behind it shows through the background, from 0 for none to 1.
+    /// What is written on it stays as it is. With Reduce Transparency on nothing shows
+    /// through, whatever this says.
+    var transparency: CGFloat = 0 {
+        didSet { background?.alphaValue = backgroundOpacity }
+    }
+
+    var backgroundOpacity: CGFloat {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : 1 - transparency
+    }
+
+    /// Where the pointer took hold, and how far that is from the middle of the panel's
+    /// bottom edge, while a button is down on it.
+    private var grip: (start: NSPoint, offset: NSSize, hasMoved: Bool)?
+
+    /// Whether a person has hold of it at this moment.
+    var isHeld: Bool { grip != nil }
+
+    /// Called when a panel has been put somewhere and let go of.
+    var onMoved: ((PanelPlace) -> Void)?
 
     /// Called when the pointer enters or leaves a panel that takes clicks.
     var onHover: ((Bool) -> Void)?
@@ -101,9 +178,12 @@ final class FloatingPanel<Content: View> {
     /// - Parameters:
     ///   - takesClicks: false for a panel that only shows something, which then lets
     ///     every click through.
-    ///   - aboveBottom: how far above the bottom of the screen it sits.
-    init(takesClicks: Bool, aboveBottom: CGFloat = 120) {
+    ///   - isMovable: whether it can be dragged. It then takes the clicks that land on
+    ///     it, and nothing inside it can be clicked.
+    ///   - aboveBottom: how far above the bottom of the screen it sits until it is moved.
+    init(takesClicks: Bool, isMovable: Bool = false, aboveBottom: CGFloat = 120) {
         self.takesClicks = takesClicks
+        self.isMovable = isMovable
         self.aboveBottom = aboveBottom
     }
 
@@ -123,13 +203,7 @@ final class FloatingPanel<Content: View> {
         }
         turn += 1
         if let visible = screen?.visibleFrame {
-            // Bottom centre, out of the way of what is being written.
-            let frame = NSRect(
-                x: (visible.midX - size.width / 2).rounded(),
-                y: visible.minY + aboveBottom,
-                width: size.width,
-                height: size.height
-            )
+            let frame = frame(of: size, in: visible)
             if isLeaving {
                 // A press made while the last notice is still on its way out. An
                 // animation in flight goes on writing the frame and the opacity until
@@ -146,12 +220,80 @@ final class FloatingPanel<Content: View> {
         }
         isLeaving = false
         panel.alphaValue = 1
+        background.alphaValue = backgroundOpacity
         if cornerRadius != self.cornerRadius {
             background.maskImage = Self.mask(cornerRadius: cornerRadius)
             self.cornerRadius = cornerRadius
         }
         panel.invalidateShadow()
         panel.orderFrontRegardless()
+    }
+
+    /// Where a panel of this size stands: where it was put, or else bottom centre, out of
+    /// the way of what is being written.
+    private func frame(of size: NSSize, in visible: NSRect) -> NSRect {
+        if let place { return place.frame(of: size, in: visible) }
+        return NSRect(
+            x: (visible.midX - size.width / 2).rounded(),
+            y: visible.minY + aboveBottom,
+            width: size.width,
+            height: size.height
+        )
+    }
+
+    // MARK: - Being moved
+
+    /// How far the pointer goes before a press is a drag. A click that slips a point has
+    /// not put the panel anywhere.
+    static var slack: CGFloat { 3 }
+
+    private func dragged(_ drag: Drag) {
+        // Asked of the screen and not of the event, whose point is measured from a window
+        // that is itself on the move.
+        let pointer = NSEvent.mouseLocation
+        switch drag {
+        case .began: takeHold(at: pointer)
+        case .moved: move(to: pointer)
+        case .ended: letGo()
+        }
+    }
+
+    /// A button went down on the panel at this point of the screen.
+    func takeHold(at pointer: NSPoint) {
+        guard isMovable, let panel, panel.isVisible, !isLeaving else { return }
+        grip = (
+            pointer,
+            NSSize(width: pointer.x - panel.frame.midX, height: pointer.y - panel.frame.minY),
+            false
+        )
+    }
+
+    /// The pointer went here with the button still down.
+    ///
+    /// The panel stays whole on the screen the pointer is on, and the place is taken from
+    /// where it can be seen to be, not from where the pointer would have it.
+    func move(to pointer: NSPoint) {
+        guard let grip, let panel else { return }
+        let gone = hypot(pointer.x - grip.start.x, pointer.y - grip.start.y)
+        guard grip.hasMoved || gone >= Self.slack else { return }
+        self.grip?.hasMoved = true
+        screen = NSScreen.screens.first { $0.frame.contains(pointer) } ?? screen
+        guard let visible = screen?.visibleFrame else { return }
+        let size = panel.frame.size
+        let wanted = NSRect(
+            x: pointer.x - grip.offset.width - size.width / 2,
+            y: pointer.y - grip.offset.height,
+            width: size.width, height: size.height)
+        let frame = PanelPlace.keep(wanted, in: visible)
+        place = PanelPlace(of: frame, in: visible)
+        panel.setFrame(frame, display: true)
+    }
+
+    /// The button came up, or the panel went away from under it.
+    func letGo() {
+        guard let grip else { return }
+        self.grip = nil
+        if grip.hasMoved, let place { onMoved?(place) }
     }
 
     /// The shape of the panel: opaque where the panel is, clear outside its corners.
@@ -187,6 +329,8 @@ final class FloatingPanel<Content: View> {
     }
 
     func hide() {
+        // A panel that is gone may never hear the button come up.
+        letGo()
         turn += 1
         isLeaving = false
         panel?.orderOut(nil)
@@ -207,6 +351,7 @@ final class FloatingPanel<Content: View> {
     /// it fades where it is.
     func leave() {
         guard let panel, panel.isVisible, !isLeaving else { return }
+        letGo()
         turn += 1
         let mine = turn
         isLeaving = true
@@ -240,11 +385,23 @@ final class FloatingPanel<Content: View> {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
-        panel.ignoresMouseEvents = !takesClicks
+        panel.ignoresMouseEvents = !(takesClicks || isMovable)
+        if !takesClicks {
+            // The system fades and shrinks a panel it is told to take away, and for the
+            // 0.28 s that lasts it goes on doing so to one that has been shown again: on
+            // screen, with the opacity it was given, and not to be seen. What only shows
+            // something is shown again as soon as there is something else to show.
+            panel.animationBehavior = .none
+        }
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
-        let background = Background(frame: panel.contentView?.bounds ?? .zero)
-        background.onHover = { [weak self] inside in self?.onHover?(inside) }
+        let surface = Surface(frame: panel.contentView?.bounds ?? .zero)
+        surface.onHover = { [weak self] inside in self?.onHover?(inside) }
+        if isMovable {
+            surface.onDrag = { [weak self] drag in self?.dragged(drag) }
+        }
+        let background = NSVisualEffectView(frame: surface.bounds)
+        background.autoresizingMask = [.width, .height]
         background.material = .hudWindow
         background.state = .active
         background.blendingMode = .behindWindow
@@ -253,11 +410,12 @@ final class FloatingPanel<Content: View> {
         // Sized by `show`, from what the content asks for. Left to itself the hosting
         // view also tries to size the window, and the two disagree.
         hosting.sizingOptions = []
-        hosting.frame = background.bounds
+        hosting.frame = surface.bounds
         hosting.autoresizingMask = [.width, .height]
-        background.addSubview(hosting)
+        surface.addSubview(background)
+        surface.addSubview(hosting)
 
-        panel.contentView = background
+        panel.contentView = surface
         self.panel = panel
         self.background = background
         self.hosting = hosting

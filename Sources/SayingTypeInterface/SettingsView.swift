@@ -11,6 +11,8 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var settings: AppSettings
     let status: DictationStatus
+    /// Puts the indicator on screen for a while, to be looked at and moved.
+    var showIndicator: () -> Void = {}
 
     /// What is connected, looked at again every couple of seconds while the window is
     /// open, because the list changes when headphones are put on.
@@ -99,6 +101,29 @@ struct SettingsView: View {
             if !settings.showsResults {
                 note("輸入失敗時還是會顯示原因。")
             }
+
+            LabeledContent("指示器透明度") {
+                HStack(spacing: 8) {
+                    Slider(
+                        value: $settings.indicatorTransparency,
+                        in: AppSettings.indicatorTransparencies, step: 0.05
+                    )
+                    .labelsHidden()
+                    .frame(width: 180)
+                    Text(Self.percent(settings.indicatorTransparency))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 40, alignment: .trailing)
+                }
+            }
+            LabeledContent("指示器位置") {
+                HStack(spacing: 8) {
+                    Button("放回原位") { settings.indicatorPlace = nil }
+                        .disabled(settings.indicatorPlace == nil)
+                    Button("顯示指示器", action: showIndicator)
+                }
+            }
+            note("按「顯示指示器」，再用滑鼠把它拖到想要的位置，之後都會出現在那裡。聽寫時也能拖，不會中斷聽寫。")
         } header: {
             Text("聽寫")
         }
@@ -233,6 +258,8 @@ struct SettingsView: View {
         )
     }
 
+    static func percent(_ share: Double) -> String { "\(Int((share * 100).rounded()))%" }
+
     /// What the hesitation switch does, said exactly, because it is the one setting here
     /// that takes out something that was said.
     static func hesitationNote(on: Bool, mode: Mode) -> String {
@@ -326,17 +353,22 @@ private struct PermissionRow: View {
 package final class SettingsWindow {
     private let settings: AppSettings
     private let status: DictationStatus
+    private let showIndicator: () -> Void
     private var window: NSWindow?
 
-    package init(settings: AppSettings, status: DictationStatus) {
+    package init(
+        settings: AppSettings, status: DictationStatus, showIndicator: @escaping () -> Void
+    ) {
         self.settings = settings
         self.status = status
+        self.showIndicator = showIndicator
     }
 
     package func show() {
         if window == nil {
             let controller = NSHostingController(
-                rootView: SettingsView(settings: settings, status: status))
+                rootView: SettingsView(
+                    settings: settings, status: status, showIndicator: showIndicator))
             let window = NSWindow(contentViewController: controller)
             window.title = "SayingType 設定"
             window.styleMask = [.titled, .closable]

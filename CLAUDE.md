@@ -28,9 +28,9 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 379 core tests in
-43 suites, 78 platform tests in 7, 48 interface tests in 6, 78 Qwen3-ASR engine tests in
+43 suites, 79 platform tests in 7, 57 interface tests in 7, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
-are skipped on a machine that does not have it, CI included. Nine of the interface tests draw the screens or show the real windows, and
+are skipped on a machine that does not have it, CI included. Eleven of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
 when asked.
 
@@ -253,6 +253,28 @@ Built and covered by tests:
   one display's microphone measured 0.0043, so do not raise it without measuring.
   The log says `nothing was heard in 2.1 s, peak 0.0051`, which is where to look
   when somebody spoke and was told this. Not yet tried with a key; section 45
+- The indicator can be seen through and moved (2026-12-20, backlog 21c, at the user's
+  word; built in another session and reviewed in this one). It is dragged with the
+  mouse and stands there from then on, kept as `PanelPlace`: the middle of its bottom
+  edge as a share of the free part of the screen, because it has two sizes and appears
+  on whichever screen the pointer is on. The settings have a slider for how much shows
+  through, none to 60% and 30% until changed, 放回原位, and 顯示指示器, which shows it
+  for six seconds to be moved. **Only the background fades**
+  (`FloatingPanel.transparency`): fading the whole window took the words with it. So
+  the masked effect view now stands beside the hosting view inside a plain content
+  view, where AppKit promises the shadow only for a mask on the content view itself.
+  **The on-screen corners test is the one thing that holds the panel's shape; look at
+  its photographs after touching `FloatingPanel`.** The indicator takes the mouse now,
+  and a click on it no longer reaches what is underneath. **A press on it during a
+  hold is not a shortcut** (`ModifierHoldPolicy.mouseDown(onIndicator:)`): any other
+  click still cancels the recording, and this one did until the review, which would
+  have cost the sentence of whoever dragged it while speaking. The monitor reads where
+  a mouse-down fell for that one question and for nothing else. The indicator has no
+  system animation (`animationBehavior = .none`): the system's held a hidden panel for
+  0.28 s, and one shown again in that time was not seen until it ended, so a notice
+  that does not rise now goes at once. With Reduce Transparency on nothing shows
+  through. Nobody has dragged it with a real mouse, and the event tap that joins a
+  press to the policy has no test; `docs/measurements.md` section 47
 - The history window and teaching a word (2026-12-19, step 8 of the second plan).
   `HistoryWindow` in the interface target, an ordinary window that takes the keyboard,
   opened from the top of the menu's history. Each sentence shows what the dictionary and

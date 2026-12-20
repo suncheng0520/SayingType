@@ -18,6 +18,7 @@ package final class AppSettings {
 
     package enum Change: Sendable {
         case mode, profile, model, trigger, microphone, display, rules
+        case indicatorTransparency, indicatorPlace
     }
 
     /// A recognition model as it is offered: the name an engine knows it by, and what to
@@ -117,6 +118,45 @@ package final class AppSettings {
         }
     }
 
+    /// How much of what is behind the indicator shows through it, within
+    /// `indicatorTransparencies`.
+    ///
+    /// Some of it by default, at the word of the person who dictates with this: it stands
+    /// over the page they are writing on.
+    package var indicatorTransparency: Double {
+        didSet {
+            guard indicatorTransparency != oldValue else { return }
+            defaults.set(indicatorTransparency, forKey: Key.indicatorTransparency)
+            onChange?(.indicatorTransparency)
+        }
+    }
+
+    /// From hiding what is behind it to as faint as its words can still be read.
+    package static let indicatorTransparencies = 0.0...0.6
+    package static let usualTransparency = 0.3
+
+    /// A stored transparency, or the usual one where there is none that can be used: an
+    /// indicator that cannot be seen would look like an app that does not work.
+    private static func transparency(stored: Double?) -> Double {
+        guard let stored, indicatorTransparencies.contains(stored) else {
+            return usualTransparency
+        }
+        return stored
+    }
+
+    /// Where the indicator was dragged to, or nil for where it stands by itself.
+    package var indicatorPlace: PanelPlace? {
+        didSet {
+            guard indicatorPlace != oldValue else { return }
+            if let indicatorPlace {
+                defaults.set(indicatorPlace.stored, forKey: Key.indicatorPlace)
+            } else {
+                defaults.removeObject(forKey: Key.indicatorPlace)
+            }
+            onChange?(.indicatorPlace)
+        }
+    }
+
     /// Whether a sound says when to start speaking.
     package var playsStartCue: Bool {
         didSet {
@@ -172,6 +212,8 @@ package final class AppSettings {
         static let microphoneName = "microphone.name"
         static let showsResults = "results.show"
         static let showsLivePreview = "preview.live"
+        static let indicatorTransparency = "indicator.transparency"
+        static let indicatorPlace = "indicator.place"
         static let playsStartCue = "cue.start"
         static let opensMicrophoneEarly = "microphone.early"
         static let dropsHesitations = "rules.hesitations.drop"
@@ -200,6 +242,10 @@ package final class AppSettings {
         microphoneName = defaults.string(forKey: Key.microphoneName)
         showsResults = defaults.object(forKey: Key.showsResults) as? Bool ?? true
         showsLivePreview = defaults.object(forKey: Key.showsLivePreview) as? Bool ?? false
+        indicatorTransparency = Self.transparency(
+            stored: defaults.object(forKey: Key.indicatorTransparency) as? Double)
+        indicatorPlace = PanelPlace(
+            stored: defaults.array(forKey: Key.indicatorPlace) as? [Double])
         playsStartCue = defaults.object(forKey: Key.playsStartCue) as? Bool ?? true
         opensMicrophoneEarly =
             defaults.object(forKey: Key.opensMicrophoneEarly) as? Bool ?? true

@@ -132,6 +132,67 @@ struct IndicatorTests {
     }
 }
 
+@Suite("Where the indicator was put")
+struct PanelPlaceTests {
+
+    /// A screen to the left of the first one, with a menu bar and a Dock taken off, so
+    /// that nothing here passes only because a screen begins at zero.
+    private let visible = NSRect(x: -1600, y: 80, width: 1600, height: 900)
+    private let narrow = NSSize(width: 280, height: 44)
+    private let wide = NSSize(width: 440, height: 93)
+
+    @Test("a panel comes back to where it was seen")
+    func comesBack() {
+        let seen = NSRect(origin: NSPoint(x: -1203, y: 517), size: narrow)
+        let place = PanelPlace(of: seen, in: visible)
+        #expect(place.frame(of: narrow, in: visible) == seen)
+        #expect(PanelPlace(stored: place.stored) == place)
+    }
+
+    @Test("a wide panel stands on the same point as a narrow one")
+    func sizes() {
+        let place = PanelPlace(x: 0.5, y: 0.5)
+        let small = place.frame(of: narrow, in: visible)
+        let large = place.frame(of: wide, in: visible)
+        #expect(small.midX == large.midX)
+        #expect(small.minY == large.minY)
+    }
+
+    @Test("the whole of it is on the screen, wherever it was put and however large it is")
+    func staysOnScreen() {
+        for x in [0, 0.02, 0.5, 0.98, 1] {
+            for y in [0, 0.5, 0.97, 1] {
+                for size in [narrow, wide] {
+                    let frame = PanelPlace(x: x, y: y).frame(of: size, in: visible)
+                    #expect(visible.contains(frame), "\(x), \(y), \(size)")
+                    #expect(frame.size == size)
+                }
+            }
+        }
+    }
+
+    @Test("a place near an edge is near the same edge of another screen")
+    func anotherScreen() {
+        let other = NSRect(x: 0, y: 0, width: 3000, height: 1700)
+        let place = PanelPlace(
+            of: NSRect(x: visible.maxX - 280, y: visible.maxY - 44, width: 280, height: 44),
+            in: visible)
+        let frame = place.frame(of: narrow, in: other)
+        #expect(other.contains(frame))
+        #expect(other.maxX - frame.maxX < 150)
+        #expect(other.maxY - frame.maxY < 60)
+    }
+
+    @Test("only two numbers are a place")
+    func stored() {
+        #expect(PanelPlace(stored: nil) == nil)
+        #expect(PanelPlace(stored: []) == nil)
+        #expect(PanelPlace(stored: [0.5, .nan]) == nil)
+        #expect(PanelPlace(stored: [0.5, 0.5, 0.5]) == nil)
+        #expect(PanelPlace(stored: [7, -7]) == PanelPlace(x: 1, y: 0))
+    }
+}
+
 @Suite("The result")
 @MainActor
 struct ResultContentTests {
@@ -684,13 +745,25 @@ struct OnScreenTests {
     /// It is what makes a photograph safe to take and possible to judge: everything in
     /// the picture is ours, whatever the person at the machine has open, and what shows
     /// through a panel's corners is a known white.
-    private func page(behind rect: NSRect) -> NSWindow {
+    ///
+    /// - Parameter written: whether it has lines of text on it, for judging how much of a
+    ///   page can be read through a panel, and the panel over a page.
+    private func page(behind rect: NSRect, written: Bool = false) -> NSWindow {
         let window = NSWindow(
             contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
         window.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue - 1)
         window.backgroundColor = .white
         window.hasShadow = false
         window.ignoresMouseEvents = true
+        if written {
+            let line = "今天天氣很好，我們去公園走走。The quick brown fox jumps over the lazy dog. "
+            let text = NSTextField(
+                wrappingLabelWithString: String(repeating: line, count: 12))
+            text.font = .systemFont(ofSize: 14)
+            text.textColor = .black
+            text.frame = NSRect(origin: .zero, size: rect.size)
+            window.contentView?.addSubview(text)
+        }
         window.orderFrontRegardless()
         return window
     }
@@ -723,12 +796,12 @@ struct OnScreenTests {
 
     /// Photographs a panel over a white page of our own, with some room around it.
     private func photograph<V: View>(
-        _ panel: FloatingPanel<V>, as name: String
+        _ panel: FloatingPanel<V>, as name: String, overWriting: Bool = false
     ) async throws -> (picture: NSBitmapImageRep, margin: CGFloat)? {
         guard let frame = panel.frame else { return nil }
         let margin: CGFloat = 40
         let around = frame.insetBy(dx: -margin, dy: -margin)
-        let page = page(behind: around)
+        let page = page(behind: around, written: overWriting)
         defer { page.orderOut(nil) }
         try await wait(0.25)
         guard let picture = photograph(around, as: name) else {
@@ -784,36 +857,45 @@ struct OnScreenTests {
         .enabled(if: OnScreenTests.isAsked))
     func corners() async throws {
         _ = NSApplication.shared
-        let indicator = RecordingIndicator()
-        defer { indicator.hide() }
+        // With nothing showing through, and with as much as the app begins with: the
+        // background is then not all there, and the shadow has to be.
+        for (transparency, suffix) in [(0, ""), (AppSettings.usualTransparency, "-transparent")] {
+            let indicator = RecordingIndicator()
+            defer { indicator.hide() }
+            indicator.arrange(transparency: transparency, place: nil)
 
-        // As it goes in the app: a narrow notice, then the wide panel of a sentence.
-        indicator.show(message: "已取消")
-        try await wait(0.3)
-        indicator.hide()
-        try await wait(0.2)
-        indicator.show(opening: "麥克風啟動中…", previewing: true)
-        try await wait(0.3)
-        _ = try await photograph(indicator.panel, as: "onscreen-opening")
-        indicator.show(ending: "放開右 ⌘ 結束", previewing: true)
-        for peak: Float in [0.02, 0.2, 0.08, 0.3, 0.05] { indicator.update(peak: peak) }
-        indicator.update(preview: "我昨天讀《奧德賽》和《鼠疫》")
-        try await wait(0.4)
+            // As it goes in the app: a narrow notice, then the wide panel of a sentence.
+            indicator.show(message: "已取消")
+            try await wait(0.3)
+            indicator.hide()
+            try await wait(0.2)
+            indicator.show(opening: "麥克風啟動中…", previewing: true)
+            try await wait(0.3)
+            _ = try await photograph(indicator.panel, as: "onscreen-opening\(suffix)")
+            indicator.show(ending: "放開右 ⌘ 結束", previewing: true)
+            for peak: Float in [0.02, 0.2, 0.08, 0.3, 0.05] { indicator.update(peak: peak) }
+            indicator.update(preview: "我昨天讀《奧德賽》和《鼠疫》")
+            try await wait(0.4)
 
-        guard let (picture, margin) = try await photograph(indicator.panel, as: "onscreen-corners")
-        else { return }
-        let frame = try #require(indicator.panel.frame)
-        let scale = CGFloat(picture.pixelsWide) / (frame.width + 2 * margin)
-        // A point and a half inside each bottom corner of the window's rectangle, which
-        // is outside its rounded shape. The shadow falls there when the system knows the
-        // shape. When it takes the window for a rectangle nothing falls there and the
-        // page shows through, as white as it is.
-        let inside: CGFloat = 1.5
-        let y = Int((margin + frame.height - inside) * scale)
-        for x in [margin + inside, margin + frame.width - inside] {
-            let colour = try #require(picture.colorAt(x: Int(x * scale), y: y))
-            let brightness = try #require(colour.usingColorSpace(.sRGB)).brightnessComponent
-            #expect(brightness < 0.975, "a corner of the panel has no shadow in it")
+            guard
+                let (picture, margin) = try await photograph(
+                    indicator.panel, as: "onscreen-corners\(suffix)")
+            else { return }
+            let frame = try #require(indicator.panel.frame)
+            let scale = CGFloat(picture.pixelsWide) / (frame.width + 2 * margin)
+            // A point and a half inside each bottom corner of the window's rectangle,
+            // which is outside its rounded shape. The shadow falls there when the system
+            // knows the shape. When it takes the window for a rectangle nothing falls
+            // there and the page shows through, as white as it is.
+            let inside: CGFloat = 1.5
+            let y = Int((margin + frame.height - inside) * scale)
+            for x in [margin + inside, margin + frame.width - inside] {
+                let colour = try #require(picture.colorAt(x: Int(x * scale), y: y))
+                let brightness = try #require(colour.usingColorSpace(.sRGB)).brightnessComponent
+                #expect(
+                    brightness < 0.975,
+                    "a corner of the panel has no shadow in it, transparency \(transparency)")
+            }
         }
     }
 
@@ -876,6 +958,165 @@ struct OnScreenTests {
 
         #expect(NSApp.keyWindow == nil)
         #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == front)
+    }
+
+    /// Dragged by calling what the mouse would call, with points of our own: nothing here
+    /// moves the pointer of the person at the machine.
+    @Test(
+        "the indicator goes where it is dragged, stays there, and takes no focus",
+        .enabled(if: OnScreenTests.isAsked))
+    func dragging() async throws {
+        _ = NSApplication.shared
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let indicator = RecordingIndicator()
+        let panel = indicator.panel
+        defer { indicator.hide() }
+        var told: [PanelPlace] = []
+        indicator.onMoved = { told.append($0) }
+
+        indicator.show(ending: "放開右 ⌘ 結束")
+        try await wait(0.3)
+        let start = try #require(panel.frame)
+        let visible = try #require(panel.visibleFrameOfItsScreen)
+        let pointer = NSPoint(x: start.midX + 30, y: start.midY)
+
+        // Which presses are on it, for the key that would otherwise take one for a
+        // shortcut and throw the sentence away.
+        #expect(indicator.takesPress(at: pointer))
+        #expect(!indicator.takesPress(at: NSPoint(x: start.minX - 5, y: start.midY)))
+
+        // A click that slips a point is not a drag.
+        panel.takeHold(at: pointer)
+        #expect(indicator.isHeld)
+        panel.move(to: NSPoint(x: pointer.x + 1, y: pointer.y + 1))
+        panel.letGo()
+        #expect(panel.frame == start)
+        #expect(told.isEmpty)
+
+        // Dragged, with the line of status changing under way, as it does every second
+        // of a latched recording: it does not jump back to where the drag began.
+        panel.takeHold(at: pointer)
+        panel.move(to: NSPoint(x: pointer.x - 200, y: pointer.y + 240))
+        let there = start.offsetBy(dx: -200, dy: 240)
+        #expect(panel.frame == there)
+        indicator.setStatus("0:12・再按一次結束・Esc 取消")
+        #expect(panel.frame == there)
+        #expect(told.isEmpty)
+        panel.letGo()
+        #expect(!indicator.isHeld)
+        #expect(told.count == 1)
+
+        // The next one, and a wide one, stand on the same point.
+        indicator.hide()
+        indicator.show(message: "已取消")
+        #expect(panel.frame?.midX == there.midX)
+        #expect(panel.frame?.minY == there.minY)
+        indicator.show(ending: "放開右 ⌘ 結束", previewing: true)
+        #expect(panel.frame?.width == IndicatorContent.wide)
+        #expect(panel.frame?.midX == there.midX)
+        #expect(panel.frame?.minY == there.minY)
+
+        // Pulled past the corner of the screen, all of it stays on.
+        let now = try #require(panel.frame)
+        panel.takeHold(at: NSPoint(x: now.midX, y: now.midY))
+        panel.move(to: NSPoint(x: visible.minX + 2, y: visible.maxY - 2))
+        let cornered = try #require(panel.frame)
+        #expect(visible.contains(cornered))
+        #expect(cornered.minX == visible.minX && cornered.maxY == visible.maxY)
+
+        // Taken away from under the pointer, it is let go of, and the place is kept.
+        indicator.leave()
+        #expect(!indicator.isHeld)
+        #expect(told.count == 2)
+        try await wait(FloatingPanel<IndicatorView>.leaving + 0.2)
+        #expect(!panel.isVisible)
+        #expect(!indicator.takesPress(at: NSPoint(x: cornered.midX, y: cornered.midY)))
+
+        // Put back.
+        indicator.arrange(transparency: 0, place: nil)
+        indicator.show(message: "已取消")
+        try expectAtBottomCentre(panel)
+
+        // What a real press does on its way in: the panel takes it, whatever is drawn
+        // under it, and neither it nor this process comes forward for it.
+        let window = try #require(panel.windowNumber.flatMap { NSApp.window(withWindowNumber: $0) })
+        #expect(!window.ignoresMouseEvents)
+        func press(_ type: NSEvent.EventType) throws -> NSEvent {
+            try #require(
+                NSEvent.mouseEvent(
+                    with: type, location: NSPoint(x: 60, y: 20), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                    clickCount: 1, pressure: 1))
+        }
+        window.sendEvent(try press(.leftMouseDown))
+        #expect(indicator.isHeld)
+        window.sendEvent(try press(.leftMouseUp))
+        #expect(!indicator.isHeld)
+        try await wait(0.2)
+        #expect(NSApp.keyWindow == nil)
+        #expect(!NSApp.isActive)
+        #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == front)
+    }
+
+    /// What shows through is looked for in a photograph, because the numbers were right
+    /// for a panel that was not there to be seen. The system fades a panel it takes away,
+    /// and went on fading this one after it had been shown again.
+    @Test(
+        "what is behind the indicator shows through it, and what is written on it stays",
+        .enabled(if: OnScreenTests.isAsked))
+    func transparency() async throws {
+        _ = NSApplication.shared
+        let indicator = RecordingIndicator()
+        let panel = indicator.panel
+        defer {
+            indicator.hide()
+            NSApp.appearance = nil
+        }
+        let usual = AppSettings.usualTransparency
+        let most = AppSettings.indicatorTransparencies.upperBound
+
+        for (look, name) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+            NSApp.appearance = NSAppearance(named: name)
+            var solid: CGFloat = 0
+            for transparency in [0, usual, most] {
+                let called = "onscreen-transparent-\(look)-\(Int((transparency * 100).rounded()))"
+                // The time round before ended with the panel hidden a moment ago.
+                indicator.arrange(transparency: transparency, place: nil)
+                indicator.show(ending: "放開右 ⌘ 結束", previewing: true)
+                for peak: Float in [0.02, 0.2, 0.08, 0.3, 0.05] { indicator.update(peak: peak) }
+                indicator.update(preview: "我昨天讀《奧德賽》和《鼠疫》")
+                try await wait(0.1)
+                let window = CGWindowID(try #require(panel.windowNumber))
+                let listed = CGWindowListCopyWindowInfo([.optionIncludingWindow], window)
+                let entry = try #require((listed as? [[String: Any]])?.first)
+                #expect(entry[kCGWindowAlpha as String] as? Double == 1, "\(called)")
+
+                if let (picture, margin) = try await photograph(panel, as: called) {
+                    // The darkest and the lightest of the panel over a white page: its
+                    // background is there, and something stands out on it.
+                    let frame = try #require(panel.frame)
+                    let scale = CGFloat(picture.pixelsWide) / (frame.width + 2 * margin)
+                    func brightness(_ x: CGFloat, _ y: CGFloat) -> CGFloat {
+                        picture.colorAt(
+                            x: Int((margin + x) * scale), y: Int((margin + y) * scale))?
+                            .usingColorSpace(.sRGB)?.brightnessComponent ?? 1
+                    }
+                    let plain = brightness(frame.width - 24, frame.height / 2)
+                    #expect(plain < 0.99, "\(called): the panel is not in the photograph")
+                    let words = stride(from: CGFloat(52), to: 180, by: 0.5).flatMap { x in
+                        stride(from: CGFloat(14), to: 30, by: 0.5).map { brightness(x, $0) }
+                    }
+                    let contrast = (words.max() ?? 0) - (words.min() ?? 0)
+                    print("\(called): plain \(plain), contrast round the words \(contrast)")
+                    // No harder to read than on a panel that nothing shows through.
+                    if transparency == 0 { solid = contrast }
+                    #expect(contrast > 0 && contrast >= solid, "\(called): the words are lost")
+                }
+                _ = try await photograph(panel, as: "\(called)-over-writing", overWriting: true)
+                indicator.hide()
+            }
+        }
     }
 
     @Test(

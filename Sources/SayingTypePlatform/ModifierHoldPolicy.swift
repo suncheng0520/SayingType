@@ -11,7 +11,7 @@ import Foundation
 /// The same rule keeps applying after the recording has begun. Someone who hesitates over
 /// Command for half a second and then presses C meant to copy, not to dictate, so a key or a
 /// click during the hold discards the recording rather than ending it. That also makes
-/// Escape work without a rule of its own.
+/// Escape work without a rule of its own. The one click that does not is on the indicator.
 ///
 /// The threshold is the trade. Shorter and a slow shortcut flashes the indicator; longer and
 /// every sentence starts with a wait. 0.5 s sits above a deliberate tap and a quick chord,
@@ -115,6 +115,16 @@ public struct ModifierHoldPolicy: Equatable, Sendable {
         case .pending: return .abandon
         case .idle: return .ignore
         }
+    }
+
+    /// A mouse button went down.
+    ///
+    /// A click during a hold is a Command-click, meant for whatever it landed on, and is
+    /// other input like any key. Except on the indicator, which is there because of the
+    /// hold and can be dragged: a press it takes reaches nothing that could have wanted a
+    /// Command-click, and counting it threw away the sentence of whoever moved it.
+    public mutating func mouseDown(onIndicator: Bool) -> Decision {
+        onIndicator ? .ignore : otherInput()
     }
 
     /// Called repeatedly while `needsTicks` is true.

@@ -50,6 +50,27 @@ final class DictationController {
         self.settings = settings
         recorder.microphoneUID = settings.microphoneUID
         settings.onChange = { [weak self] change in self?.settingsChanged(change) }
+        arrangeIndicator()
+        indicator.onMoved = { [weak self] place in self?.settings.indicatorPlace = place }
+        // Taking hold of it while dictating is not a shortcut, and does not cost the
+        // sentence.
+        holdMonitor.isOnIndicator = { [weak self] point in
+            self?.indicator.takesPress(at: point) ?? false
+        }
+    }
+
+    private func arrangeIndicator() {
+        indicator.arrange(
+            transparency: settings.indicatorTransparency, place: settings.indicatorPlace)
+    }
+
+    /// Shows the indicator to somebody who wants to move it or is changing how it looks,
+    /// who would otherwise have to dictate a sentence to have it in front of them. Long
+    /// enough to go and fetch it, and for as long as it is held.
+    func showIndicatorSample() {
+        guard state != .recording, state != .thinking else { return }
+        indicator.show(message: "用滑鼠拖曳就能移動")
+        hideIndicator(after: 6)
     }
 
     private func settingsChanged(_ change: AppSettings.Change) {
@@ -82,6 +103,13 @@ final class DictationController {
             recorder.microphoneUID = settings.microphoneUID
         case .display:
             break
+        case .indicatorTransparency:
+            arrangeIndicator()
+            showIndicatorSample()
+        case .indicatorPlace:
+            arrangeIndicator()
+            // Put back from the settings. Dragged, it is there to be seen already.
+            if settings.indicatorPlace == nil { showIndicatorSample() }
         }
         announce()
     }
@@ -1071,6 +1099,11 @@ final class DictationController {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             guard let self, self.notices == mine else { return }
             guard self.state != .recording, self.state != .thinking else { return }
+            // Not out of the hand of somebody who is moving it.
+            if self.indicator.isHeld {
+                self.hideIndicator(after: 0.5, rising: rising)
+                return
+            }
             if rising {
                 self.indicator.leave()
             } else {

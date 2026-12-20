@@ -3250,3 +3250,105 @@ with nothing of theirs written.
 596 in 64 suites, from 595. A first launch has it off, a choice to have it on is kept,
 and one more for the line under the switch. The settings window was drawn and looked
 at.
+
+## 47. An indicator that can be seen through and moved
+
+2026-12-20, at the user's word: the thing that shows while it listens should be
+translucent, and movable, because it is not always wanted where it is.
+
+### What it does
+
+It can be dragged with the mouse while it is on screen, and stands there from then on,
+after a relaunch too. `PanelPlace` is where: the middle of the bottom edge, as a share of
+the free part of the screen. A share, because the indicator appears on whichever screen
+the pointer is on; the middle of the bottom edge, because it has two widths and two
+heights that are to stand in the same place. All of it is kept on the screen. A button
+in the settings puts it back.
+
+A slider in the settings says how much shows through, from none to 60%, 30% until it is
+changed. With the system's Reduce Transparency on, nothing shows through.
+
+A button in the settings shows the indicator for six seconds, or for as long as it is
+held, and so does moving the slider. Outside a dictation there was no other way to have it
+in front of one: after a sentence it is there for 0.8 s.
+
+The result panel is as it was: it has buttons, and a reason to be read.
+
+The price is that the indicator takes the mouse. A click that lands on it used to reach
+the application underneath and no longer does.
+
+### A press during a hold
+
+With right Command held, a mouse button going down anywhere was a shortcut, and threw the
+recording away. So taking hold of the indicator while dictating, which is when it is there
+to be taken hold of, cost the sentence: the drag went on working, on a notice that said
+已取消. Every test passed. It was found by reading the code, in a review by another session.
+
+A press on the indicator is now no shortcut, before the half second and after it
+(`ModifierHoldPolicy.mouseDown(onIndicator:)`): the indicator takes the press, so there is
+nothing underneath that could have wanted a Command-click. A press anywhere else cancels, as
+it did. `ModifierHoldMonitor` reads where a press fell for this and for nothing else.
+
+### The whole panel faded, and its words with it
+
+The first version set the window's opacity. Over a page of 14 point text the status line
+could hardly be read at 30% and not at all at 60%: the page came up through the words as
+much as through the panel. Now only the background fades, and the words keep their own
+colour with a soft edge round them. The difference between the lightest and the darkest
+point round the status line, over a white page:
+
+| appearance | nothing shows through | 30% | 60% |
+|---|---|---|---|
+| dark | 0.15 | 0.62 | 0.80 |
+| light | 0.41 | 0.80 | 0.81 |
+
+Nothing of this was in the numbers the first test read. It was in the photographs.
+
+### A panel that was on screen and not to be seen
+
+The photographs also had no panel in them at 30% and 60%, where `isVisible` was true and
+`alphaValue` what it had been set to. The window server had it at 0.0003 and narrower than
+it should be: the system's own animation for a panel being taken away, still running on
+one that had been shown again.
+
+Eighteen orders of showing, hiding and showing again, five times each, six panels at a
+time, each watched until the server had the right opacity for a third of a second:
+
+| | right within 0.1 s | late |
+|---|---|---|
+| the system's animation, as it was | 0 of 90 | 90 of 90, by 0.15 to 0.31 s |
+| no animation | 90 of 90 | 0 of 90 |
+
+The animation holds the panel for about 0.28 s from the moment it is hidden, and what is
+shown inside that time is seen when it ends. It was late and never lost. The indicator has
+no such animation now (`animationBehavior`); it has its own way of leaving. The result
+panel keeps it. A notice that is hidden and does not rise now goes at once, where the
+system used to fade it.
+
+An earlier run of the same experiment put 108 panels on screen together and lost some of
+every kind, the control included. Those numbers were thrown away.
+
+### What is not known
+
+- Nobody has dragged it with a mouse. The tests call what the mouse would call, and send
+  the window a press and a release; neither moves the pointer of the person at the machine.
+- Whether the sentence survives a real drag with the key held. What a press on the
+  indicator means is tested as a value, and which points are on it on the real screen; the
+  event tap that joins the two is not.
+- Whether a press on it leaves the keyboard where it was in every application. The panel
+  cannot become key and does not activate, and the tests hold that for a press sent to the
+  window, which is not the same as one that comes from the window server.
+- More than one display. The arithmetic is tested; a drag from one to another is not.
+- Whether 30% is the right amount to begin with.
+
+### Tests
+
+606 in 65 suites, from 596 in 64. `PanelPlaceTests`, five, for where a place falls on a
+screen. Two for the settings. One for a press during a hold. Two on the real screen: a
+drag, with the line of status changing under way, past a corner and taken away in the
+middle; and the photographs, in both appearances, in which the panel has to be found and
+its words have to stand out at least as much as on a panel that nothing shows through.
+
+The test of the corners now photographs a panel that can be seen through as well. The
+masked background is no longer the window's content view, which is the arrangement AppKit
+promises the right shadow for, so that test is all that says the shadow is right.
