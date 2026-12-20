@@ -3211,3 +3211,42 @@ panel only for a microphone that gave nothing, and a stay between the notice's a
 fault's. One for `Silence`: no signal, a quiet room at the level measured, faint,
 ordinary and no recording at all. The file warning is not put on it. Two drawings,
 `13-nothing-heard` and `result-7-microphone-silent`, were looked at.
+
+## 46. The preview is off until asked for
+
+2026-12-20, at the user's word, said twice in one day.
+
+In the morning: the words running past while they spoke were a little in the way. They
+were shown where the switch is and nothing was changed. In the evening, again, and with
+the reason: seeing the text come out as they speak takes them out of what they are
+saying. A wrong character goes past, they wonder what they said wrong, and they want
+to say the word again. They had dictated with the built-in recogniser that morning,
+which shows no preview, and that was the dictation they said broke up less.
+
+A preview is right about a word a little later than it shows the word, by its making:
+it is the engine's answer to a sentence that is not finished. Section 26 measured how
+far behind it is, and section 34 a full stop it showed at every pause. What nothing
+measured is what it costs a person to watch it, and the person has now said.
+
+### What changed
+
+One default. `AppSettings.showsLivePreview` is false until a person switches 說話時顯示文字
+on, and a line under the switch says what it would show and that what is typed does
+not depend on it. `LivePreview`, the engines and `sayingtype live` are as they were,
+and while a person speaks the indicator shows the microphone's level as it does for
+an engine that cannot preview.
+
+Their own setting was never stored, so they have the new default from the next launch
+with nothing of theirs written.
+
+### What is not known
+
+- Whether dictating without it is what they wanted in full. It is their request; they
+  have not yet dictated with this build.
+- Whether anybody would rather have it on. One person has dictated with this at all.
+
+### Tests
+
+596 in 64 suites, from 595. A first launch has it off, a choice to have it on is kept,
+and one more for the line under the switch. The settings window was drawn and looked
+at.

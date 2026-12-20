@@ -136,7 +136,9 @@ as None, has a much wider gap and was set on the same one voice.
 **13c. Transcribe while speaking** `area:asr` **done**
 `LivePreview`, in the core: the text so far, in the indicator, about a quarter of a second
 behind with Qwen3-ASR and a second behind with Whisper. A preview only. What is typed is
-still recognised once, from the whole recording. Section 26. Not yet tried by hand.
+still recognised once, from the whole recording. Section 26. Tried by the user, who on
+2026-12-20 said twice that words going past took them out of what they were saying, so
+the switch is off until asked for. Section 46.
 
 **13i. A preview that does not fall behind** `area:asr`
 Every attempt decodes from the beginning, so the delay grows by 0.05 s for each second

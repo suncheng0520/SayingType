@@ -39,7 +39,9 @@ struct AppSettingsTests {
         #expect(fresh.trigger == .holdRightCommand)
         #expect(fresh.microphoneUID == nil)
         #expect(fresh.showsResults)
-        #expect(fresh.showsLivePreview)
+        // Words going past while a person is still speaking wait to be asked for too:
+        // seeing one come out wrong takes them out of what they were saying.
+        #expect(!fresh.showsLivePreview)
         #expect(fresh.playsStartCue)
         #expect(fresh.opensMicrophoneEarly)
         // The one correction that removes something that was said waits to be asked for.
@@ -59,7 +61,7 @@ struct AppSettingsTests {
         before.model = "second"
         before.trigger = chord
         before.showsResults = false
-        before.showsLivePreview = false
+        before.showsLivePreview = true
         before.playsStartCue = false
         before.opensMicrophoneEarly = false
         before.dropsHesitations = true
@@ -73,7 +75,7 @@ struct AppSettingsTests {
         #expect(after.model == "second")
         #expect(after.trigger == chord)
         #expect(!after.showsResults)
-        #expect(!after.showsLivePreview)
+        #expect(after.showsLivePreview)
         #expect(!after.playsStartCue)
         #expect(!after.opensMicrophoneEarly)
         #expect(after.dropsHesitations)
@@ -145,7 +147,7 @@ struct AppSettingsTests {
         changing.trigger = .holdRightCommand
         changing.chooseMicrophone(microphone)
         changing.chooseMicrophone(microphone)
-        changing.showsLivePreview = false
+        changing.showsLivePreview = true
         changing.showsResults = true
         changing.dropsHesitations = true
         changing.dropsHesitations = true
@@ -183,6 +185,19 @@ struct AppSettingsTests {
         #expect(
             SettingsView.fullStopNote(on: true, mode: .raw)
                 == SettingsView.fullStopNote(on: false, mode: .raw))
+    }
+
+    @Test("the preview switch says what it offers while off, and when an engine cannot")
+    func previewNote() throws {
+        // Off, whatever the engine: what switching it on would show, and that what is
+        // typed does not depend on it.
+        let off = try #require(SettingsView.previewNote(on: false, engineCan: true))
+        #expect(off.contains("打進去的內容不受影響"))
+        #expect(SettingsView.previewNote(on: false, engineCan: false) == off)
+        // On and working needs no words. On with an engine too slow for it says so.
+        #expect(SettingsView.previewNote(on: true, engineCan: true) == nil)
+        let slow = try #require(SettingsView.previewNote(on: true, engineCan: false))
+        #expect(slow.contains("不夠快"))
     }
 
     @Test("the hesitation switch says what it does, and that it does nothing in Raw")

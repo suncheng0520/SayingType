@@ -90,8 +90,10 @@ struct SettingsView: View {
                     : "確定是按住之後才開麥克風，大約要多等半秒。")
 
             Toggle("說話時顯示文字", isOn: $settings.showsLivePreview)
-            if !status.canPreview, settings.showsLivePreview {
-                note("目前的模型不夠快，說話時不會顯示文字。")
+            if let words = Self.previewNote(
+                on: settings.showsLivePreview, engineCan: status.canPreview)
+            {
+                note(words)
             }
             Toggle("輸入完成時顯示提示", isOn: $settings.showsResults)
             if !settings.showsResults {
@@ -240,6 +242,13 @@ struct SettingsView: View {
                 + "句子裡面的不動，整句只有「嗯」時照樣打出來。去掉了什麼，歷史記錄視窗看得到。"
             : "想事情時發出的聲音，有時會被聽成「嗯，」或「哦。」打出來。"
                 + "打開後，自成一小句的這類字不會打出來。"
+    }
+
+    /// What the preview switch offers while it is off, and why it shows nothing with an
+    /// engine that is not quick enough. Nothing when it is on and working.
+    static func previewNote(on: Bool, engineCan: Bool) -> String? {
+        guard on else { return "打開後，說話時文字會跟著出現在指示器裡。打進去的內容不受影響。" }
+        return engineCan ? nil : "目前的模型不夠快，說話時不會顯示文字。"
     }
 
     /// What the full stop switch does, and what it leaves alone.

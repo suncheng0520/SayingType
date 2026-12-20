@@ -199,8 +199,9 @@ Working today:
   that is kept. Text is
   written into a field that will take it and pasted everywhere else, including into
   applications that will not say where their cursor is; a password field is refused.
-- The words appear in the indicator while you are still speaking, about a quarter of a
-  second behind with Qwen3-ASR. What is typed is still decided after you let go.
+- The words can appear in the indicator while you are still speaking, about a quarter of
+  a second behind with Qwen3-ASR. What is typed is still decided after you let go. It is
+  a switch, and off until asked for.
 - A settings window for the key, the microphone, the model, the mode and the profile, with
   the permissions and their state. The microphone can be fixed to one device.
 - A history window: every sentence of the session, what the dictionary and the rules
@@ -216,7 +217,7 @@ Working today:
   thought in several holds of the key. Off until you ask.
 - Holding the key and saying nothing is answered with 沒有聽到內容, where it was called
   a failed recognition.
-- 595 tests in 64 suites pass. Acceptance cases 001 and 002 both pass.
+- 596 tests in 64 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

@@ -69,11 +69,13 @@ Built and working today:
   sound says so, let go. It records, recognises, corrects and inserts at the cursor. It
   has been dictated with, and text has arrived in a native text field; that it arrives by
   paste in applications that describe nothing has not been confirmed.
-- The words show in the indicator while you are still speaking, about a quarter of a
+- The words can show in the indicator while you are still speaking, about a quarter of a
   second behind with Qwen3-ASR and a second behind with Whisper. It is a preview: what is
   typed is recognised once, from the whole recording, after you let go. `sayingtype live
   file.wav` plays a recording to an engine at speaking speed and prints what the preview
-  would have shown and when. Section 26.
+  would have shown and when. It is off until you switch it on in the settings, because
+  watching a word come out wrong takes a person out of what they are saying. Sections 26
+  and 46.
 - A sentence that went in gets one word, 輸入成功 or 已貼上, which rises and is gone
   inside a second. One that did not reach the cursor says so and why, and is on the
   clipboard. A key held with nothing said gets 沒有聽到內容 and is not called a failure.
@@ -87,7 +89,7 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 595 tests in 64 suites pass. Five run only where the Qwen3-ASR model is installed, and
+- 596 tests in 64 suites pass. Five run only where the Qwen3-ASR model is installed, and
   ten that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.

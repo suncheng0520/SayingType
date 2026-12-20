@@ -104,6 +104,11 @@ package final class AppSettings {
     }
 
     /// Whether to show the words in the indicator while they are being said.
+    ///
+    /// Off until a person asks for it. It was on, and the person who dictates with this
+    /// said twice that it took them out of what they were saying: a wrong character
+    /// going past made them wonder what they had said wrong and want to say the word
+    /// again. What is typed is the same either way.
     package var showsLivePreview: Bool {
         didSet {
             guard showsLivePreview != oldValue else { return }
@@ -194,7 +199,7 @@ package final class AppSettings {
         microphoneUID = uid?.isEmpty == false ? uid : nil
         microphoneName = defaults.string(forKey: Key.microphoneName)
         showsResults = defaults.object(forKey: Key.showsResults) as? Bool ?? true
-        showsLivePreview = defaults.object(forKey: Key.showsLivePreview) as? Bool ?? true
+        showsLivePreview = defaults.object(forKey: Key.showsLivePreview) as? Bool ?? false
         playsStartCue = defaults.object(forKey: Key.playsStartCue) as? Bool ?? true
         opensMicrophoneEarly =
             defaults.object(forKey: Key.opensMicrophoneEarly) as? Bool ?? true

@@ -28,7 +28,7 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 379 core tests in
-43 suites, 78 platform tests in 7, 47 interface tests in 6, 78 Qwen3-ASR engine tests in
+43 suites, 78 platform tests in 7, 48 interface tests in 6, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Nine of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -207,7 +207,11 @@ Built and covered by tests:
   as the final text, and drops the full stop an engine puts on an unfinished sentence.
   `sayingtype live file.wav` plays a recording at speaking speed and prints what the
   preview showed and when: run it after any change here, it is the only end-to-end check
-  short of a person. The setting is 說話時顯示文字. `docs/measurements.md` section 26.
+  short of a person. The setting is 說話時顯示文字, **off until a person asks for it
+  since 2026-12-20, by the user's word**: they said twice that a wrong character going
+  past took them out of what they were saying and made them want to say the word
+  again. Nothing else about the preview changed. `docs/measurements.md` sections 26
+  and 46.
   **The mark where a settled piece ends is not the piece's own** (2026-12-19). An engine
   closes whatever it is given with a full stop, the quiet moment is where a person stops
   to think, and the preview showed a full stop at every pause. It is taken from the
