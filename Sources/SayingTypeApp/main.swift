@@ -134,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let problems = dictation.status.personalFileProblems
         if !problems.isEmpty {
             menu.addItem(
-                item("⚠ 有個人規則檔讀不進來，已略過 — 點此查看", #selector(showPersonalFileProblems)))
+                item("⚠ 有個人字典或規則檔讀不進來，已略過 — 點此查看", #selector(showPersonalFileProblems)))
         }
         if !isReady || !problems.isEmpty { menu.addItem(.separator()) }
 
@@ -200,9 +200,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showPersonalFileProblems() {
         notify(
-            "有個人規則檔讀不進來",
+            "有個人字典或規則檔讀不進來",
             dictation.status.personalFileProblems.joined(separator: "\n")
-                + "\n\n這些檔案已略過，其餘的規則照常運作。修好之後重新啟動 SayingType。")
+                + "\n\n這些檔案已略過，其餘照常運作。修好存檔後，下一句就會重新讀取，不用重新啟動。")
     }
 
     private func refreshMenu() {

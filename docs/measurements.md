@@ -2709,3 +2709,162 @@ removals were drawn and looked at, and the real windows shown.
 - The setting takes effect at the next sentence, by loading the rules again. Nobody
   has switched it in the real window.
 
+## 41. What a sentence gets when it ends
+
+2026-12-19. Asked by the person who uses it, after a day of the result panel: the text
+goes into the page nearly everywhere now, so why is so much put up after every
+sentence? A word that it went in, rising away, and if it did not, that it failed and
+that the history has it.
+
+What was shown until now, after every sentence, for 1.5 s: a panel 420 points wide with
+the sentence, what the engine heard where that differed, a count of corrections and
+characters, and three buttons. It was built when insertion failed often and nothing
+else kept the sentence. Insertion now fails rarely (section 29) and the history keeps
+every sentence (section 38), so the panel was repeating the page.
+
+### What is shown now
+
+`ResultPanel.Outcome.ending` is the whole decision, as a value, with tests:
+
+| how it ended | shown | with the setting off |
+|---|---|---|
+| written and read back | 輸入成功 in the indicator | nothing |
+| pasted | 已貼上 in the indicator | nothing |
+| did not reach the cursor | the panel's short form | the same |
+| nothing was heard | the panel, with the reason | nothing |
+
+The word stays 0.8 s, then rises 14 points as it fades over 0.22 s, and the indicator
+it is in never takes a click. One constant sets the stay (`ResultPanel.noticeStay`).
+
+A paste is still not called a success. It is sent to whatever has the keyboard and not
+seen to arrive, which is the finding of section 29, so the word for it is that it was
+pasted. Most of what this person types into is pasted into.
+
+The short form says 輸入失敗，可到歷史記錄找回, then why, then nothing else but the
+button to the Accessibility settings when a permission is what is missing. The
+sentence, what was heard and the three buttons are gone from it: the sentence is on the
+clipboard and in the history. It stays 4 s and the pointer holds it, as before. The
+whole panel is still there for whoever asks to see the last sentence again from the
+menu.
+
+The setting is now called 輸入完成時顯示提示, under the key it had.
+
+### The rise, on the real screen
+
+`FloatingPanel.leave` animates the window's frame and opacity. Three things about it
+were decided by what can go wrong:
+
+- It is taken off the screen by the clock and not by the animation's own ending, so it
+  goes whether or not anything drew it going.
+- Shown again while it is on its way out, which is a key pressed straight after a
+  sentence, it must come back whole. An animation in flight goes on writing the frame
+  and the opacity until another replaces it, so `show` replaces it with one that takes
+  no time.
+- With Reduce Motion on it fades where it is.
+
+`OnScreenTests`, on the real panel: half way through, opacity 0.63 and risen 5 points,
+so it is drawn going; left alone it was off the screen when looked for half a second
+after it was told to go, and the next thing shown was at its resting frame at full
+opacity; shown again half way
+out, it is visible, at its resting frame, at full opacity, and was photographed whole
+with its corners and its shadow. Nothing became the key window and the application in
+front stayed in front.
+
+### A fault found on the way
+
+The notice 辨識失敗 has never been seen by anyone. It was shown in a `catch` and the
+function's `defer` hid the indicator on the way out, in the same turn of the run loop.
+A failure to recognise looked like nothing having happened. The indicator is no longer
+hidden in the `defer`; each way out of `finish` says what becomes of it.
+
+### Not checked
+
+Nobody has dictated with this. Whether 0.8 s is right is a guess, inside the one to
+two seconds asked for on 2026-12-18, and it is theirs to change. The paste itself is
+still not sent from a test.
+
+## 42. A person's own files: read again, forgiven, and checked
+
+2026-12-19. Three small faults filed over the last two steps, all about files a person
+keeps by hand in their own two folders (backlog 27h, 27i, 27j).
+
+### A changed file is read again (27h)
+
+The pipeline was built once. Somebody trying a rule had to quit the app and open it
+again to see it. `PersonalFilesStamp` is which files the two loaders would read, with
+each one's size and the time it was last written; the loaders are asked which files,
+so it cannot come to watch a different set. The app takes one before every sentence
+and builds the pipeline again when it differs from the one it was built with. It is
+taken before the files are read, so a file saved while they are being read is seen
+the next time.
+
+On the folders of the person who uses this, four files: 130 microseconds, in a debug
+build. What is in a file is not read, so a file saved with nothing changed is read
+again, which costs one more reading of them.
+
+### A dictionary file that cannot be read is left out (27i)
+
+A person's own rules have been forgiven a broken file since section 37. Their
+dictionary was not: one unclosed quotation mark, and `Pipeline.load` threw, the
+sentence just spoken was lost, and what the app had to say about it was the notice of
+section 41 that nobody could see. `DictionaryLoader.loadPersonal` reads the folder in
+the same order, leaves out a file that cannot be used and says which, and the pipeline
+carries that with what it already carried for rules. A problem now says its folder,
+`dictionary/` or `rules/`, since a file of the same name may be in both.
+
+### A key that is not an entry's stops the file (27j)
+
+The decoder was the synthesised one, which passes over a key it does not know.
+`not_preceded_by` for `notPrecededBy` loaded, the entry had no condition, and a word
+guarded against being part of another was changed everywhere. A `match` that was
+neither `exact` nor `phonetic` was taken for `exact`. Both are now faults, and the
+message names the entry and offers the key that was meant when one is near:
+
+```
+$ sayingtype correct --user-dictionary-path own/dictionary --user-rules-path own/rules \
+    -- "三號雞跟奧德賽"
+warning: left out your own dictionary/machines.yaml: entry 1 under "machines" (三號機)
+has the key "not_preceded_by", which is not one a dictionary entry has; did you mean
+"notPrecededBy"?
+warning: left out your own rules/mine.yaml: it is not a valid rule file: rule "x": its
+pattern is not a regular expression that can be read: (
+三號雞跟《奧德賽》
+```
+
+"Near" is the same letters whatever their capitals and whatever joins them, or within
+a letter or two; a short key is allowed one, because `name` is two letters from `note`
+and was not meant to be it.
+
+The whole file is left out and not the one entry, as with rules. An entry used with
+half of what it says is the fault this is about, and one rule for both folders is
+easier to keep in mind: a file with a fault is not used until it is mended.
+
+The shipped dictionaries have no such fault, which is a test. Neither have the four
+files of the person who uses this, which were read with the new loader before anything
+else was done.
+
+### Being told
+
+A file left out was a line at the top of the menu and in the settings, and nothing
+else. With files read again between sentences that is not enough: somebody saves a
+rule, says a sentence to try it, and the sentence goes in without it. So the first
+sentence to go in after a file is newly left out says so in the indicator, for five
+seconds, in place of the word of section 41, whatever the setting. A failure to insert
+is not added to, and the telling is owed until a sentence goes in. The menu and its
+dialog now speak of dictionary and rule files both, and say that mending the file is
+enough.
+
+### Tests, and what is not known
+
+570 in 62 suites, from 552 in 60. Thirteen here: a broken dictionary file left out and
+the rest used, both folders named, no folder, an unknown key with its entry and the key
+that was meant, thirteen spellings near and far, an unknown `match`, every known key
+still read, the shipped files clean; and the stamp seeing a file edited, saved again
+at the same length, added, added under `projects/` and removed, not seeing files that
+are not read, and the edited rule in force once the files are read again.
+
+Not known: nobody has edited a file and then dictated. The app's part is five lines
+that compare two stamps, and cannot be driven from here without pressing keys in
+somebody's session. Its log says `a personal file changed; reading them again` when it
+does, which is how to tell.
+

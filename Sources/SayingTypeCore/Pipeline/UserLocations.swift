@@ -60,14 +60,58 @@ public enum UserLocations {
 /// the sentence they have just said: the file is left out, the rest goes on, and this says
 /// which file and why, for whoever built the pipeline to show.
 public struct PersonalFileProblem: Sendable, Equatable, CustomStringConvertible {
-    /// The file's name, without its folder.
+    /// Which of a person's two folders the file is in.
+    public enum Kind: String, Sendable {
+        case dictionary, rules
+    }
+
+    public var kind: Kind
+    /// The file's name, without the folder it is in.
     public var file: String
     public var detail: String
 
-    public init(file: String, detail: String) {
+    public init(kind: Kind = .rules, file: String, detail: String) {
+        self.kind = kind
         self.file = file
         self.detail = detail
     }
 
-    public var description: String { "\(file): \(detail)" }
+    /// With its folder, because a file of the same name may be in both.
+    public var description: String { "\(kind.rawValue)/\(file): \(detail)" }
+}
+
+/// What a person's own files looked like at one moment: which there were, how large each
+/// was and when it was last written.
+///
+/// For whoever keeps a pipeline between sentences. It is built once and used many times,
+/// and somebody trying out a rule had to quit and open the app again to see it. Two of
+/// these that differ say the files have been edited since, and looking costs a listing
+/// of two folders, so it can be asked before every sentence. What is in the files is not
+/// read: a file saved again with nothing changed is read again, which costs nothing
+/// worth saving.
+public struct PersonalFilesStamp: Sendable, Equatable {
+    private struct Mark: Sendable, Equatable {
+        var modified: Date?
+        var size: Int?
+    }
+
+    private var files: [String: Mark] = [:]
+
+    /// - Parameters:
+    ///   - dictionary: a person's own dictionary folder, or nil when none is used.
+    ///   - rules: their own rules folder, or nil when none is used.
+    public init(dictionary: URL?, rules: URL?) {
+        // The files the loaders read, asked of the loaders, so that this cannot come to
+        // watch a different set from the one that is used.
+        let read =
+            (dictionary.map(DictionaryLoader.files(in:)) ?? [])
+            + (rules.map(RuleLoader.personalFiles(in:)) ?? [])
+        for url in read {
+            let values = try? url.resourceValues(forKeys: [
+                .contentModificationDateKey, .fileSizeKey,
+            ])
+            files[url.path] = Mark(
+                modified: values?.contentModificationDate, size: values?.fileSize)
+        }
+    }
 }

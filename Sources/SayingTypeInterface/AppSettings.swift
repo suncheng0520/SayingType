@@ -92,7 +92,9 @@ package final class AppSettings {
     /// named while it is not connected.
     package private(set) var microphoneName: String?
 
-    /// Whether to show what was dictated after every utterance.
+    /// Whether a word says so when a sentence has gone in. It used to be whether the
+    /// result panel was shown after every sentence, and is kept under the same key. A
+    /// sentence that did not reach the cursor is said whatever this is.
     package var showsResults: Bool {
         didSet {
             guard showsResults != oldValue else { return }

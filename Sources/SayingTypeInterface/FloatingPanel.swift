@@ -80,6 +80,12 @@ final class FloatingPanel<Content: View> {
     /// pointer to another screen halfway through a sentence.
     private var screen: NSScreen?
 
+    /// Counts every showing and every going, so that a panel on its way out can tell
+    /// whether it has been asked for again in the meantime.
+    private var turn = 0
+    /// Whether it is fading out at this moment.
+    private(set) var isLeaving = false
+
     /// Called when the pointer enters or leaves a panel that takes clicks.
     var onHover: ((Bool) -> Void)?
 
@@ -90,6 +96,7 @@ final class FloatingPanel<Content: View> {
     var frame: NSRect? { panel?.frame }
     var visibleFrameOfItsScreen: NSRect? { screen?.visibleFrame }
     var windowNumber: Int? { panel?.windowNumber }
+    var opacity: CGFloat? { panel?.alphaValue }
 
     /// - Parameters:
     ///   - takesClicks: false for a panel that only shows something, which then lets
@@ -114,20 +121,31 @@ final class FloatingPanel<Content: View> {
                 NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
                 ?? NSScreen.main
         }
+        turn += 1
         if let visible = screen?.visibleFrame {
             // Bottom centre, out of the way of what is being written.
-            panel.setFrame(
-                NSRect(
-                    x: (visible.midX - size.width / 2).rounded(),
-                    y: visible.minY + aboveBottom,
-                    width: size.width,
-                    height: size.height
-                ),
-                display: true
+            let frame = NSRect(
+                x: (visible.midX - size.width / 2).rounded(),
+                y: visible.minY + aboveBottom,
+                width: size.width,
+                height: size.height
             )
+            if isLeaving {
+                // A press made while the last notice is still on its way out. An
+                // animation in flight goes on writing the frame and the opacity until
+                // another takes its place, so one that takes no time takes its place.
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0
+                    panel.animator().alphaValue = 1
+                    panel.animator().setFrame(frame, display: true)
+                }
+            }
+            panel.setFrame(frame, display: true)
         } else {
             panel.setContentSize(size)
         }
+        isLeaving = false
+        panel.alphaValue = 1
         if cornerRadius != self.cornerRadius {
             background.maskImage = Self.mask(cornerRadius: cornerRadius)
             self.cornerRadius = cornerRadius
@@ -169,8 +187,43 @@ final class FloatingPanel<Content: View> {
     }
 
     func hide() {
+        turn += 1
+        isLeaving = false
         panel?.orderOut(nil)
+        panel?.alphaValue = 1
         screen = nil
+    }
+
+    /// How far a panel rises as it goes, and how long going takes.
+    static var rise: CGFloat { 14 }
+    static var leaving: Double { 0.22 }
+
+    /// Takes the panel away by letting it rise a little as it fades, which is how to say
+    /// "done" without a word more: it went up, the way the sentence went into the page.
+    ///
+    /// Showing it again before it has gone brings it back whole, where it belongs. It is
+    /// taken off the screen by the clock and not by the animation's own ending, so that
+    /// it goes whether or not anything is drawing the animation. With Reduce Motion on
+    /// it fades where it is.
+    func leave() {
+        guard let panel, panel.isVisible, !isLeaving else { return }
+        turn += 1
+        let mine = turn
+        isLeaving = true
+        var higher = panel.frame
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            higher.origin.y += Self.rise
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.leaving
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().alphaValue = 0
+            panel.animator().setFrame(higher, display: true)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.leaving + 0.03) { [weak self] in
+            guard let self, self.turn == mine else { return }
+            self.hide()
+        }
     }
 
     private func build(_ content: Content) {

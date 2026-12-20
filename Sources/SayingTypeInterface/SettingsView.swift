@@ -93,7 +93,10 @@ struct SettingsView: View {
             if !status.canPreview, settings.showsLivePreview {
                 note("目前的模型不夠快，說話時不會顯示文字。")
             }
-            Toggle("聽寫後顯示結果", isOn: $settings.showsResults)
+            Toggle("輸入完成時顯示提示", isOn: $settings.showsResults)
+            if !settings.showsResults {
+                note("輸入失敗時還是會顯示原因。")
+            }
         } header: {
             Text("聽寫")
         }
@@ -185,7 +188,7 @@ struct SettingsView: View {
             }
             if !status.personalFileProblems.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("有規則檔讀不進來，已略過；其餘照常運作", systemImage: "exclamationmark.triangle.fill")
+                    Label("有檔案讀不進來，已略過；其餘照常運作", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                     ForEach(status.personalFileProblems, id: \.self) { problem in
                         Text(problem)
@@ -200,7 +203,7 @@ struct SettingsView: View {
         } footer: {
             footnote(
                 "放在這兩個資料夾的詞彙和規則只留在這台 Mac 上，和內建的衝突時以你的為準。"
-                    + "修改之後，重新啟動 SayingType 才會生效。")
+                    + "修改存檔後，下一句就會生效。")
         }
     }
 

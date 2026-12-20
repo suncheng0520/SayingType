@@ -112,15 +112,9 @@ public enum RuleLoader {
     public static func loadPersonal(in directory: URL) -> (
         rules: RuleSet, problems: [PersonalFileProblem]
     ) {
-        let files =
-            ((try? FileManager.default.contentsOfDirectory(
-                at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]))
-            ?? [])
-            .filter { $0.pathExtension == "yaml" }
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
         var rules = RuleSet()
         var problems: [PersonalFileProblem] = []
-        for file in files {
+        for file in personalFiles(in: directory) {
             do {
                 rules = rules.merged(with: try load(contentsOf: file))
             } catch let error as LoadError {
@@ -132,6 +126,15 @@ public enum RuleLoader {
             }
         }
         return (rules, problems)
+    }
+
+    /// The files of a person's own rules folder, in the order they are read.
+    public static func personalFiles(in directory: URL) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]))
+            ?? [])
+            .filter { $0.pathExtension == "yaml" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
     /// Loads `default.yaml` and then the named profile on top of it. `default.yaml` always

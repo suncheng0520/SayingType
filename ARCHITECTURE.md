@@ -444,6 +444,21 @@ switch a shipped rule off. Unlike a shipped file, one of these that cannot be us
 not stop anything. It is left out, and `Pipeline.problems` says which and why, because a
 slip in a file edited by hand must not cost the person the sentence they have just said.
 
+The same holds for their own dictionary folder since 2026-12-19
+(`DictionaryLoader.loadPersonal`), and a problem names its folder. Two things make a
+dictionary file one that cannot be used which did not before: a key that is not an
+entry's, and a `match` that is neither `exact` nor `phonetic`. The synthesised decoder
+passed over an unknown key without a word, so `not_preceded_by` left an entry with no
+condition and it applied everywhere; entries are decoded by hand and every key is looked
+at. The whole file is left out, not the one entry, so that nothing is used with half of
+what it says.
+
+**The pipeline is built again when a person's files change.** `PersonalFilesStamp` is
+which files the two loaders would read, asked of the loaders, with each one's size and
+date. Whoever keeps a pipeline between sentences takes one before each sentence and
+compares; the app does. It costs a listing of two folders and reads nothing.
+`docs/measurements.md` section 42.
+
 Conditions can test the character class of the neighbouring character, the category of the
 neighbouring dictionary span, or a literal prefix or suffix. `ScriptClass.of` has one
 non-obvious ordering, which is documented in the code and has its own test:
@@ -801,6 +816,17 @@ that whoever builds the rest does not rediscover it.
   AppKit `NSPanel` underneath, with SwiftUI drawing inside it. One thing learned doing it: a
   hosting view told to install no sizing constraints reports a fitting size of zero, so the
   panel asks SwiftUI for the size directly. Section 28 of the measurements.
+- **What is shown when a sentence ends is a value, and a panel that is leaving can be
+  called back.** `ResultPanel.Outcome.ending` says which of four things follows a
+  dictation: nothing, a word in the indicator, a warning in it, or the result panel's
+  short form. A sentence that went in gets the word and no panel, because the sentence
+  is in the page and in the history. The word leaves by rising as it fades
+  (`FloatingPanel.leave`), and two things about that were decided by what goes wrong.
+  The panel is taken off the screen by the clock and not by the animation's ending. And
+  `show` on a panel that is leaving replaces the animation with one of no duration,
+  because an animation in flight goes on writing the window's frame and opacity, and a
+  key pressed straight after a sentence would otherwise open on a panel half faded.
+  Section 41.
 
 Platform code belongs in the app target, behind protocols the core can fake in tests.
 

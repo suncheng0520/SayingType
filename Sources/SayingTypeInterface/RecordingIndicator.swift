@@ -250,6 +250,12 @@ package final class RecordingIndicator {
         panel.hide()
     }
 
+    /// Takes a notice away by letting it rise as it fades. For the one that says a
+    /// sentence went in.
+    package func leave() {
+        panel.leave()
+    }
+
     private func present(_ next: IndicatorContent) {
         content = next
         panel.show(IndicatorView(content: next), cornerRadius: next.cornerRadius)

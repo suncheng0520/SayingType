@@ -153,6 +153,10 @@ final class DictationController {
     private let results = ResultPanel()
     private var engine: (any TranscriptionEngine)?
     private var pipeline: Pipeline?
+    /// What the person's own files looked like when `pipeline` was built from them.
+    private var pipelineStamp: PersonalFilesStamp?
+    /// Whether a file of the person's own has been left out since they were last told.
+    private var owesFileWarning = false
     private var levelTimer: Timer?
     private var policy = PushToTalkPolicy(style: .toggle)
 
@@ -325,14 +329,30 @@ final class DictationController {
         announce()
     }
 
+    /// Keeps how a dictation ended, and shows what that ending calls for.
+    ///
+    /// A sentence that went in gets a word in the indicator, which then rises and is
+    /// gone; the sentence is in the page and in the history. Only what went wrong gets
+    /// the panel, and in its short form: what happened and why.
     private func remember(
         recognised: String, result: AnnotatedText, outcome: ResultPanel.Outcome
     ) {
         lastRecognised = recognised
         lastAnnotated = result
         lastOutcome = outcome
-        if showsResults {
-            results.show(recognised: recognised, result: result, outcome: outcome)
+        switch outcome.ending(showingNotices: showsResults, filesLeftOut: owesFileWarning) {
+        case .nothing:
+            indicator.hide()
+        case .notice(let words):
+            indicator.show(message: words, tone: .good)
+            hideIndicator(after: ResultPanel.noticeStay, rising: true)
+        case .warning(let words):
+            owesFileWarning = false
+            indicator.show(message: words, tone: .warning)
+            hideIndicator(after: 5)
+        case .panel:
+            indicator.hide()
+            results.show(recognised: recognised, result: result, outcome: outcome, brief: true)
         }
     }
 
@@ -842,11 +862,17 @@ final class DictationController {
     }
 
     private func finish(samples: [Float], target: String?) async {
+        // The indicator is not taken away here. Every way out below says what becomes of
+        // it, because two of them have something to say in it: that the sentence went in,
+        // and that recognition failed. Hidden here, as it used to be, the second was
+        // shown and taken away in the same moment and nobody ever saw it.
         defer {
-            indicator.hide()
             if case .thinking = state { state = .ready }
         }
-        guard let engine else { return }
+        guard let engine else {
+            indicator.hide()
+            return
+        }
 
         do {
             let pipeline = try currentPipeline()
@@ -887,17 +913,19 @@ final class DictationController {
                 // goes to the clipboard and the panel says where it went.
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(text, forType: .string)
-                // Shown whatever the panel setting is: a sentence that did not reach the
-                // cursor is exactly the case someone needs to see.
-                lastRecognised = transcript.text
-                lastAnnotated = result
-                lastOutcome = .copiedBecauseInsertionFailed(
-                    reason: Self.reason(for: error),
-                    needsPermission: Self.isPermissionProblem(error)
-                )
-                presentLastResult()
+                // Shown whatever the setting is: a sentence that did not reach the cursor
+                // is exactly the case someone needs to see.
+                remember(
+                    recognised: transcript.text, result: result,
+                    outcome: .copiedBecauseInsertionFailed(
+                        reason: Self.reason(for: error),
+                        needsPermission: Self.isPermissionProblem(error)
+                    ))
             }
         } catch {
+            // The state is still "thinking" until this function has returned, and a
+            // notice is not taken away while it is; so it is said to be over first.
+            state = .ready
             indicator.show(message: "辨識失敗", tone: .warning)
             hideIndicator(after: 3)
         }
@@ -964,19 +992,30 @@ final class DictationController {
         }
         switch insertion {
         case .notTrusted:
-            return "沒有輔助使用權限。重新建置過的 app 在 macOS 眼中是新的程式，之前授權過的不算，要到「系統設定 → 隱私權與安全性 → 輔助使用」重新勾選。"
+            return
+                "沒有輔助使用權限。重新建置過的 app 在 macOS 眼中是新的程式，之前授權過的不算，要到「系統設定 → 隱私權與安全性 → 輔助使用」重新勾選。文字已複製到剪貼簿。"
         case .secureField:
-            return "現在正在輸入密碼，SayingType 不會往密碼欄打字。"
+            return "現在正在輸入密碼，SayingType 不會往密碼欄打字。文字已複製到剪貼簿。"
         case .everyMethodFailed:
             return "寫不進目前的欄位，也送不出貼上。文字在剪貼簿裡，手動貼上即可。"
         }
     }
 
     private func currentPipeline() throws -> Pipeline {
-        if let pipeline, pipeline.mode == mode { return pipeline }
+        // Looked at before every sentence, so that a rule somebody has just written is in
+        // force in the next thing they say. They used to have to quit and open the app
+        // again. Taken before the files are read: one saved while they are being read
+        // is then seen the next time.
+        let stamp = PersonalFilesStamp(
+            dictionary: UserLocations.dictionaryDirectory, rules: UserLocations.rulesDirectory)
+        if let pipeline, pipeline.mode == mode {
+            if stamp == pipelineStamp { return pipeline }
+            Self.log.notice("a personal file changed; reading them again")
+        }
         let built = try Configuration.loadPipeline(
             mode: mode, profile: profile, enabledRules: settings.enabledRules)
         pipeline = built
+        pipelineStamp = stamp
         // How many, and no more: enough to tell from the log whether a person's own
         // files were read at all.
         Self.log.notice(
@@ -987,10 +1026,15 @@ final class DictationController {
         let problems = built.problems.map(\.description)
         if problems != status.personalFileProblems {
             status.personalFileProblems = problems
+            owesFileWarning = !problems.isEmpty
             // The file's name and no more. What is wrong with it quotes the file, and a
-            // person's rules are made of their own words.
+            // person's rules and terms are made of their own words.
             for problem in built.problems {
-                Self.log.error("left out a personal rules file: \(problem.file, privacy: .public)")
+                Self.log.error(
+                    """
+                    left out a personal \(problem.kind.rawValue, privacy: .public) file: \
+                    \(problem.file, privacy: .public)
+                    """)
             }
             onStateChange?(state)
         }
@@ -1003,13 +1047,20 @@ final class DictationController {
     /// starts a recording in the same panel, and the timer left over from the notice must
     /// not take that away half a second into the sentence; nor may an earlier notice's
     /// timer cut a later notice short.
-    private func hideIndicator(after seconds: Double) {
+    ///
+    /// - Parameter rising: whether it goes by rising as it fades, which is how the word
+    ///   that a sentence went in leaves.
+    private func hideIndicator(after seconds: Double, rising: Bool = false) {
         notices += 1
         let mine = notices
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             guard let self, self.notices == mine else { return }
             guard self.state != .recording, self.state != .thinking else { return }
-            self.indicator.hide()
+            if rising {
+                self.indicator.leave()
+            } else {
+                self.indicator.hide()
+            }
         }
     }
     private var notices = 0

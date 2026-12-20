@@ -102,18 +102,18 @@ public struct Pipeline: Sendable {
             dictionaries.isEmpty
             ? try DictionaryLoader.loadDirectory(dictionaryDirectory)
             : try DictionaryLoader.load(names: dictionaries, in: dictionaryDirectory)
-        if let userDictionaryDirectory,
-            FileManager.default.fileExists(atPath: userDictionaryDirectory.path)
-        {
-            dictionary.merge(try DictionaryLoader.loadDirectory(userDictionaryDirectory))
+        var problems: [PersonalFileProblem] = []
+        if let userDictionaryDirectory {
+            let personal = DictionaryLoader.loadPersonal(in: userDictionaryDirectory)
+            dictionary.merge(personal.dictionary)
+            problems += personal.problems
         }
         var rules = try RuleLoader.load(profile: profile, in: ruleDirectory)
             .switchingOn(enabledRules)
-        var problems: [PersonalFileProblem] = []
         if let userRuleDirectory {
             let personal = RuleLoader.loadPersonal(in: userRuleDirectory)
             rules = rules.merged(with: personal.rules)
-            problems = personal.problems
+            problems += personal.problems
         }
         return Pipeline(
             mode: mode,

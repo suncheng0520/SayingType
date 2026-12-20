@@ -206,7 +206,11 @@ Working today:
 - A history window: every sentence of the session, what the dictionary and the rules
   changed in each, and a way to say what a wrong word should have been, in force from the
   next sentence.
-- 552 tests in 60 suites pass. Acceptance cases 001 and 002 both pass.
+- When a sentence has gone in, one word that says so and is gone inside a second. When it
+  has not, that it failed, why, and that the history has it.
+- Your own dictionary and rules are read again when you save them, and a file with a
+  fault in it is left out and named and does not stop dictation.
+- 570 tests in 62 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

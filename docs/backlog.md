@@ -299,6 +299,16 @@ layer, and the room for the words is a stated height, the panel having been 22 p
 short for every sentence. Both are held by tests, the first by a photograph of the real
 panel. `docs/measurements.md` section 29.
 
+**21a. A word when a sentence went in** `area:app` **done, not yet dictated with**
+Asked for on 2026-12-19: the result panel put the sentence, what was heard, counts and
+three buttons over the page after every sentence, when the sentence was already in the
+page. A sentence that went in now gets one word in the indicator, 輸入成功 or 已貼上,
+which rises as it fades and is gone inside a second. One that did not reach the cursor
+gets the panel's short form: that it failed, that the history has it, and why. The
+whole panel is still shown to whoever asks for the last sentence from the menu.
+`docs/measurements.md` section 41. Open: whether 0.8 s is the right stay, and whether
+the capsule should be as narrow as its word.
+
 **22. End-to-end in Cursor** `area:app` **needs a human**
 Hold the key, speak, release, corrected Traditional Chinese appears at the cursor. Every
 piece is written and the app runs, but the path has never been exercised against real
@@ -359,24 +369,28 @@ file in it that cannot be used is left out and named, and dictation goes on. A r
 edits only the characters it changes, so one written with its context works beside a
 dictionary term. `docs/measurements.md` section 37.
 
-**27h. A changed personal file should not need a restart** `area:app`
-The pipeline is built once, at launch. Somebody trying a rule has to quit and reopen to
-see it. Looking at the two folders' modification times before each sentence would do.
-A word taught in the app is the exception: the app wrote the file, so it reads the
-dictionary again itself.
+**27h. A changed personal file should not need a restart** `area:app` **done, not yet tried by a person**
+The pipeline was built once, at launch, and somebody trying a rule had to quit and
+reopen to see it. The app now looks at the files of both folders before each sentence,
+their sizes and dates (`PersonalFilesStamp`, 130 microseconds), and builds the pipeline
+again when they differ (2026-12-19). `docs/measurements.md` section 42.
 
 **27k. Fill the teaching form from a selection** `area:app`
 The word that was wrong has to be typed or pasted into the form. Selecting it in the
 sentence should be enough, which wants a text view that says what is selected.
 
-**27i. A personal dictionary that does not parse stops dictation** `area:core`
+**27i. A personal dictionary that does not parse stops dictation** `area:core` **done**
 Rules are forgiven a broken file since 27a's second half; the dictionary is not. The
-pipeline throws, the recording is lost, and the indicator says recognition failed. The
-same treatment: leave the file out, say which.
+pipeline threw, the recording was lost, and the indicator was meant to say recognition
+had failed (and never did; section 41). The same treatment now (2026-12-19): the file is
+left out and named, with its folder, and the first sentence to go in afterwards says
+so. Section 42.
 
-**27j. A misspelled key in a dictionary entry is ignored** `area:dict`
-`not_preceded_by` for `notPrecededBy` loads without complaint and the entry has no
-condition, so it applies everywhere. A key that is not known should be an error.
+**27j. A misspelled key in a dictionary entry is ignored** `area:dict` **done**
+`not_preceded_by` for `notPrecededBy` loaded without complaint and the entry had no
+condition, so it applied everywhere. A key that is not an entry's, and a `match` that
+is neither of the two, now stop the file, and the message names the entry and offers
+the key that was meant (2026-12-19). Section 42.
 
 **27b. Script conversion damages ordinary Traditional words** `area:core` **done**
 Measured in section 22: 沉默 becomes 沈默, 干擾 becomes 乾擾. Dictionary terms are protected;

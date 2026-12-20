@@ -67,8 +67,10 @@ Built and working today:
   typed is recognised once, from the whole recording, after you let go. `sayingtype live
   file.wav` plays a recording to an engine at speaking speed and prints what the preview
   would have shown and when. Section 26.
-- Each result shows for a moment and is kept under History in the menu, where choosing a
-  sentence copies it. The history is in memory only and ends when the app quits.
+- A sentence that went in gets one word, 輸入成功 or 已貼上, which rises and is gone
+  inside a second. One that did not reach the cursor says so and why, and is on the
+  clipboard. Every sentence is kept under History in the menu, where choosing one copies
+  it. The history is in memory only and ends when the app quits. Section 41.
 - A history window lists every sentence since the app was opened with what the dictionary
   and the rules changed in it. When a word came out wrong you say there what it should
   have been, see what the sentence would become, and it is right from the next sentence
@@ -77,8 +79,8 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 552 tests in 60 suites pass. Five run only where the Qwen3-ASR model is installed, and
-  nine that draw or show the interface, or ask the open applications where their
+- 570 tests in 62 suites pass. Five run only where the Qwen3-ASR model is installed, and
+  ten that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.
 
@@ -208,9 +210,19 @@ but such a sound is left out, and `嗯。` said alone is kept. It is off until y
 here or with 去掉停頓時的「嗯」 in the settings, because `喔喔喔，我懂了` would lose its
 `喔喔喔` too. The history window shows each one it left out.
 
-Only 在 is edited, so the rule works even where 明天 is a dictionary term. A file there that
-cannot be read is left out and named, in the app's menu and on the command line, and
-dictation goes on without it.
+Only 在 is edited, so the rule works even where 明天 is a dictionary term.
+
+A file you save in either folder is in force in the next sentence; the app does not
+need to be opened again. One that cannot be used is left out and named, in the app's
+menu and on the command line, and dictation goes on without it. That includes a
+dictionary entry with a key that is not one, so `not_preceded_by` is told to you and
+not passed over:
+
+```
+warning: left out your own dictionary/machines.yaml: entry 1 under "machines" (三號機)
+has the key "not_preceded_by", which is not one a dictionary entry has; did you mean
+"notPrecededBy"?
+```
 
 `match` is per entry, not a global threshold, and that is a measured decision. A phonetic
 metric was prototyped and scored against real confusions: the worst pair we must match,

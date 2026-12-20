@@ -15,9 +15,16 @@ struct ResultContent: Equatable {
     var heard: String?
     var summary: String
     var needsPermission: Bool
+    /// The short form: what happened and why, and nothing of the sentence. It is what is
+    /// shown unasked, when something went wrong. The whole of it is for someone who asked.
+    var isBrief: Bool
 
-    init(id: Int, recognised: String, result: AnnotatedText, outcome: ResultPanel.Outcome) {
+    init(
+        id: Int, recognised: String, result: AnnotatedText, outcome: ResultPanel.Outcome,
+        brief: Bool = false
+    ) {
         self.id = id
+        isBrief = brief
         headline = outcome.headline
         isProblem = outcome.isProblem
         // Why it failed, not just that it failed. Without this the three insertion
@@ -66,9 +73,11 @@ struct ResultView: View {
                 Text(content.headline)
                     .font(.system(size: 12, weight: .semibold))
                 Spacer(minLength: 8)
-                Text(content.summary)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
+                if !content.isBrief {
+                    Text(content.summary)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.tertiary)
+                }
             }
             if !content.detail.isEmpty {
                 Text(content.detail)
@@ -76,23 +85,23 @@ struct ResultView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !content.text.isEmpty {
+            if showsSentence {
                 // The whole sentence is in the menu's history; this is a glance at it.
                 Text(content.text)
                     .font(.system(size: 15))
                     .lineLimit(6)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let heard = content.heard {
+            if let heard = content.heard, !content.isBrief {
                 Text("聽到：\(heard)")
                     .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !content.text.isEmpty || content.needsPermission {
+            if showsSentence || content.needsPermission {
                 HStack(spacing: 8) {
-                    if !content.text.isEmpty {
+                    if showsSentence {
                         Button(copied ? "已複製" : "複製") {
                             actions.copy()
                             copied = true
@@ -116,6 +125,10 @@ struct ResultView: View {
         // A new utterance is a new view, so nothing said about the last one stays.
         .id(content.id)
     }
+
+    /// The sentence and what can be done with it, which the short form leaves out: it is
+    /// on the clipboard and in the history, and the panel is there to say why.
+    private var showsSentence: Bool { !content.isBrief && !content.text.isEmpty }
 }
 
 /// Shows what was just dictated, so that nothing a person said can disappear without trace.
@@ -136,6 +149,13 @@ struct ResultView: View {
 /// that went astray. Resting the pointer on the panel holds it, so its buttons can still
 /// be reached.
 ///
+/// Since 2026-12-19 it is not shown at all for a sentence that went where it should.
+/// The person who uses this asked why so much was put in front of them after every
+/// sentence when the sentence was already in the page: a word that it went in, and gone.
+/// So that is what success gets, in the indicator (`Outcome.ending`), and this panel is
+/// for what went wrong, in a short form that says what and why, and for someone who asks
+/// to see the last sentence again, who gets all of it.
+///
 /// Like the recording indicator, this must not take focus. Unlike the indicator it has
 /// buttons, so it accepts clicks: a non-activating panel can be clicked without bringing
 /// the application forward, which is what lets Copy work while the insertion point stays
@@ -155,7 +175,7 @@ package final class ResultPanel {
             switch self {
             case .inserted: "已輸入"
             case .pasted: "已貼上"
-            case .copiedBecauseInsertionFailed: "無法輸入到游標，已複製到剪貼簿"
+            case .copiedBecauseInsertionFailed: "輸入失敗，可到歷史記錄找回"
             case .nothingHeard: "沒有聽到內容"
             }
         }
@@ -174,6 +194,41 @@ package final class ResultPanel {
             }
         }
 
+        /// What to put in front of a person when a dictation ends this way.
+        ///
+        /// A sentence that went in gets a word and no more. The sentence is in the page,
+        /// which is where they are looking, and in the history. A paste is called a
+        /// paste: it was sent and not seen to arrive, so it is not called a success.
+        ///
+        /// A sentence that did not reach the cursor is always said, whatever the
+        /// setting: that is the one somebody needs to know about.
+        ///
+        /// One more thing can ride on a sentence that went in: that a file of the
+        /// person's own was left out since they last heard of it. They have just saved
+        /// it and said a sentence to try it, the sentence went in without their rule, and
+        /// the only other sign is a line in the menu. It is said whatever the setting,
+        /// and not on top of a failure, which has its own reason to give; whoever asked
+        /// goes on owing it until a sentence goes in.
+        ///
+        /// - Parameters:
+        ///   - showingNotices: the setting that a person may switch off.
+        ///   - filesLeftOut: whether there is such a file to tell them of.
+        package func ending(showingNotices: Bool, filesLeftOut: Bool = false) -> Ending {
+            let leftOut = "有個人字典或規則檔讀不進來，已略過。詳情在選單裡。"
+            switch self {
+            case .inserted:
+                if filesLeftOut { return .warning("輸入成功。\(leftOut)") }
+                return showingNotices ? .notice("輸入成功") : .nothing
+            case .pasted:
+                if filesLeftOut { return .warning("已貼上。\(leftOut)") }
+                return showingNotices ? .notice("已貼上") : .nothing
+            case .copiedBecauseInsertionFailed:
+                return .panel
+            case .nothingHeard:
+                return showingNotices ? .panel : .nothing
+            }
+        }
+
         /// The actionable half. `headline` says what happened; this says why, because the
         /// three ways insertion can fail are indistinguishable on screen otherwise and each
         /// one needs a different thing done about it.
@@ -185,6 +240,22 @@ package final class ResultPanel {
             }
         }
     }
+
+    /// What a person is shown when a dictation ends.
+    package enum Ending: Equatable {
+        /// The indicator goes and nothing takes its place.
+        case nothing
+        /// A word in the indicator, which then rises and is gone.
+        case notice(String)
+        /// A line in the indicator that stays long enough to read, because it carries
+        /// something that needs doing.
+        case warning(String)
+        /// The panel, in its short form, with the reason.
+        case panel
+    }
+
+    /// How long the word that a sentence went in stays before it goes.
+    package static let noticeStay = 0.8
 
     /// How long a result stays on screen, in seconds.
     ///
@@ -223,13 +294,16 @@ package final class ResultPanel {
     ///   - outcome: how it ended, which decides the headline.
     ///   - seconds: how long to stay. Left out, it is the brief stay a fresh result gets;
     ///     someone who asked to see the last result again is given longer.
+    ///   - brief: the short form, for a problem shown unasked. Somebody who asked to see
+    ///     the last sentence gets the whole of it.
     package func show(
-        recognised: String, result: AnnotatedText, outcome: Outcome, staying seconds: Double? = nil
+        recognised: String, result: AnnotatedText, outcome: Outcome,
+        staying seconds: Double? = nil, brief: Bool = false
     ) {
         shown += 1
         text = result.rendered
         let content = ResultContent(
-            id: shown, recognised: recognised, result: result, outcome: outcome)
+            id: shown, recognised: recognised, result: result, outcome: outcome, brief: brief)
         let actions = ResultActions(
             copy: { [weak self] in self?.copyToClipboard() },
             insertAgain: { [weak self] in

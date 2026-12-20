@@ -186,6 +186,75 @@ struct ResultContentTests {
         #expect(ResultPanel.stay(for: .nothingHeard(reason: "")) == 4)
     }
 
+    @Test("a sentence that went in gets a word and no panel, and one that did not gets the reason")
+    func endings() {
+        typealias Outcome = ResultPanel.Outcome
+        let failed = Outcome.copiedBecauseInsertionFailed(reason: "", needsPermission: false)
+        // A write that was read back is a success. A paste was sent and not seen to
+        // arrive, so it is called a paste.
+        #expect(Outcome.inserted.ending(showingNotices: true) == .notice("輸入成功"))
+        #expect(Outcome.pasted.ending(showingNotices: true) == .notice("已貼上"))
+        #expect(failed.ending(showingNotices: true) == .panel)
+        #expect(Outcome.nothingHeard(reason: "").ending(showingNotices: true) == .panel)
+
+        // With the notices switched off, the one thing still said is that a sentence did
+        // not reach the cursor.
+        #expect(Outcome.inserted.ending(showingNotices: false) == .nothing)
+        #expect(Outcome.pasted.ending(showingNotices: false) == .nothing)
+        #expect(failed.ending(showingNotices: false) == .panel)
+        #expect(Outcome.nothingHeard(reason: "").ending(showingNotices: false) == .nothing)
+    }
+
+    @Test("a file of one's own that was left out is said with the sentence that went in")
+    func aFileLeftOut() {
+        typealias Outcome = ResultPanel.Outcome
+        // Whatever the setting: it is a problem, and its only other sign is in the menu.
+        for showing in [true, false] {
+            guard
+                case .warning(let written) = Outcome.inserted.ending(
+                    showingNotices: showing, filesLeftOut: true),
+                case .warning(let pasted) = Outcome.pasted.ending(
+                    showingNotices: showing, filesLeftOut: true)
+            else {
+                Issue.record("a file left out was not said")
+                return
+            }
+            #expect(written.hasPrefix("輸入成功。"))
+            #expect(pasted.hasPrefix("已貼上。"))
+            #expect(pasted.contains("選單"))
+        }
+        // Not on top of a failure, which has a reason of its own to give.
+        let failed = Outcome.copiedBecauseInsertionFailed(reason: "", needsPermission: false)
+        #expect(failed.ending(showingNotices: true, filesLeftOut: true) == .panel)
+        #expect(
+            Outcome.nothingHeard(reason: "").ending(showingNotices: false, filesLeftOut: true)
+                == .nothing)
+    }
+
+    @Test("the word that a sentence went in is gone within a second and a half")
+    func theNoticeIsBrief() {
+        let gone = ResultPanel.noticeStay + FloatingPanel<IndicatorView>.leaving
+        #expect(gone > 0.6)
+        #expect(gone < 1.5)
+    }
+
+    @Test("a failure shown unasked says where the sentence is, and is the short form")
+    func theShortForm() {
+        let outcome = ResultPanel.Outcome.copiedBecauseInsertionFailed(
+            reason: "寫不進目前的欄位。", needsPermission: false)
+        let unasked = ResultContent(
+            id: 1, recognised: "卡謬", result: text("卡繆"), outcome: outcome, brief: true)
+        #expect(unasked.isBrief)
+        #expect(unasked.headline == "輸入失敗，可到歷史記錄找回")
+        #expect(unasked.detail == "寫不進目前的欄位。")
+        // Somebody who asks to see the last sentence gets all of it.
+        let asked = ResultContent(
+            id: 2, recognised: "卡謬", result: text("卡繆"), outcome: outcome)
+        #expect(!asked.isBrief)
+        #expect(asked.text == "卡繆")
+        #expect(asked.heard == "卡謬")
+    }
+
     /// A paste is sent to whatever has the keyboard and is not seen to arrive, so it is
     /// not called more than it is, and it is not called a problem either.
     @Test("a paste says it was pasted, and is not a problem")
@@ -311,6 +380,21 @@ struct SnapshotTests {
                 glyph: .symbol("exclamationmark.triangle.fill", .warning),
                 status: "引擎無法使用：模型載入逾時。請到設定裡重新選擇模型，或重新啟動 SayingType"),
             "9-notice-long")
+        // All that is shown for a sentence that went where it should.
+        try indicator(
+            IndicatorContent(glyph: .symbol("checkmark.circle.fill", .good), status: "已貼上"),
+            "10-went-in-pasted")
+        try indicator(
+            IndicatorContent(glyph: .symbol("checkmark.circle.fill", .good), status: "輸入成功"),
+            "11-went-in-written")
+        if case .warning(let words) = ResultPanel.Outcome.pasted.ending(
+            showingNotices: true, filesLeftOut: true)
+        {
+            try indicator(
+                IndicatorContent(
+                    glyph: .symbol("exclamationmark.triangle.fill", .warning), status: words),
+                "12-went-in-file-left-out")
+        }
     }
 
     @Test("the result", .enabled(if: SnapshotTests.folder != nil))
@@ -340,6 +424,32 @@ struct SnapshotTests {
                         dark: dark),
                     named: "result-\(name)", dark: dark)
                 #expect(size.width == ResultView.width + 48)
+            }
+        }
+
+        // What is shown unasked when a sentence did not reach the cursor: the short form.
+        let reasons: [(String, String, Bool)] = [
+            (
+                "5-failed-no-permission",
+                "沒有輔助使用權限。重新建置過的 app 在 macOS 眼中是新的程式，之前授權過的不算，"
+                    + "要到「系統設定 → 隱私權與安全性 → 輔助使用」重新勾選。文字已複製到剪貼簿。",
+                true
+            ),
+            ("6-failed-no-field", "寫不進目前的欄位，也送不出貼上。文字在剪貼簿裡，手動貼上即可。", false),
+        ]
+        for (name, reason, needsPermission) in reasons {
+            let content = ResultContent(
+                id: 1, recognised: "我昨天讀奧德賽跟鼠疫",
+                result: AnnotatedText(raw: "我昨天讀《奧德賽》和《鼠疫》"),
+                outcome: .copiedBecauseInsertionFailed(
+                    reason: reason, needsPermission: needsPermission),
+                brief: true)
+            for dark in [true, false] {
+                _ = try draw(
+                    onPanel(
+                        ResultView(content: content, actions: ResultActions()), radius: 16,
+                        dark: dark),
+                    named: "result-\(name)", dark: dark)
             }
         }
     }
@@ -381,8 +491,11 @@ struct SnapshotTests {
         status.triggerHint = "按 ⌥Space 開始，再按一次結束"
         status.canPreview = false
         status.personalFileProblems = [
-            "my-rules.yaml: it is not a valid rule file: rule \"personal.see-you\": "
-                + "its replacement has \\1; a group is written $1"
+            "rules/my-rules.yaml: it is not a valid rule file: rule \"personal.see-you\": "
+                + "its replacement has \\1; a group is written $1",
+            "dictionary/my-terms.yaml: entry 2 under \"machines\" (四號機) has the key "
+                + "\"not_preceded_by\", which is not one a dictionary entry has; "
+                + "did you mean \"notPrecededBy\"?",
         ]
         _ = try draw(
             SettingsView(
@@ -615,6 +728,67 @@ struct OnScreenTests {
             let brightness = try #require(colour.usingColorSpace(.sRGB)).brightnessComponent
             #expect(brightness < 0.975, "a corner of the panel has no shadow in it")
         }
+    }
+
+    /// What says a sentence went in: a word in the indicator, which rises as it fades.
+    /// Checked on the real screen because nothing drawn off it moves, and because a press
+    /// made while the word is on its way out must find the panel whole and in its place.
+    @Test(
+        "a notice rises and is gone, and comes back whole when it is asked for again",
+        .enabled(if: OnScreenTests.isAsked))
+    func leaving() async throws {
+        _ = NSApplication.shared
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let indicator = RecordingIndicator()
+        defer { indicator.hide() }
+        let leaving = FloatingPanel<IndicatorView>.leaving
+
+        indicator.show(message: "已貼上", tone: .good)
+        try await wait(0.4)
+        let resting = try #require(indicator.panel.frame)
+        try expectAtBottomCentre(indicator.panel)
+        _ = try await photograph(indicator.panel, as: "onscreen-went-in")
+
+        // Left alone, it goes.
+        indicator.leave()
+        #expect(indicator.panel.isLeaving)
+        try await wait(leaving / 2)
+        // Half way it is partly faded and partly risen, which is to say that something
+        // is drawing it going: measured at 0.63 and 5 points. Not asked of a machine too
+        // busy to have looked in time.
+        if indicator.panel.isLeaving {
+            let opacity = try #require(indicator.panel.opacity)
+            #expect(opacity > 0 && opacity < 1)
+            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                let risen = (indicator.panel.frame?.minY ?? 0) - resting.minY
+                #expect(risen > 0 && risen < FloatingPanel<IndicatorView>.rise)
+            }
+        }
+        try await wait(leaving / 2 + 0.3)
+        #expect(!indicator.panel.isVisible)
+        #expect(!indicator.panel.isLeaving)
+
+        // The next thing shown is whole and where it belongs.
+        indicator.show(message: "已貼上", tone: .good)
+        try await wait(0.3)
+        #expect(indicator.panel.frame == resting)
+        #expect(indicator.panel.opacity == 1)
+
+        // Asked for again while it is on its way out, as a key pressed straight after a
+        // sentence asks: it is not taken away, and it is not left faded or risen.
+        indicator.leave()
+        try await wait(leaving / 2)
+        indicator.show(ending: "放開右 ⌘ 結束")
+        try await wait(leaving + 0.4)
+        #expect(indicator.panel.isVisible)
+        #expect(!indicator.panel.isLeaving)
+        #expect(indicator.panel.opacity == 1)
+        try expectAtBottomCentre(indicator.panel)
+        #expect(indicator.panel.frame?.minY == resting.minY)
+        _ = try await photograph(indicator.panel, as: "onscreen-after-leaving")
+
+        #expect(NSApp.keyWindow == nil)
+        #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == front)
     }
 
     @Test(

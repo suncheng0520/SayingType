@@ -27,10 +27,10 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-19)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 358 core tests in
-40 suites, 78 platform tests in 7, 38 interface tests in 6 and 78 Qwen3-ASR engine tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 371 core tests in
+42 suites, 78 platform tests in 7, 43 interface tests in 6 and 78 Qwen3-ASR engine tests in
 7 pass. Five of the last run the real model and are skipped on a machine that does not have
-it, CI included. Eight of the interface tests draw the screens or show the real windows, and
+it, CI included. Nine of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
 when asked.
 
@@ -89,8 +89,22 @@ Built and covered by tests:
   `\1` (read as the digit) all stop the file. **A file of a person's own that cannot be
   used is left out and named, and dictation goes on** (`Pipeline.problems`,
   `PersonalFileProblem`); the app shows it in the menu and the settings and logs the
-  file's name only. The personal dictionary does not have that yet (backlog 27i), and a
-  changed file needs the app restarted (27h). `docs/measurements.md` section 37
+  file's name only. `docs/measurements.md` section 37
+- A person's own files, read again and checked (2026-12-19, backlog 27h, 27i, 27j).
+  The same forgiveness for the dictionary folder: `DictionaryLoader.loadPersonal` leaves
+  out a file that cannot be used and says which, where one unclosed quotation mark used
+  to lose the sentence just spoken. A problem names its folder, `dictionary/` or
+  `rules/`. **A key that is not an entry's stops the file**, and so does a `match` that
+  is neither `exact` nor `phonetic`: the synthesised decoder passed over
+  `not_preceded_by` without a word and the entry applied everywhere, so entries are
+  decoded by hand and every key is looked at. The message names the entry and offers
+  the key that was meant. The whole file is left out, never one entry of it. **The app
+  looks at both folders before every sentence** (`PersonalFilesStamp`: which files the
+  loaders would read, their sizes and dates, 130 microseconds) and builds the pipeline
+  again when they differ, so a saved file is in force in the next sentence. A file
+  newly left out is said in the indicator with the first sentence that goes in. Nobody
+  has edited a file and then dictated: the log says `a personal file changed; reading
+  them again` when it happens. Section 42
 - The hesitation rule, and a record of what a rule removes (2026-12-19, asked for by
   the user after section 39). Qwen3-ASR writes the sound a person makes while thinking
   as 嗯 or 哦 in a clause of its own. `fillers.hesitation-clause` drops such a clause:
@@ -162,10 +176,24 @@ Built and covered by tests:
 - `DictationHistory`, the last hundred results, twenty of them in the menu under 歷史記錄,
   where choosing one copies it, and all of them in the history window below. Each keeps
   what the engine wrote and the annotated result. In memory only and gone when the app quits: writing dictated text to disk
-  is a setting to be asked for, not a default. It exists because the panel that shows each
-  result now leaves after 1.5 s (4 s when something went wrong; the pointer resting on it
-  holds it), at the user's request on 2026-12-18: at twelve seconds it sat over the window
-  being typed into. A sentence that did not reach the cursor is fetched from History
+  is a setting to be asked for, not a default. It is where a sentence is fetched from when
+  it did not reach the cursor, and it is why so little need be shown when one did
+- What a sentence gets when it ends (2026-12-19, at the user's request, as the brief
+  panel of 2026-12-18 was). **A sentence that went in gets one word in the indicator and
+  no panel**: 輸入成功 for a write that was read back, 已貼上 for a paste, which is still
+  not called a success because it is not seen to arrive. It stays 0.8 s
+  (`ResultPanel.noticeStay`) and rises as it fades (`FloatingPanel.leave`). A sentence
+  that did not reach the cursor gets the result panel's short form whatever the
+  setting: 輸入失敗，可到歷史記錄找回, the reason, and the button to the settings only
+  when a permission is what is missing. The whole panel, with the sentence and its
+  buttons, is for whoever asks for the last sentence from the menu.
+  `ResultPanel.Outcome.ending` is that decision, tested as a value. **A panel that is
+  leaving is taken off the screen by the clock, and one shown again on its way out
+  replaces the animation with one that takes no time**, or a key pressed straight
+  after a sentence finds it faded and risen; `OnScreenTests` holds both on the real
+  screen. The indicator is not hidden in `finish`'s `defer` any more: it hid the notice
+  辨識失敗 in the moment it was shown, and nobody ever saw it. Not yet dictated with;
+  `docs/measurements.md` section 41
 - The history window and teaching a word (2026-12-19, step 8 of the second plan).
   `HistoryWindow` in the interface target, an ordinary window that takes the keyboard,
   opened from the top of the menu's history. Each sentence shows what the dictionary and
@@ -211,7 +239,7 @@ Built and covered by tests:
   none. The only reason to refuse is a password: a field that says it is secure, or the
   system's secure input being on with no field that says it is ordinary text.
   `TextInserter.plan` is that decision, tested as a value. A paste is not seen to arrive,
-  so the panel says 已貼上 for it and 已輸入 only for a write that was read back. Every
+  so it is called 已貼上, and only a write that was read back is called 輸入成功. Every
   insertion is logged with its method, the application and the element's role, never the
   text. No paste has been sent from a test: nothing here presses keys in the session of
   the person at the machine; `docs/measurements.md` section 29
