@@ -119,6 +119,12 @@ let package = Package(
             name: "SayingTypePlatformTests",
             dependencies: ["SayingTypePlatform"]
         ),
+        // What is done with the pieces the system's recogniser reports. The recogniser
+        // itself is never asked anything here: it answers an application and nobody else.
+        .testTarget(
+            name: "AppleSpeechEngineTests",
+            dependencies: ["AppleSpeechEngine", "SayingTypeCore"]
+        ),
         // Everything in the Qwen3-ASR engine that can be checked without the model: the
         // tokenizer, the prompt, the audio features and the download.
         .testTarget(

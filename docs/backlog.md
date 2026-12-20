@@ -144,7 +144,9 @@ spoken, and past ten seconds the beginning has to be settled to stop it. Qwen3-A
 instead be handed the text the last two attempts agreed on and continue from there.
 
 **13j. Previews from the built-in recogniser** `area:asr`
-The Speech framework reports partial results of its own. Not wired, not measured.
+The Speech framework reports partial results of its own. Not wired, not measured. Seen in
+passing in section 43: about a hundred in thirty seconds, with no times on them until
+the piece they belong to is finished.
 
 **13k. Whether to keep the history between launches** `area:app` `kind:decision`
 `DictationHistory` holds the last twenty results in memory and is gone at quit, because a
@@ -260,6 +262,18 @@ mended from the attempt that heard past the cut (18g); the final text has no suc
 attempt to ask. It would need the pieces to overlap. No dictation that long has been
 made yet. Section 34.
 
+**18h. A full stop at the end of every hold** `area:rules` `kind:decision`
+Qwen3-ASR and Whisper close whatever they are given with a full stop, so a thought said
+in three holds of the key is three sentences. The built-in recogniser writes no full stop
+at all, and the person using the app found its text broke less badly for it (section
+43). A rule could take the last full stop off a dictation, off until asked for as the
+hesitation rule is. Whether that is what they meant has been asked and not answered.
+
+**18i. The audio system took twelve seconds to answer, twice** `area:app`
+`the audio system answered in 12605 ms` and `12125 ms` in the log, both at a launch
+straight after another copy of the app was stopped; 803 ms at the launch between them.
+Section 30 measured 2.8 s. A key held in those seconds waits. Not looked into.
+
 **18g. A pause in the preview became a full stop** `area:core` **done**
 Reported on 2026-12-19. The preview settles the beginning at a quiet moment, which is
 where a person stops to think, and kept the full stop the engine closes every piece
@@ -308,6 +322,12 @@ gets the panel's short form: that it failed, that the history has it, and why. T
 whole panel is still shown to whoever asks for the last sentence from the menu.
 `docs/measurements.md` section 41. Open: whether 0.8 s is the right stay, and whether
 the capsule should be as narrow as its word.
+
+**21b. Nothing said is called a failure** `area:app`
+Every engine reports silence by throwing, and the controller answers any error with
+辨識失敗 in the indicator for three seconds. Until section 41 that notice was hidden in
+the moment it was shown; now a key held by accident says recognition failed. It should
+say nothing was heard, and say why only when the microphone gave no signal at all.
 
 **22. End-to-end in Cursor** `area:app` **needs a human**
 Hold the key, speak, release, corrected Traditional Chinese appears at the cursor. Every
@@ -432,9 +452,14 @@ could add them or remove them; which is taste. Section 32.
 Decided on 2026-12-19: add them, everywhere. Two rules in `rules/default.yaml`. A number
 with no letter in it is left as heard, and a dictionary term is never opened. Section 35.
 
-**27c. Score the built-in recogniser** `area:app`
-`sayingtype bench` cannot: a bare executable may not ask for speech recognition. Needs the
-bench to run under the app's identity.
+**27c. Score the built-in recogniser** `area:app` **done**
+`sayingtype bench` cannot: a bare executable may not ask for speech recognition. The
+commands are a library now, and the app started with `--command` runs the three that read
+a recording, as itself: `./Scripts/as-app.sh bench --models apple-speech`. On the 25
+recordings it is the quickest engine, 0.15 s, and the least accurate, 21.5% against
+Qwen3-ASR's 15.4%, most of the difference in English words and figures. Scoring it found
+that it lost all of a long dictation but the last sentence, which is mended.
+`docs/measurements.md` section 43.
 
 **27d. Which terms go in the decoder prompt** `area:core` **partly done**
 The prompt holds about thirty terms and a personal dictionary holds hundreds. When they do

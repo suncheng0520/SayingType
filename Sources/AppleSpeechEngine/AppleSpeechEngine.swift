@@ -2,6 +2,7 @@ import AVFoundation
 import Foundation
 import SayingTypeCore
 import Speech
+import os
 
 /// Carries a non-Sendable Apple object across isolation.
 ///
@@ -34,7 +35,13 @@ private struct UncheckedBox<Value>: @unchecked Sendable {
 /// `addsPunctuation` lets the recogniser punctuate. That overlaps the rule engine, which has
 /// authority over punctuation, but the layers resolve it: the rules run afterwards and are
 /// idempotent, so punctuation that is already correct is left alone.
+///
+/// And one thing it does that has to be undone: it answers in pieces, divided where the
+/// speaker stopped, and its final result is the last piece alone. Every piece is kept and
+/// they are joined; `SpokenPieces` says how and what was lost before it did.
 public actor AppleSpeechEngine: TranscriptionEngine {
+
+    private static let log = Logger(subsystem: "dev.sayingtype.SayingType", category: "speech")
 
     public enum EngineError: Error, CustomStringConvertible {
         case notAuthorised(SFSpeechRecognizerAuthorizationStatus)
@@ -42,7 +49,6 @@ public actor AppleSpeechEngine: TranscriptionEngine {
         case unsupportedLanguage(String)
         case onDeviceUnavailable(String)
         case recognitionFailed(String)
-        case emptyResult
 
         public var description: String {
             switch self {
@@ -63,8 +69,6 @@ public actor AppleSpeechEngine: TranscriptionEngine {
                 """
             case .recognitionFailed(let reason):
                 "speech recognition failed: \(reason)"
-            case .emptyResult:
-                "the recogniser returned nothing"
             }
         }
     }
@@ -130,12 +134,12 @@ public actor AppleSpeechEngine: TranscriptionEngine {
         }
         request.endAudio()
 
-        let result = try await Self.run(
+        let pieces = try await Self.run(
             UncheckedBox(value: request as SFSpeechRecognitionRequest),
             on: UncheckedBox(value: recogniser)
-        ).value
+        )
         return try Self.transcript(
-            from: result,
+            from: pieces,
             language: language,
             elapsed: ProcessInfo.processInfo.systemUptime - started
         )
@@ -150,12 +154,12 @@ public actor AppleSpeechEngine: TranscriptionEngine {
         let request = SFSpeechURLRecognitionRequest(url: audioFile)
         configure(request, with: context)
 
-        let result = try await Self.run(
+        let pieces = try await Self.run(
             UncheckedBox(value: request as SFSpeechRecognitionRequest),
             on: UncheckedBox(value: recogniser)
-        ).value
+        )
         return try Self.transcript(
-            from: result,
+            from: pieces,
             language: language,
             elapsed: ProcessInfo.processInfo.systemUptime - started
         )
@@ -166,6 +170,8 @@ public actor AppleSpeechEngine: TranscriptionEngine {
         // Not a preference. Without this the request may be served over the network, and
         // nothing in this product is allowed to leave the machine.
         request.requiresOnDeviceRecognition = true
+        // A piece the recogniser has finished with is reported whether or not partial
+        // results are asked for; these would be its guesses on the way, which nothing uses.
         request.shouldReportPartialResults = false
         request.taskHint = .dictation
         if !context.vocabulary.isEmpty {
@@ -176,63 +182,107 @@ public actor AppleSpeechEngine: TranscriptionEngine {
         }
     }
 
-    /// Bridges the callback API to async, resuming exactly once.
+    /// Bridges the callback API to async: collects every piece and resumes exactly once.
     ///
-    /// The result comes back boxed because it crosses from this nonisolated function into
-    /// the actor. Swift 6.4 accepts the bare `SFSpeechRecognitionResult`; 6.1, which the CI
-    /// runner ships, rejects it as non-Sendable.
+    /// A result is a finished piece when it is final or carries the metadata the
+    /// recogniser attaches to a piece it has done with. What comes back is the pieces
+    /// and not a result, so nothing of Speech's crosses into the actor.
+    ///
+    /// An error after something was heard does not take that away. The recogniser ends a
+    /// recording whose last seconds are silence without complaint, but nothing promises
+    /// it always will, and what a person said before is still what they said.
     private static func run(
         _ request: UncheckedBox<SFSpeechRecognitionRequest>,
         on recogniser: UncheckedBox<SFSpeechRecognizer>
-    ) async throws -> UncheckedBox<SFSpeechRecognitionResult> {
-        let box = ResumeOnce()
+    ) async throws -> SpokenPieces {
+        let collector = Collector()
         return try await withCheckedThrowingContinuation { continuation in
             recogniser.value.recognitionTask(with: request.value) { result, error in
+                if let result, result.isFinal || result.speechRecognitionMetadata != nil {
+                    let heard = result.bestTranscription
+                    collector.add(
+                        text: heard.formattedString,
+                        segments: heard.segments.map {
+                            TranscriptSegment(
+                                text: $0.substring,
+                                start: $0.timestamp,
+                                end: $0.timestamp + $0.duration
+                            )
+                        })
+                }
                 if let error {
-                    box.finish { continuation.resume(throwing: error) }
+                    let failure = failure(error)
+                    collector.finish { pieces in
+                        guard !pieces.isEmpty else {
+                            continuation.resume(throwing: failure)
+                            return
+                        }
+                        // Silence after the last words is no fault. Anything else is
+                        // worth a line, without which a short answer has no explanation.
+                        if !(failure is TranscriptionError) {
+                            let count = pieces.pieces.count
+                            log.error("recognition ended in an error; kept \(count) pieces")
+                        }
+                        continuation.resume(returning: pieces)
+                    }
                     return
                 }
                 guard let result, result.isFinal else { return }
-                let carried = UncheckedBox(value: result)
-                box.finish { continuation.resume(returning: carried) }
+                collector.finish { continuation.resume(returning: $0) }
             }
         }
     }
 
+    /// The recogniser's way of saying nobody spoke is an error, and this says it the way
+    /// the other engines do.
+    private static func failure(_ error: Error) -> Error {
+        let error = error as NSError
+        if error.domain == "kAFAssistantErrorDomain", error.code == 1110 {
+            return TranscriptionError.emptyResult
+        }
+        return error
+    }
+
+    /// The pieces so far, and whether the answer has been given.
+    ///
     /// The recognition callback fires more than once and can report an error after a final
     /// result; resuming a continuation twice is a crash, so the first outcome wins.
-    private final class ResumeOnce: @unchecked Sendable {
+    private final class Collector: @unchecked Sendable {
         private let lock = NSLock()
+        private var pieces = SpokenPieces()
         private var done = false
 
-        func finish(_ body: () -> Void) {
+        func add(text: String, segments: [TranscriptSegment]) {
+            lock.lock()
+            defer { lock.unlock() }
+            guard !done else { return }
+            pieces.add(text: text, segments: segments)
+        }
+
+        func finish(_ body: (SpokenPieces) -> Void) {
             lock.lock()
             let first = !done
             done = true
+            let pieces = pieces
             lock.unlock()
-            if first { body() }
+            if first { body(pieces) }
         }
     }
 
     private static func transcript(
-        from result: SFSpeechRecognitionResult,
+        from pieces: SpokenPieces,
         language: String,
         elapsed: Double
     ) throws -> Transcript {
-        let best = result.bestTranscription
-        let text = best.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { throw EngineError.emptyResult }
-        let segments = best.segments.map {
-            TranscriptSegment(
-                text: $0.substring,
-                start: $0.timestamp,
-                end: $0.timestamp + $0.duration
-            )
-        }
+        let text = pieces.text(language: language)
+        guard !text.isEmpty else { throw TranscriptionError.emptyResult }
+        // How many pieces, never what was in them. One is a sentence said in a breath;
+        // more is a dictation with pauses, which is where text used to be lost.
+        log.notice("recognised in \(pieces.pieces.count) pieces, \(text.count) characters")
         return Transcript(
             text: text,
             language: language,
-            segments: segments,
+            segments: pieces.segments,
             duration: elapsed
         )
     }

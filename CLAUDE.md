@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project
 
 **Name: SayingType.** You say it, it types it. Modules are `SayingTypeCore`,
-`SayingTypeCLI`, `SayingTypeApp`; the command is `sayingtype`; the bundle is
+`SayingTypeCommands`, `SayingTypeCLI`, `SayingTypeApp`; the command is `sayingtype`; the bundle is
 `SayingType.app` with the placeholder identifier `dev.sayingtype.SayingType`, which needs
 settling before anyone else builds it because TCC grants are keyed to it.
 
@@ -24,13 +24,13 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-19)
+## Status (2026-12-20)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 371 core tests in
-42 suites, 78 platform tests in 7, 43 interface tests in 6 and 78 Qwen3-ASR engine tests in
-7 pass. Five of the last run the real model and are skipped on a machine that does not have
-it, CI included. Nine of the interface tests draw the screens or show the real windows, and
+42 suites, 78 platform tests in 7, 43 interface tests in 6, 78 Qwen3-ASR engine tests in
+7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
+are skipped on a machine that does not have it, CI included. Nine of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
 when asked.
 
@@ -152,6 +152,35 @@ Built and covered by tests:
   which is in the core. Its correctness standard is agreement with mlx-audio's Python,
   stage by stage, down to identical output tokens; `docs/measurements.md` section 25.
   Build it for release: unoptimised MLX is three times slower
+- `AppleSpeechEngine`, the system's recogniser, the third engine: no download, on-device
+  or not at all. **It answers in pieces and its final result is the last piece alone**
+  (2026-12-20). It divides what it hears where the speaker stops, reports each piece
+  when it has done with it, and marks only the last final; the engine took the final
+  result for the answer, and a dictation with a pause in it came out as its last
+  sentence, 17 characters of 91. The person using the app reported it as nothing
+  recognised past fifteen seconds. `SpokenPieces` keeps every piece: one that begins
+  before the one before it had ended takes its place, which is the repeat the
+  recogniser sends when a recording ends in silence; a comma goes between two pieces,
+  never a full stop, because a pause is not the end of a sentence. On the 25 recordings
+  it is the quickest engine and the least accurate: 21.5% of characters wrong at 0.15 s,
+  against Qwen3-ASR's 15.4% at 0.24 s, most of the difference in English words and
+  figures. **It never writes a full stop**, where Qwen3-ASR ends every sentence and
+  every hold of the key with one; that is what the person saw as breaking sentences
+  less badly, and whether a full stop at the end of a hold should be optional is
+  backlog 18h, not decided. Its log line is `recognised in 3 pieces, 105 characters`.
+  Not yet dictated with since it was mended; `docs/measurements.md` section 43
+- Commands run as the app (2026-12-20, backlog 27c). macOS gives speech recognition to
+  an application and kills a bare executable that asks, so the built-in engine could
+  not be measured. The commands are a library, `SayingTypeCommands`; `sayingtype` runs
+  all of them, and the app started with `--command` runs three and ends, with no menu,
+  key or microphone: `./Scripts/as-app.sh bench --models apple-speech`. **Only `bench`,
+  `transcribe` and `live` are in `FileCommands`, and no command that listens may be
+  added**: the app holds the microphone, and a listening command run this way would
+  lend it to whatever program started the app. Paths must be absolute, and the script
+  always exits 0, because `open` does not pass on how the program ended. **The
+  command-line entry point is a type with `@main`, not a `main.swift`**, where
+  `await SayingType.main()` resolves to the synchronous `main` and refuses every
+  asynchronous command
 - `LivePreview`, the words in the indicator while the person is still speaking (step 3 of
   the plan, second half, 2026-12-18). It asks the engine again and again for the text of
   everything recorded so far; past ten seconds the beginning is settled at a quiet moment
@@ -364,6 +393,8 @@ swift run sayingtype correct --no-user-dictionary --no-user-rules "text"     # s
 swift run sayingtype correct --enable-rule fillers.hesitation-clause --explain "嗯，text"   # a rule that waits to be asked for
 swift run sayingtype bench-record                           # record yourself reading sentences
 swift run sayingtype bench --details                        # compare engines on those recordings
+./Scripts/as-app.sh bench --models apple-speech,qwen3-asr   # the same as the app, which the built-in engine needs
+./Scripts/as-app.sh transcribe --model apple-speech /absolute/path/audio.wav
 SAYINGTYPE_SNAPSHOTS=/tmp/ui ./Scripts/test.sh --filter SnapshotTests   # draw every screen to PNG
 SAYINGTYPE_ONSCREEN=1 ./Scripts/test.sh --filter OnScreenTests           # the real panels, for a second
 SAYINGTYPE_ONSCREEN=1 SAYINGTYPE_SNAPSHOTS=/tmp/ui ./Scripts/test.sh --filter OnScreenTests   # and photographed
@@ -397,7 +428,11 @@ Sources/
     Pipeline/                 # Pipeline, TranscriptionEngine, ContextEngine
   WhisperKitEngine/           # the only target that may import WhisperKit
   Qwen3ASREngine/             # the only target that may import MLX
-  SayingTypeCLI/               # `sayingtype correct` and `sayingtype transcribe`
+  AppleSpeechEngine/          # the system's recogniser, and SpokenPieces, what is done
+                              #   with the pieces it answers in
+  SayingTypeCommands/         # every command, as a library: correct, transcribe, live,
+                              #   bench, teach and the rest; FileCommands for the app
+  SayingTypeCLI/               # `sayingtype`: an entry point and nothing else
   SayingTypePlatform/         # AppKit, AVFoundation, Core Audio: recording, keys, insertion
   SayingTypeInterface/        # SwiftUI in AppKit windows: indicator, result, settings,
                               #   history
@@ -408,12 +443,13 @@ Tests/
                               #   what is done with what an app says about its focus
   SayingTypeInterfaceTests/   # settings and panels; draws or shows them only when asked
   Qwen3ASREngineTests/        # no model needed, except InstalledModelTests, which skips
+  AppleSpeechEngineTests/     # joining the pieces; the recogniser itself is never asked
   Fixtures/acceptance/        # acceptance cases as YAML data, not inline strings
   Fixtures/script/            # everyday Taiwan words that script conversion must not touch,
                               #   and everyday sentences it must get right from Simplified
   Fixtures/audio/             # generated by Scripts/make-fixture-audio.sh, git-ignored
 Scripts/                      # test, lint, make-app, make-signing-cert,
-                              #   make-fixture-audio
+                              #   make-fixture-audio, as-app
 dictionary/                   # global, books, people, ai, programming, projects/
 rules/                        # default, writing, coding, chat
 docs/                         # measurements.md (the evidence base), backlog.md

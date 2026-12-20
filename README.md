@@ -56,8 +56,15 @@ Built and working today:
   what was said. That, and its being what the person measured chose to dictate with, is
   why it is the default. One voice has been measured. Silence comes back as nothing from either.
   [docs/measurements.md](docs/measurements.md) sections 24, 25 and 34.
+- A third engine, the recogniser built into macOS, on-device only and with nothing to
+  download. It is the quickest, 0.15 s, and the least accurate on the same 25 sentences,
+  21.5% of characters wrong, most of the difference in English words and figures. It
+  never writes a full stop. It answers in pieces, divided where the speaker pauses, and
+  all of them are kept; section 43.
 - `sayingtype bench-record` and `sayingtype bench`, which record you reading sentences and
-  score every engine on your own voice.
+  score every engine on your own voice. macOS lets only an application use its
+  recogniser, so that engine is scored with `./Scripts/as-app.sh bench --models
+  apple-speech`, which runs the command as the app.
 - `SayingType.app`, a menu-bar app: hold right Command for half a second, speak when the
   sound says so, let go. It records, recognises, corrects and inserts at the cursor. It
   has been dictated with, and text has arrived in a native text field; that it arrives by
@@ -79,7 +86,7 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 570 tests in 62 suites pass. Five run only where the Qwen3-ASR model is installed, and
+- 583 tests in 63 suites pass. Five run only where the Qwen3-ASR model is installed, and
   ten that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.

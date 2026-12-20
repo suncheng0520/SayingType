@@ -2868,3 +2868,173 @@ that compare two stamps, and cannot be driven from here without pressing keys in
 somebody's session. Its log says `a personal file changed; reading them again` when it
 does, which is how to tell.
 
+
+---
+
+## 43. The system's recogniser: measured at last, and the long dictation it lost
+
+2026-12-20. The person using the app chose the built-in engine in the settings and
+reported two things in one morning. First, that it was as clear as Qwen3-ASR and broke
+sentences less badly. Then, that it could not take a long sentence: past about fifteen
+seconds, what came after was not written.
+
+Neither could be looked at. The built-in engine had been dictated with and never
+measured, for the reason section 22 gives and backlog 27c kept: macOS lets an
+application ask for speech recognition and kills a bare executable that asks, so
+`sayingtype bench`, `transcribe` and `live` all refused it.
+
+### Running a command as the app
+
+The commands are a library now, `SayingTypeCommands`, and two programs run them.
+`sayingtype` runs all of them, as before. The app, started with `--command` as its
+first argument, shows no menu, listens to no key, opens no microphone, runs one command
+and ends:
+
+    ./Scripts/as-app.sh bench --models apple-speech,qwen3-asr --details
+
+which is `open -n -W --stdout … --stderr … build/SayingType.app --args --command …`.
+Started that way by the system, the copy is the app as far as permissions go, and the
+recogniser answers it.
+
+**The app runs three commands and no others: `bench`, `transcribe` and `live`**
+(`FileCommands`). All three read a recording their caller already has. The app holds
+the microphone and Accessibility, and a command that listened, run like this, would
+lend the app's microphone to whatever program started it. `listen` is answered with
+`Unexpected argument`, which was tried.
+
+Two things met on the way. In a `main.swift`, `await SayingType.main()` chose the
+synchronous `main`, which refuses asynchronous commands, and the compiler said only
+that nothing was awaited; the entry point is a type with `@main`, where the same call
+is the asynchronous one. And `open` does not pass on how the program ended, so the
+script always exits 0 and what was printed has to be read.
+
+### What was lost, and why
+
+Bench recordings of this person run together with pauses of room noise between them,
+through `transcribe --via-samples`, which is the path the app takes:
+
+| recording | said | written before | written now |
+|---|---|---|---|
+| five sentences, 1 s between, 29.7 s | 91 | 17 | 99 |
+| eight sentences, 1 s between, 53.9 s | 148 | 18 | 164 |
+| five sentences, 2 s between, 44.4 s | 106 | 29 | 108 |
+| five sentences, 0.3 s between, 33.4 s | 119 | 19 | 100 |
+
+Characters, marks not counted. What was written before was the last sentence each time
+and nothing else. It was not the later part that went missing, as it seemed to the
+person, but everything before the last pause.
+
+What the recogniser reported for the first recording, with partial results off:
+
+| result | from | to | characters | final |
+|---|---|---|---|---|
+| 1 | 1.92 s | 17.91 s | 62 | no |
+| 2 | 19.59 s | 23.58 s | 23 | no |
+| 3 | 26.01 s | 29.46 s | 18 | yes |
+
+It answers in pieces, divided where the speaker stops, and reports each when it has
+done with it. Only the last is final, and the final result holds the last piece alone.
+The engine waited for the final result and took it for the answer. Anything said in one
+breath came through whole, which is why the 25 short recordings would never have shown
+it; anything with a pause the recogniser took for an ending lost all that came before.
+The first piece here is sixteen seconds long, which is about where the person put it.
+
+Three more things it does:
+
+- With five seconds of silence after the last word, the last piece is reported twice,
+  once not final and once final, with the same words and times.
+- The pieces are not sentences. The same recording with four seconds of silence put
+  before it was divided at 14.43 s and 27.54 s and not at 17.91 s and 23.58 s.
+- No piece ends in a mark. Inside a piece there is a comma now and then and never a
+  full stop.
+
+A recording of room noise alone is not a result but an error, `kAFAssistantErrorDomain`
+1110.
+
+### What was done
+
+`SpokenPieces`, in the engine's target with no Speech in it, keeps every result that is
+final or carries the metadata the recogniser attaches to a finished piece, in the order
+heard. **A piece that begins before the one before it had ended takes its place**, and
+the place of any others it covers: that is the repeat at the end, and it would be a
+final result holding everything, which this system does not send and earlier ones did.
+The times are in the recording, so they can be compared; a quarter of a second of
+overlap is allowed, pieces as measured being never less than a second and a half
+apart. With no times, the same words twice running are written once and anything else
+is kept, because text written twice can be deleted and text dropped cannot be got back.
+
+Between two pieces goes a comma, unless the first ends in a mark already. A comma and
+not a full stop: the recogniser divided at a pause, and a person pauses to think in
+the middle of a sentence. An error after something was heard no longer takes it away.
+Error 1110 is `TranscriptionError.emptyResult`, as silence is from the other engines.
+The log has a line for each recognition, `recognised in 3 pieces, 105 characters`,
+with no words in it.
+
+### The three engines on one voice
+
+The 25 recordings, Correct mode, each engine as the app runs it:
+
+| | recognised | corrected | exact | median | slowest |
+|---|---|---|---|---|---|
+| built-in | 22.1% | 21.5% | 4 of 25 | 0.15 s | 0.36 s |
+| Qwen3-ASR | 16.4% | 15.4% | 7 of 25 | 0.24 s | 0.45 s |
+| Whisper large-v3-turbo | 15.8% | 15.0% | 2 of 25 | 0.83 s | 0.95 s |
+
+The four long recordings, after the mending:
+
+| | recognised | corrected | median |
+|---|---|---|---|
+| built-in | 23.3% | 22.6% | 0.74 s |
+| Qwen3-ASR | 15.9% | 14.9% | 1.27 s |
+| Whisper large-v3-turbo | 19.4% | 18.8% | 1.92 s |
+
+The built-in recogniser is the quickest of the three and gets about four characters in
+a hundred more wrong than Qwen3-ASR. Dividing each engine's wrong characters roughly,
+by whether the stretch that differs has a Latin letter or a digit in it: 46 such and 75
+in Chinese alone for the built-in, 19 and 65 for Qwen3-ASR, 22 and 65 for Whisper. On
+Chinese it is a little behind; on English words and figures said inside Chinese it is
+well behind. It is the one engine sent dictionary terms, thirty of them. Without them
+it scored the same, 22.1% and 21.5%.
+
+### Where sentences break
+
+In the four long recordings the sentences as read have 15 commas and 23 full stops.
+
+| | commas | full stops |
+|---|---|---|
+| built-in | 25, of which 16 are the joins | 0 |
+| Qwen3-ASR | 23 | 22 |
+| Whisper | 10 | 20 |
+
+The built-in recogniser never writes a full stop, here or in any of the 25, and never
+ends on a mark. Qwen3-ASR wrote 22 full stops, every one at the end of a sentence, of
+the 23 there were to mark: on sentences read aloud it is right.
+
+So the difference the person saw is there, and it is not that one engine breaks
+sentences better. One marks the end of a sentence and the other never does. Speech
+that is being thought of as it is said has pauses that sound like endings and are not,
+and a thought said in several holds of the key ends in a full stop at every hold; text
+with commas only has neither fault, and no sentence ends either.
+
+### What is not known
+
+- The person has not dictated with the mended engine. The measurements are of their
+  recordings played to it.
+- What a break looks like when Qwen3-ASR gets one wrong in their own speech. Sentences
+  read aloud do not show it. The two candidates above are guesses; they have been
+  asked. If it is the full stop at the end of every hold, that is a rule to offer
+  (backlog 18h), not a reason to change engines.
+- Whether a comma is the right join in speech with real hesitations in it.
+- The built-in engine shows no words while a person speaks (backlog 13j). The person
+  said the same morning that the words running past were a distraction, so part of
+  what they liked may be that.
+
+### Tests
+
+583 in 63 suites, from 570 in 62. Thirteen in a new target, `AppleSpeechEngineTests`:
+every piece kept, one piece unchanged, the repeat at the end written once, a piece
+heard again replacing the first hearing, a final result that holds everything, a
+quarter second of overlap still a new piece, no comma after a mark, an empty piece,
+nothing heard, pieces without times, the words' times kept in order, a language written
+with spaces, and the mark for a pause in three languages. The recogniser itself is in
+none of them.

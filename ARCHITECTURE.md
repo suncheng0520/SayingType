@@ -19,9 +19,9 @@ and unit-tested.
 ## Status
 
 The SwiftPM package's targets are `SayingTypeCore`, `SayingTypePlatform`, three engines
-(`WhisperKitEngine`, `Qwen3ASREngine`, `AppleSpeechEngine`), `SayingTypeCLI`,
-`SayingTypeInterface`, `SayingTypeApp`, and a test target each for the core, the platform
-layer, the interface and the Qwen3-ASR engine.
+(`WhisperKitEngine`, `Qwen3ASREngine`, `AppleSpeechEngine`), `SayingTypeCommands`,
+`SayingTypeCLI`, `SayingTypeInterface`, `SayingTypeApp`, and a test target each for the
+core, the platform layer, the interface, the Qwen3-ASR engine and the built-in engine.
 
 Built and covered by tests: `AnnotatedText`, the segment-based text representation, with
 layer authority enforced at the point of edit; `ScriptNormalizer`, `DictionaryResolver`,
@@ -727,10 +727,15 @@ every proper noun.
 SayingTypeCore       Foundation + Yams. No AppKit, no AVFoundation, no WhisperKit.
 WhisperKitEngine    SayingTypeCore + WhisperKit. The only target importing WhisperKit.
 Qwen3ASREngine      SayingTypeCore + MLX. The only target importing MLX.
-SayingTypeCLI        SayingTypeCore + the engines + ArgumentParser.
+AppleSpeechEngine   SayingTypeCore + Speech. The system's recogniser, on-device only.
+SayingTypeCommands  SayingTypeCore + SayingTypePlatform + the engines + ArgumentParser.
+                    Every command, as a library.
+SayingTypeCLI        SayingTypeCommands. The `sayingtype` entry point and nothing else.
 SayingTypePlatform   SayingTypeCore + AppKit, AVFoundation, Core Audio. Recording, keys, insertion.
 SayingTypeInterface  SayingTypeCore + SayingTypePlatform + SwiftUI. What is on screen.
 SayingTypeApp        All of the above. The menu, and the controller that joins them.
+                    Started with `--command` it is no app: it runs one of the three
+                    commands that read a recording, as itself, and ends.
 SayingTypeCoreTests  SayingTypeCore only.
 ```
 
