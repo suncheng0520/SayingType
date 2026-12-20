@@ -28,7 +28,7 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 379 core tests in
-43 suites, 79 platform tests in 7, 57 interface tests in 7, 78 Qwen3-ASR engine tests in
+43 suites, 79 platform tests in 7, 64 interface tests in 8, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Eleven of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -273,8 +273,30 @@ Built and covered by tests:
   system animation (`animationBehavior = .none`): the system's held a hidden panel for
   0.28 s, and one shown again in that time was not seen until it ended, so a notice
   that does not rise now goes at once. With Reduce Transparency on nothing shows
-  through. Nobody has dragged it with a real mouse, and the event tap that joins a
-  press to the policy has no test; `docs/measurements.md` section 47
+  through. The user moved it on 2026-12-20 and found it good; whether they dragged it
+  during a hold, with the sentence still going in, they did not say. The event tap
+  that joins a press to the policy has no test; `docs/measurements.md` section 47
+- A recording has a limit a person chooses, and says when it is reached (2026-12-20,
+  backlog 18j, at the user's word; built in another session and reviewed in this one).
+  It was two minutes with nothing said: the recording ended with the key still down,
+  what had been said was typed, and what was said after that was kept nowhere. The
+  user ran into it at 124 s. The setting 一次最多錄多久 offers 2 to 5 minutes
+  (`RecordingLimit`, `AppSettings.recordingMinutes`), 2 until changed, counted from
+  when the microphone is listening. With 15 s left the cue sounds twice and the
+  indicator counts down; at the limit there is a different sound and 已到 N 分鐘上限,
+  and once the sentence has gone in a line says that what was said afterwards was not
+  recorded, whatever the setting for notices. **A second recording is never begun by
+  itself**: the person lets go and presses again. **The two limit sounds play even
+  with the start cue switched off**, the builder's choice, said in the settings and
+  not yet confirmed by the user. Five minutes is the most offered because it is the
+  most that was run: by the builder's measurements a 300 s generated recording lost
+  and repeated nothing through all three engines, Qwen3-ASR in 11 s at the 4.2 GB it
+  takes for two minutes. A recording that long is cut at quiet moments at least four
+  times and joined with full stops (backlog 18f). **`DictionaryResolver` works out a
+  text's syllables once** (`PhoneticMatcher.Sound`) where it did so again for every
+  entry, which was most of what correcting a long dictation cost on the main thread:
+  1.41 s for 1,200 characters, 0.29 s now, with the same answers in 258 comparisons.
+  Nobody has recorded to the limit or heard the sounds; section 48
 - The history window and teaching a word (2026-12-19, step 8 of the second plan).
   `HistoryWindow` in the interface target, an ordinary window that takes the keyboard,
   opened from the top of the menu's history. Each sentence shows what the dictionary and

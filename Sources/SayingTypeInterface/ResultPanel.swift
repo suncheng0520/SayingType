@@ -219,16 +219,25 @@ package final class ResultPanel {
         /// microphone that gave no signal at all gets the panel, because that one has a
         /// reason to read and something to do about it.
         ///
+        /// And one before that: that the recording reached its limit. The sentence went
+        /// in and the end of what they said is not in it, which nothing on the page says.
+        /// It is said whatever the setting, and first; the file can wait a sentence.
+        ///
         /// - Parameters:
         ///   - showingNotices: the setting that a person may switch off.
         ///   - filesLeftOut: whether there is such a file to tell them of.
-        package func ending(showingNotices: Bool, filesLeftOut: Bool = false) -> Ending {
+        ///   - limit: the limit the recording was ended by, if it was.
+        package func ending(
+            showingNotices: Bool, filesLeftOut: Bool = false, limit: RecordingLimit? = nil
+        ) -> Ending {
             let leftOut = "有個人字典或規則檔讀不進來，已略過。詳情在選單裡。"
             switch self {
             case .inserted:
+                if let limit { return .warning("輸入成功。\(limit.reached)") }
                 if filesLeftOut { return .warning("輸入成功。\(leftOut)") }
                 return showingNotices ? .notice("輸入成功") : .nothing
             case .pasted:
+                if let limit { return .warning("已貼上。\(limit.reached)") }
                 if filesLeftOut { return .warning("已貼上。\(leftOut)") }
                 return showingNotices ? .notice("已貼上") : .nothing
             case .copiedBecauseInsertionFailed:

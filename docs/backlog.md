@@ -261,8 +261,9 @@ fault of the second engine. Section 34.
 A recording over a minute is cut at quiet moments and each piece recognised alone, and
 each piece ends in a full stop that is kept. The preview had the same fault and was
 mended from the attempt that heard past the cut (18g); the final text has no such
-attempt to ask. It would need the pieces to overlap. No dictation that long has been
-made yet. Section 34.
+attempt to ask. It would need the pieces to overlap. Dictations that long are made now, of
+85 and 124 s on 2026-12-20, and one may be five minutes (18j), which is cut at least four
+times. Section 34.
 
 **18h. A full stop at the end of every hold** `area:rules` **done as a rule to ask for, not yet dictated with**
 Qwen3-ASR and Whisper close whatever they are given with a full stop, so a thought said
@@ -279,6 +280,14 @@ answered, and a full stop at a pause inside a hold is not touched. Section 44.
 `the audio system answered in 12605 ms` and `12125 ms` in the log, both at a launch
 straight after another copy of the app was stopped; 803 ms at the launch between them.
 Section 30 measured 2.8 s. A key held in those seconds waits. Not looked into.
+
+**18j. How long one recording may be** `area:app` **done, no limit reached with it yet**
+A recording ended by itself at two minutes with nothing said, and a person went on
+speaking into a closed microphone. It is a setting now, 2 to 5 minutes, 2 until it is
+changed. Two sounds and a countdown come 15 seconds before the end, a longer sound at it,
+and the indicator says that what came after was not recorded. Five minutes lost nothing
+with any engine and takes about eleven seconds to recognise with the default one. Section
+48. Open: going on by itself into a second recording, which was not asked for.
 
 **18g. A pause in the preview became a full stop** `area:core` **done**
 Reported on 2026-12-19. The preview settles the beginning at a quiet moment, which is
@@ -339,14 +348,15 @@ counts as no signal went from 0.004 to 0.001, because a quiet room measured 0.00
 `docs/measurements.md` section 45. Open: somebody who spoke too quietly to be heard
 gets the same three words as somebody who said nothing, and only the log has the level.
 
-**21c. An indicator to see through and to move** `area:app` **done, not yet dragged by a person**
+**21c. An indicator to see through and to move** `area:app` **done, moved by the person who asked**
 Asked for on 2026-12-20: translucent, and not fixed in one place. It is dragged with the
 mouse and stays where it was put, as a share of the screen, and a slider in the settings
 says how much shows through its background, the words staying as they are. Buttons show it,
 to be moved, and put it back. Dragging it while dictating does not end the sentence.
 `docs/measurements.md` section 47. Open: a click that lands on it no longer
-reaches what is underneath, and whether 30% is the right amount to begin with. Not asked
-for and not built: not showing it at all.
+reaches what is underneath. They have moved it and are content with it and with how much
+shows through; whether that was during a dictation, with the sentence still going in, they
+did not say. Not asked for and not built: not showing it at all.
 
 **22. End-to-end in Cursor** `area:app` **needs a human**
 Hold the key, speak, release, corrected Traditional Chinese appears at the cursor. Every

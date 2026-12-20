@@ -18,12 +18,12 @@ public struct DictionaryResolver: Sendable {
     }
 
     /// Entries that opted in to pronunciation matching, with their sounds precomputed.
-    private var phoneticEntries: [(entry: DictionaryEntry, form: String, syllables: Int)] {
+    private var phoneticEntries: [(entry: DictionaryEntry, form: PhoneticMatcher.Sound)] {
         dictionary.entries
             .filter { $0.match == .phonetic }
             .flatMap { entry in
                 entry.matchableForms.map {
-                    (entry: entry, form: $0, syllables: Pinyin.syllables(of: $0).count)
+                    (entry: entry, form: PhoneticMatcher.Sound(of: $0))
                 }
             }
     }
@@ -122,12 +122,13 @@ public struct DictionaryResolver: Sendable {
     func bestPhoneticCandidate(
         for text: String,
         using matcher: PhoneticMatcher,
-        among entries: [(entry: DictionaryEntry, form: String, syllables: Int)]
+        among entries: [(entry: DictionaryEntry, form: PhoneticMatcher.Sound)]
     ) -> (entry: DictionaryEntry, score: Double, runnerUp: Double)? {
+        let heard = PhoneticMatcher.Sound(of: text)
         var best: (entry: DictionaryEntry, score: Double)?
         var runnerUp = 0.0
         for candidate in entries {
-            let score = matcher.similarity(text, candidate.form)
+            let score = matcher.similarity(heard, candidate.form)
             if let current = best {
                 if score > current.score {
                     if candidate.entry.canonical != current.entry.canonical {
@@ -158,7 +159,7 @@ public struct DictionaryResolver: Sendable {
         guard !entries.isEmpty else { return input }
 
         let characters = Array(original)
-        let lengths = Set(entries.map { $0.form.count })
+        let lengths = Set(entries.map { $0.form.text.count })
         guard let shortest = lengths.min(), let longest = lengths.max() else { return input }
 
         // A candidate window may only cover characters that carry a pronunciation.

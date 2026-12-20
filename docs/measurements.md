@@ -3330,8 +3330,10 @@ every kind, the control included. Those numbers were thrown away.
 
 ### What is not known
 
-- Nobody has dragged it with a mouse. The tests call what the mouse would call, and send
-  the window a press and a release; neither moves the pointer of the person at the machine.
+- The person who asked for it has moved it with a mouse and is content with it, and with how
+  much shows through. Whether they moved it while dictating, and whether that sentence went
+  in, they did not say. The tests call what the mouse would call, and send the window a press
+  and a release; neither moves the pointer of the person at the machine.
 - Whether the sentence survives a real drag with the key held. What a press on the
   indicator means is tested as a value, and which points are on it on the real screen; the
   event tap that joins the two is not.
@@ -3352,3 +3354,100 @@ its words have to stand out at least as much as on a panel that nothing shows th
 The test of the corners now photographs a panel that can be seen through as well. The
 masked background is no longer the window's content view, which is the arrangement AppKit
 promises the right shadow for, so that test is all that says the shadow is right.
+
+## 48. How long one recording may be
+
+2026-12-20, at the user's word: the limit should be adjustable, up to five minutes.
+
+A recording ended by itself at two minutes, on the reasoning that nobody dictates for that
+long at once. One of theirs ran 124 s from the start to the insertion. What was said up to
+the limit was typed, nothing said that the limit had been reached, and they went on
+speaking with the key down into a microphone that was closed.
+
+### What it does now
+
+2, 3, 4 or 5 minutes, 2 until it is changed, read when a recording begins
+(`RecordingLimit`). With 15 seconds left the start cue sounds twice and the indicator
+counts down. At the limit a longer sound is played, what was said is recognised and typed
+as before, and the indicator says that the limit was reached and that what came after was
+not recorded, for five seconds and whatever the setting for notices. The sounds are played
+whether or not the start cue is switched on: they are rare, and somebody looking at their
+page sees nothing else.
+
+The key may still be down at that moment, and its release means nothing. A second
+recording is not begun by itself: whoever wants to go on lets go and presses again, and the
+settings say so.
+
+The time is counted from when the microphone is listening, and no longer from the press.
+
+### Five minutes through each engine
+
+Synthesised, 46 numbered sentences, so that one lost or written twice would show. One run
+each with nothing else running, except Qwen3-ASR's five minutes, which were run twice:
+
+| engine | 120 s | 300 s | peak memory, 300 s |
+|---|---|---|---|
+| Qwen3-ASR | 4.5 s | 11.2 s and 11.4 s | 4.2 GB, as at 120 s |
+| Whisper large-v3-turbo | 5.9 s | 12.0 s | 2.1 GB |
+| the system's | 3.5 s | 7.8 s | not measured |
+
+None lost a sentence, wrote one twice or changed their order. The last, cut off by the end
+of the file, was finished by Whisper in words nobody said, 昨天的一天 for 昨天的, and left
+as it was by the other two.
+
+So five minutes costs a wait of about eleven seconds with the default engine. The memory does
+not grow, because a recording is recognised in stretches of at most a minute (section 25).
+Those stretches are also joined with full stops (backlog 18f), which a recording of five
+minutes has at least four of.
+
+### The warning is in the recording
+
+Two of the start cue laid over the speech at 285 s, at the level a display's microphone
+heard it (0.045, section 30) and at 0.2: Qwen3-ASR and Whisper each wrote, to the
+character, what they wrote without it.
+
+### The preview fell behind, and it was not the engine
+
+`sayingtype live` over the five minutes. An attempt decodes ten seconds at most however
+long the recording, so the delay should not have grown, and it did:
+
+| minute | typically, before | at worst | typically, after | at worst |
+|---|---|---|---|---|
+| first | 0.46 s | 0.73 s | 0.36 s | 0.54 s |
+| second | 0.77 s | 1.10 s | 0.42 s | 0.60 s |
+| third | 1.10 s | 1.38 s | 0.48 s | 0.64 s |
+| fourth | 1.40 s | 1.62 s | 0.55 s | 0.71 s |
+| fifth | 1.66 s | 1.98 s | 0.59 s | 0.95 s |
+
+It was the dictionary. Matching by sound compares every stretch of the text with every
+form of every entry that asks for it, and worked out the syllables of both for each
+comparison. Each is now worked out once (`PhoneticMatcher.Sound`):
+
+| characters | before | after |
+|---|---|---|
+| 150 | 0.17 s | 0.04 s |
+| 300 | 0.35 s | 0.08 s |
+| 600 | 0.71 s | 0.15 s |
+| 1,200 | 1.41 s | 0.29 s |
+
+The app does this on its main thread, so five minutes of speech stopped everything for 1.4 s
+before it was typed, and with the preview on, again at every attempt. The old and the new
+build were given 129 texts, with the shipped files alone and with a person's own as well:
+258 outputs with their explanations, none different.
+
+### What is not known
+
+- Nobody has reached a limit with this build, or heard the sounds. What is said and when is
+  tested as values; the controller that acts on them has no tests.
+- Whether two short sounds are noticed by somebody in the middle of a sentence, and
+  whether 15 seconds is enough to finish one.
+- A real voice for five minutes. The synthesised one does not tire, hesitate or turn away.
+- The preview over five minutes with Whisper. Only Qwen3-ASR's was run.
+- A machine with less memory than this one, which has 64 GB.
+
+### Tests
+
+613 in 66 suites, from 606 in 65. `RecordingLimitTests`, six: the choices, the countdown, the
+line of status held and latched, that the countdown does not change the panel's width, what
+is said at the end, and that the settings say what is lost. One for a stored limit that is
+not offered. Three drawings, `14-near-the-limit` to `16-ended-by-the-limit`, were looked at.

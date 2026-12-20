@@ -51,6 +51,7 @@ struct AppSettingsTests {
         #expect(fresh.enabledRules.isEmpty)
         #expect(fresh.indicatorTransparency == AppSettings.usualTransparency)
         #expect(fresh.indicatorPlace == nil)
+        #expect(fresh.recordingMinutes == 2)
     }
 
     @Test("every setting survives a relaunch")
@@ -69,6 +70,7 @@ struct AppSettingsTests {
         before.dropsHesitations = true
         before.dropsFinalFullStop = true
         before.indicatorTransparency = 0.55
+        before.recordingMinutes = 5
         before.indicatorPlace = PanelPlace(x: 0.9, y: 0.25)
         before.chooseMicrophone(
             InputDevice(deviceID: 7, uid: "a-microphone", name: "A Microphone", transport: .usb))
@@ -86,6 +88,7 @@ struct AppSettingsTests {
         #expect(after.dropsFinalFullStop)
         #expect(after.enabledRules == [Rule.hesitationClause, Rule.finalFullStop])
         #expect(after.indicatorTransparency == 0.55)
+        #expect(after.recordingMinutes == 5)
         #expect(after.indicatorPlace == PanelPlace(x: 0.9, y: 0.25))
         #expect(after.microphoneUID == "a-microphone")
         #expect(after.microphoneName == "A Microphone")
@@ -126,6 +129,15 @@ struct AppSettingsTests {
         let defaults = scratchDefaults()
         defaults.set("withdrawn", forKey: "model.name")
         #expect(settings(defaults).model == "first")
+    }
+
+    @Test("a stored limit that is not offered gives way to the usual one")
+    func unofferedLimit() {
+        let defaults = scratchDefaults()
+        for stored in [0, 1, 6, 600, -2] as [Any] + ["five"] {
+            defaults.set(stored, forKey: "recording.minutes")
+            #expect(settings(defaults).recordingMinutes == RecordingLimit.usual, "\(stored)")
+        }
     }
 
     @Test("a stored mode that is not offered gives way to Correct")

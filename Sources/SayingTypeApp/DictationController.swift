@@ -217,10 +217,16 @@ final class DictationController {
     /// on is the one thing here that must not.
     private static let longestPreparation: TimeInterval = 3
 
-    /// A latched recording has nothing holding it open, so a forgotten one would record until
-    /// the disk filled. Two minutes is past any plausible single dictation and well short of
-    /// anything alarming.
-    private static let maximumRecording: TimeInterval = 120
+    /// How long the recording in progress may be, as it was set when it began.
+    private var limit = RecordingLimit(minutes: RecordingLimit.usual)
+    /// Whether it has been said that the limit is near.
+    private var hasSaidLimitIsNear = false
+    /// The limit that ended the last recording, if one did, until its ending is shown.
+    private var limitReached: RecordingLimit?
+    /// Not readied beforehand, as the start cue is: few recordings come to need them, and
+    /// nothing hangs on their being a moment late.
+    private let nearLimitCue = CueSound(.nearLimit)
+    private let atLimitCue = CueSound(.atLimit)
 
     /// The last thing written, so the menu can offer to copy it if insertion went astray.
     private(set) var lastResult: String?
@@ -368,14 +374,19 @@ final class DictationController {
         lastRecognised = recognised
         lastAnnotated = result
         lastOutcome = outcome
-        switch outcome.ending(showingNotices: showsResults, filesLeftOut: owesFileWarning) {
+        let limit = limitReached
+        limitReached = nil
+        switch outcome.ending(
+            showingNotices: showsResults, filesLeftOut: owesFileWarning, limit: limit)
+        {
         case .nothing:
             indicator.hide()
         case .notice(let words):
             indicator.show(message: words, tone: .good)
             hideIndicator(after: ResultPanel.noticeStay, rising: true)
         case .warning(let words):
-            owesFileWarning = false
+            // Still owed when it was the limit that was said.
+            if limit == nil { owesFileWarning = false }
             indicator.show(message: words, tone: .warning)
             hideIndicator(after: 5)
         case .remark(let words):
@@ -733,14 +744,10 @@ final class DictationController {
             onPress: { [weak self] in self?.cancelRecording() },
             onRelease: {}
         )
-        runawayTimer = Timer.scheduledTimer(
-            withTimeInterval: Self.maximumRecording, repeats: false
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.state == .recording else { return }
-                self.endRecording()
-            }
-        }
+        limit = RecordingLimit(minutes: settings.recordingMinutes)
+        limitReached = nil
+        hasSaidLimitIsNear = false
+        startLimit()
         switch microphoneAnswer {
         case nil:
             indicator.show(opening: "麥克風啟動中…", previewing: showsLivePreview && canPreview)
@@ -750,6 +757,35 @@ final class DictationController {
             refuseRecording(error)
         }
         return true
+    }
+
+    /// Counts the limit from now. Once when the recording is asked for, in case the
+    /// microphone never answers, and again when it does, so that the time it took to open
+    /// is not taken from the person speaking.
+    private func startLimit() {
+        runawayTimer?.invalidate()
+        runawayTimer = Timer.scheduledTimer(
+            withTimeInterval: limit.seconds, repeats: false
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.state == .recording else { return }
+                self.reachLimit()
+            }
+        }
+    }
+
+    /// The recording is as long as one may be. What was said is recognised and typed as if
+    /// the key had been let go of, and the person, who is likely still speaking, is told.
+    ///
+    /// The key may still be down, and its release then means nothing. A second recording is
+    /// not begun by itself: they have to let go and press again.
+    private func reachLimit() {
+        let wasListening = isListening
+        Self.log.notice("the recording reached its limit of \(self.limit.minutes) minutes")
+        if wasListening { limitReached = limit }
+        endRecording()
+        // After the recording has been told to end, so the sound is not in it.
+        if wasListening { atLimitCue.play() }
     }
 
     /// The microphone is listening, or has refused.
@@ -794,6 +830,7 @@ final class DictationController {
         if settings.playsStartCue { cue.play() }
         isListening = true
         recordingStartedAt = ProcessInfo.processInfo.systemUptime
+        startLimit()
         // How long the person waited between being understood and being heard.
         let waited = Int((recordingStartedAt - askedAt) * 1000)
         Self.log.notice("listening \(waited) ms after the key was understood")
@@ -808,14 +845,16 @@ final class DictationController {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.indicator.update(peak: self.recorder.recentPeak())
-                // Elapsed time only once latched. While the key is held the hand already
-                // knows how long it has been; with the key released it does not.
-                if self.policy.phase == .latched {
-                    let seconds = Int(
-                        ProcessInfo.processInfo.systemUptime - self.recordingStartedAt)
-                    self.indicator.setStatus(
-                        "\(seconds / 60):\(String(format: "%02d", seconds % 60))"
-                            + "・再按一次結束・Esc 取消")
+                let elapsed = ProcessInfo.processInfo.systemUptime - self.recordingStartedAt
+                if let status = self.limit.status(
+                    after: elapsed, isLatched: self.policy.phase == .latched,
+                    ending: self.endingHint)
+                {
+                    self.indicator.setStatus(status)
+                }
+                if !self.hasSaidLimitIsNear, self.limit.secondsLeft(after: elapsed) != nil {
+                    self.hasSaidLimitIsNear = true
+                    self.nearLimitCue.play()
                 }
             }
         }
@@ -906,7 +945,7 @@ final class DictationController {
 
         state = .thinking
         // The words stay on screen while the real answer is worked out.
-        indicator.setWorking("辨識中…")
+        indicator.setWorking(limitReached?.working ?? "辨識中…")
 
         // The frontmost application is captured now, before any of our own windows could
         // change it, both for the per-app profile later and so insertion goes to the right

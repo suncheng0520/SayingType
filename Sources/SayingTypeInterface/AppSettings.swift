@@ -176,6 +176,16 @@ package final class AppSettings {
         }
     }
 
+    /// How long one recording may be, in minutes: one of `RecordingLimit.offered`. It is
+    /// read when a recording begins, so a change is for the next one.
+    package var recordingMinutes: Int {
+        didSet {
+            guard recordingMinutes != oldValue else { return }
+            defaults.set(recordingMinutes, forKey: Key.recordingMinutes)
+            onChange?(.display)
+        }
+    }
+
     /// Whether a clause that is nothing but a hesitation sound is left out of what is
     /// typed. Off until somebody asks: it is the one correction that removes something
     /// that was said.
@@ -216,6 +226,7 @@ package final class AppSettings {
         static let indicatorPlace = "indicator.place"
         static let playsStartCue = "cue.start"
         static let opensMicrophoneEarly = "microphone.early"
+        static let recordingMinutes = "recording.minutes"
         static let dropsHesitations = "rules.hesitations.drop"
         static let dropsFinalFullStop = "rules.fullstop.drop"
     }
@@ -249,6 +260,9 @@ package final class AppSettings {
         playsStartCue = defaults.object(forKey: Key.playsStartCue) as? Bool ?? true
         opensMicrophoneEarly =
             defaults.object(forKey: Key.opensMicrophoneEarly) as? Bool ?? true
+        let storedMinutes = defaults.object(forKey: Key.recordingMinutes) as? Int
+        recordingMinutes =
+            RecordingLimit.offered.first { $0 == storedMinutes } ?? RecordingLimit.usual
         dropsHesitations = defaults.object(forKey: Key.dropsHesitations) as? Bool ?? false
         dropsFinalFullStop =
             defaults.object(forKey: Key.dropsFinalFullStop) as? Bool ?? false

@@ -20,17 +20,39 @@ import Foundation
 /// and followed by a sentence, or laid over the start of one, they wrote what they wrote
 /// without it (`docs/measurements.md` section 30).
 ///
+/// Two more are for the end of a recording that has gone on as long as one may. The same
+/// sound twice says that the end is near. It is in the recording as well, so it is the short
+/// one again, and it changed nothing either (section 48). A longer one, unlike the others,
+/// says that the recording has ended, and is asked for once it has.
+///
 /// Loading the sound and starting it both wait for the output device, 20 ms and 30 to
 /// 60 ms when measured, so both are done on a queue of its own and neither is waited for.
 public final class CueSound: @unchecked Sendable {
 
-    private static let file = URL(fileURLWithPath: "/System/Library/Sounds/Tink.aiff")
+    public enum Meaning: Sendable {
+        /// What is said from now on is kept.
+        case listening
+        /// The recording is about to reach its limit.
+        case nearLimit
+        /// It has, and what is said from now on is not kept.
+        case atLimit
 
+        var file: URL {
+            let name = self == .atLimit ? "Glass" : "Tink"
+            return URL(fileURLWithPath: "/System/Library/Sounds/\(name).aiff")
+        }
+
+        var repeats: Int { self == .nearLimit ? 1 : 0 }
+    }
+
+    private let meaning: Meaning
     private let queue = DispatchQueue(label: "dev.sayingtype.cue", qos: .userInteractive)
     /// Touched only on `queue`.
     private var player: AVAudioPlayer?
 
-    public init() {}
+    public init(_ meaning: Meaning = .listening) {
+        self.meaning = meaning
+    }
 
     /// Loads the sound and readies the output, so that `play` is heard when it is asked
     /// for and not a moment after. Harmless to call again. Never waits.
@@ -52,8 +74,9 @@ public final class CueSound: @unchecked Sendable {
 
     private func ready() -> AVAudioPlayer? {
         if player == nil {
-            player = try? AVAudioPlayer(contentsOf: Self.file)
+            player = try? AVAudioPlayer(contentsOf: meaning.file)
             player?.volume = 0.7
+            player?.numberOfLoops = meaning.repeats
         }
         return player
     }

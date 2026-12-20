@@ -91,6 +91,13 @@ struct SettingsView: View {
                         + "開始之前的聲音不會保留。藍牙耳機的麥克風不會提早開。"
                     : "確定是按住之後才開麥克風，大約要多等半秒。")
 
+            Picker("一次最多錄多久", selection: $settings.recordingMinutes) {
+                ForEach(RecordingLimit.offered, id: \.self) { minutes in
+                    Text("\(minutes) 分鐘").tag(minutes)
+                }
+            }
+            note(Self.limitNote)
+
             Toggle("說話時顯示文字", isOn: $settings.showsLivePreview)
             if let words = Self.previewNote(
                 on: settings.showsLivePreview, engineCan: status.canPreview)
@@ -257,6 +264,12 @@ struct SettingsView: View {
             }
         )
     }
+
+    /// What happens at the limit, with nothing left out: the recording stops while the key
+    /// is still down, and what is said from then on is lost.
+    static let limitNote =
+        "剩 \(Int(RecordingLimit.notice)) 秒時會響兩聲，到上限再響一聲並停止錄音，把前面說的打出來。"
+        + "之後說的不會錄到，要繼續請放開按鍵再按一次。"
 
     static func percent(_ share: Double) -> String { "\(Int((share * 100).rounded()))%" }
 

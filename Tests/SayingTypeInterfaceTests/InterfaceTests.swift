@@ -132,6 +132,84 @@ struct IndicatorTests {
     }
 }
 
+@Suite("The limit on one recording")
+struct RecordingLimitTests {
+
+    private let held = "放開右 ⌘ 結束"
+
+    @Test("five minutes is the most, and the usual limit is one that is offered")
+    func offered() {
+        #expect(RecordingLimit.offered.max() == 5)
+        #expect(RecordingLimit.offered.contains(RecordingLimit.usual))
+        #expect(RecordingLimit(minutes: 5).seconds == 300)
+    }
+
+    @Test("the last seconds are counted down, and nothing is said of them before")
+    func countsDown() {
+        for minutes in RecordingLimit.offered {
+            let limit = RecordingLimit(minutes: minutes)
+            #expect(limit.secondsLeft(after: 0) == nil)
+            #expect(limit.secondsLeft(after: limit.seconds - 15.01) == nil)
+            #expect(limit.secondsLeft(after: limit.seconds - 15) == 15)
+            #expect(limit.secondsLeft(after: limit.seconds - 14.2) == 15)
+            #expect(limit.secondsLeft(after: limit.seconds - 0.5) == 1)
+            // The timer that ends it may be a moment late.
+            #expect(limit.secondsLeft(after: limit.seconds + 0.3) == 0)
+        }
+    }
+
+    @Test("a held recording says how long is left, and a latched one how long it has been too")
+    func statusLine() {
+        let limit = RecordingLimit(minutes: 2)
+        #expect(limit.status(after: 12, isLatched: false, ending: held) == nil)
+        #expect(
+            limit.status(after: 72.9, isLatched: true, ending: held) == "1:12・再按一次結束・Esc 取消")
+        #expect(limit.status(after: 110, isLatched: false, ending: held) == "還剩 10 秒・放開右 ⌘ 結束")
+        #expect(limit.status(after: 110, isLatched: true, ending: held) == "還剩 10 秒・再按一次結束")
+    }
+
+    @Test("the countdown fits the narrow panel, so nothing jumps when it begins")
+    @MainActor
+    func countdownFits() throws {
+        let limit = RecordingLimit(minutes: 5)
+        for latched in [true, false] {
+            let line = try #require(limit.status(after: 285, isLatched: latched, ending: held))
+            #expect(
+                IndicatorContent(glyph: .working, status: line).width == IndicatorContent.narrow)
+        }
+    }
+
+    @Test("a sentence ended by the limit is said to be, whatever the setting and before a file")
+    func saidAtTheEnd() {
+        let limit = RecordingLimit(minutes: 5)
+        for notices in [true, false] {
+            for outcome in [ResultPanel.Outcome.inserted, .pasted] {
+                guard
+                    case .warning(let words) = outcome.ending(
+                        showingNotices: notices, filesLeftOut: true, limit: limit)
+                else {
+                    Issue.record("the limit was not said")
+                    continue
+                }
+                #expect(words.contains("5 分鐘上限"))
+                #expect(words.contains("沒有錄到"))
+                #expect(!words.contains("字典"))
+            }
+        }
+        // What went wrong has its own reason to give.
+        #expect(
+            ResultPanel.Outcome.copiedBecauseInsertionFailed(reason: "", needsPermission: false)
+                .ending(showingNotices: true, limit: limit) == .panel)
+    }
+
+    @Test("the settings say that what comes after the limit is lost")
+    @MainActor
+    func settingsLine() {
+        #expect(SettingsView.limitNote.contains("不會錄到"))
+        #expect(SettingsView.limitNote.contains("再按一次"))
+    }
+}
+
 @Suite("Where the indicator was put")
 struct PanelPlaceTests {
 
@@ -518,6 +596,21 @@ struct SnapshotTests {
                 IndicatorContent(
                     glyph: .symbol("exclamationmark.triangle.fill", .warning), status: words),
                 "12-went-in-file-left-out")
+        }
+        // The last seconds before the limit, and what is said at it.
+        let limit = RecordingLimit(minutes: 5)
+        if let line = limit.status(after: 288, isLatched: false, ending: "放開右 ⌘ 結束") {
+            try indicator(IndicatorContent(glyph: level, status: line), "14-near-the-limit")
+        }
+        try indicator(
+            IndicatorContent(glyph: .working, status: limit.working), "15-at-the-limit")
+        if case .warning(let words) = ResultPanel.Outcome.inserted.ending(
+            showingNotices: true, limit: limit)
+        {
+            try indicator(
+                IndicatorContent(
+                    glyph: .symbol("exclamationmark.triangle.fill", .warning), status: words),
+                "16-ended-by-the-limit")
         }
         // A key held with nothing said.
         if case .remark(let words) = ResultPanel.Outcome.nothingHeard(reason: "").ending(
