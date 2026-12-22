@@ -264,7 +264,12 @@ Built and covered by tests:
   the masked effect view now stands beside the hosting view inside a plain content
   view, where AppKit promises the shadow only for a mask on the content view itself.
   **The on-screen corners test is the one thing that holds the panel's shape; look at
-  its photographs after touching `FloatingPanel`.** The indicator takes the mouse now,
+  its photographs after touching `FloatingPanel`.** **The indicator has had no shadow
+  since 2026-12-22** (`FloatingPanel(hasShadow:)`): the user asked why it had a black
+  edge, and that was the system's shadow, which is darkest where it meets the window
+  and reads as a line round a background that shows through. The corners test now
+  holds that nothing is drawn outside the rounded corners or under the edge. The
+  result panel keeps its shadow, and only its photographs hold that. The indicator takes the mouse now,
   and a click on it no longer reaches what is underneath. **A press on it during a
   hold is not a shortcut** (`ModifierHoldPolicy.mouseDown(onIndicator:)`): any other
   click still cancels the recording, and this one did until the review, which would

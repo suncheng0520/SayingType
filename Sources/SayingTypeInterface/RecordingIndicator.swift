@@ -240,7 +240,10 @@ package final class RecordingIndicator {
     /// because text that overflows is cut, which nobody should have to read around.
     package static let previewColumns = 88
 
-    let panel = FloatingPanel<IndicatorView>(takesClicks: false, isMovable: true)
+    /// No shadow: the person using it took the dark line a shadow draws round a background
+    /// that shows through for a black edge, and asked for it to go.
+    let panel = FloatingPanel<IndicatorView>(
+        takesClicks: false, isMovable: true, hasShadow: false)
     private var levels = IndicatorContent.stillBars
     private var content = IndicatorContent(glyph: .working, status: "")
 

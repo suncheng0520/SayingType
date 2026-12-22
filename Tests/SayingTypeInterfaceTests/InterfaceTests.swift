@@ -1058,13 +1058,16 @@ struct OnScreenTests {
     /// drawn off screen showed it, and neither did the panel the first time it appeared.
     /// It came once the panel had changed size, when the system took the window for a
     /// rectangle and left its corners without their shadow.
+    ///
+    /// The indicator has had no shadow since the same person asked for its dark edge to
+    /// go, which was the shadow. What this holds now is the shape: outside the rounded
+    /// corners there is the page and nothing else, and inside the edge there is the panel.
     @Test(
-        "the shadow goes round the corners after the panel has changed size",
+        "nothing is drawn outside the rounded corners after the panel has changed size",
         .enabled(if: OnScreenTests.isAsked))
     func corners() async throws {
         _ = NSApplication.shared
-        // With nothing showing through, and with as much as the app begins with: the
-        // background is then not all there, and the shadow has to be.
+        // With nothing showing through, and with as much as the app begins with.
         for (transparency, suffix) in [(0, ""), (AppSettings.usualTransparency, "-transparent")] {
             let indicator = RecordingIndicator()
             defer { indicator.hide() }
@@ -1089,19 +1092,29 @@ struct OnScreenTests {
             else { return }
             let frame = try #require(indicator.panel.frame)
             let scale = CGFloat(picture.pixelsWide) / (frame.width + 2 * margin)
-            // A point and a half inside each bottom corner of the window's rectangle,
-            // which is outside its rounded shape. The shadow falls there when the system
-            // knows the shape. When it takes the window for a rectangle nothing falls
-            // there and the page shows through, as white as it is.
-            let inside: CGFloat = 1.5
-            let y = Int((margin + frame.height - inside) * scale)
-            for x in [margin + inside, margin + frame.width - inside] {
-                let colour = try #require(picture.colorAt(x: Int(x * scale), y: y))
-                let brightness = try #require(colour.usingColorSpace(.sRGB)).brightnessComponent
-                #expect(
-                    brightness < 0.975,
-                    "a corner of the panel has no shadow in it, transparency \(transparency)")
+            func brightness(x: CGFloat, y: CGFloat) throws -> CGFloat {
+                let colour = try #require(picture.colorAt(x: Int(x * scale), y: Int(y * scale)))
+                return try #require(colour.usingColorSpace(.sRGB)).brightnessComponent
             }
+            // A point and a half inside each bottom corner of the window's rectangle,
+            // which is outside its rounded shape. With no shadow, the white page is all
+            // that may be there: a background that filled the rectangle would show.
+            let inside: CGFloat = 1.5
+            let bottom = margin + frame.height - inside
+            for x in [margin + inside, margin + frame.width - inside] {
+                #expect(
+                    try brightness(x: x, y: bottom) > 0.99,
+                    "something is drawn outside a rounded corner, transparency \(transparency)")
+            }
+            // And the panel is there: the middle of its bottom edge is not the page.
+            #expect(
+                try brightness(x: margin + frame.width / 2, y: bottom - 2) < 0.985,
+                "the panel's background is not at its bottom edge, transparency \(transparency)")
+            // No dark line round it: just outside the middle of the bottom edge is the
+            // page too, where a shadow was darkest.
+            #expect(
+                try brightness(x: margin + frame.width / 2, y: margin + frame.height + 1.5) > 0.99,
+                "there is a shadow under the indicator, transparency \(transparency)")
         }
     }
 

@@ -31,6 +31,11 @@ import SwiftUI
 /// This one is on a view inside that, so that the background can fade without the words,
 /// and the shadow has followed it all the same, on macOS 27.3. What holds it is the
 /// on-screen test of the corners, which photographs them, and nothing else does.
+///
+/// A panel may be made with no shadow at all (`hasShadow`). The system draws a shadow
+/// darkest where it meets the window, and round a background that shows through that is
+/// a dark line all the way round: the indicator's "black edge". Without one the mask is
+/// still what gives the panel its shape, and nothing is drawn outside it.
 @MainActor
 final class FloatingPanel<Content: View> {
 
@@ -117,6 +122,7 @@ final class FloatingPanel<Content: View> {
     private let takesClicks: Bool
     private let isMovable: Bool
     private let aboveBottom: CGFloat
+    private let hasShadow: Bool
     private var panel: Panel?
     private var background: NSVisualEffectView?
     private var hosting: Hosting?
@@ -185,10 +191,16 @@ final class FloatingPanel<Content: View> {
     ///   - isMovable: whether it can be dragged. It then takes the clicks that land on
     ///     it, and nothing inside it can be clicked.
     ///   - aboveBottom: how far above the bottom of the screen it sits until it is moved.
-    init(takesClicks: Bool, isMovable: Bool = false, aboveBottom: CGFloat = 120) {
+    ///   - hasShadow: whether the system draws a shadow round it, and with it a dark line
+    ///     at its edge.
+    init(
+        takesClicks: Bool, isMovable: Bool = false, aboveBottom: CGFloat = 120,
+        hasShadow: Bool = true
+    ) {
         self.takesClicks = takesClicks
         self.isMovable = isMovable
         self.aboveBottom = aboveBottom
+        self.hasShadow = hasShadow
     }
 
     /// Puts the content on screen, with the panel sized to it.
@@ -396,7 +408,7 @@ final class FloatingPanel<Content: View> {
         panel.hidesOnDeactivate = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = hasShadow
         panel.ignoresMouseEvents = !(takesClicks || isMovable)
         if !takesClicks {
             // The system fades and shrinks a panel it is told to take away, and for the

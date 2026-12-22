@@ -3355,6 +3355,27 @@ The test of the corners now photographs a panel that can be seen through as well
 masked background is no longer the window's content view, which is the arrangement AppKit
 promises the right shadow for, so that test is all that says the shadow is right.
 
+### The black edge was the shadow, 2026-12-22
+
+The person asked why the indicator had a black edge, and whether that was simply how it
+is. It was the shadow the system draws for a window: darkest where it meets the window,
+and round a background that shows through at 30% it reads as a dark line all the way
+round. A drawing of the indicator has none, and the real window had it, which is what
+pointed at the window. Tried once with the shadow off and photographed: the line was
+gone, and so was any sense of the panel standing above the page. Shown both pictures,
+the person chose no edge.
+
+So the indicator is made with `FloatingPanel(hasShadow: false)`, and with it the word
+that says a sentence went in, which is the same panel. The result panel keeps its
+shadow. The on-screen test of the corners used to hold that the shadow went round them;
+it now holds the shape without one: a point and a half inside each bottom corner of the
+window's rectangle there is the page and nothing else, the middle of the bottom edge is
+the panel, and a point and a half below it is the page again. In both of two runs. One
+run of the on-screen suite failed twice on "nothing lost focus", in tests that do not
+touch any of this: the person was at the machine and changed windows while it ran, and
+the next run passed all nine. Those two tests cannot tell that apart from a panel that
+took focus, which is worth knowing when they fail.
+
 ## 48. How long one recording may be
 
 2026-12-20, at the user's word: the limit should be adjustable, up to five minutes.
