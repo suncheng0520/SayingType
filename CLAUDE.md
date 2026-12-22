@@ -27,8 +27,8 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-22)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 379 core tests in
-43 suites, 110 platform tests in 9, 73 interface tests in 9, 78 Qwen3-ASR engine tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 401 core tests in
+46 suites, 110 platform tests in 9, 77 interface tests in 10, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Fourteen of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -222,7 +222,7 @@ Built and covered by tests:
   final text too (18f). Section 34
 - `DictationHistory`, the last hundred results, twenty of them in the menu under 歷史記錄,
   where choosing one copies it, and all of them in the history window below. Each keeps
-  what the engine wrote and the annotated result. In memory only and gone when the app quits: writing dictated text to disk
+  what the engine wrote and the annotated result. In memory, and gone when the app quits unless a person has asked for it to be kept (see below): writing dictated text to disk
   is a setting to be asked for, not a default. It is where a sentence is fetched from when
   it did not reach the cursor, and it is why so little need be shown when one did
 - What a sentence gets when it ends (2026-12-19, at the user's request, as the brief
@@ -343,6 +343,30 @@ Built and covered by tests:
   through. **What the application under the pointer did with those clicks the log
   cannot see**, and no drag has been reported on. The test runner cannot make either
   tap and nothing here presses a button; `docs/measurements.md` section 49
+- Sentences kept on disk, and counted (2026-12-22, backlog 13k, at the user's word;
+  built in another session and reviewed in this one). The user asked whether the
+  history could retrain the model on how they speak. It cannot: no audio is kept, and
+  it would take hours of sound with its right text. What they agreed to is counting
+  what they say, so that dictionary entries and rules are proposed and they only say
+  yes. The setting 在這台 Mac 上保留聽寫的句子 is **off until a person asks, and
+  `HistoryKeeper` is the one place that asks it before anything is written**; a test
+  holds that with it off not even the folder exists. `HistoryStore` appends lines of
+  JSON to `history/history.jsonl` beside the person's dictionary, folder and file
+  readable by their owner alone: what was typed, what the engine wrote, every edit,
+  the engine, mode and profile. **No audio, and not the application it was typed
+  into.** The newest 20,000 sentences or 50 MB, whichever is less: a sentence of 31
+  characters is 2.4 KB with its edits. A line that cannot be read costs that sentence;
+  a file that cannot be read is named, and dictation goes on. With it on, the newest
+  hundred are in the history again after a relaunch. The settings say how much is kept
+  and delete all of it; 清除歷史記錄 in the menu only empties the list. `sayingtype
+  words` reads the file and prints (`UsageReport`, in the core): the words used most,
+  runs that recur and are no word to the system, words that sound the same and are
+  written differently with pieces of their sentences, runs that sound like a
+  dictionary term, and what the dictionary and rules change most. **It writes nothing
+  and changes nothing**: a person reads it and decides. **When this session runs it on
+  a real history, what it prints leaves the machine by way of the conversation**, so
+  the user is asked each time, or runs it themselves. Nobody has switched keeping on,
+  and the report has never seen a real history; `docs/measurements.md` section 50
 - The history window and teaching a word (2026-12-19, step 8 of the second plan).
   `HistoryWindow` in the interface target, an ordinary window that takes the keyboard,
   opened from the top of the menu's history. Each sentence shows what the dictionary and
@@ -509,6 +533,7 @@ swift run sayingtype transcribe --model openai_whisper-large-v3-v20240930 path/t
 swift run -c release sayingtype live path/to/audio.wav         # the preview, timed
 swift run sayingtype import-vocabulary --terms a.yaml --corrections b.yaml   # personal dictionary and rules
 swift run sayingtype teach --dry-run --try "一句話" 寫錯的 應該是             # teach a word; without --dry-run it is kept
+swift run -c release sayingtype words                                        # what is said most and what sounds alike, from kept sentences
 swift run sayingtype correct --no-user-dictionary --no-user-rules "text"     # shipped files only
 swift run sayingtype correct --enable-rule fillers.hesitation-clause --explain "嗯，text"   # a rule that waits to be asked for
 swift run sayingtype correct --enable-rule punctuation.final-full-stop "text。"             # and the other one

@@ -387,6 +387,21 @@ Vocabulary biasing has made this less urgent than it looked. With dictionary ter
 decoder prompt, every proper noun in the acceptance sentence came back intact, leaving
 nothing for phonetic matching to repair.
 
+### Proposing entries from what was said
+
+Similarity by sound cannot decide, so it is used where a person decides. Once keeping is
+switched on (`HistoryKeeper`, which is the one place that asks the setting before
+anything is written), `HistoryStore` keeps each sentence as a line of JSON, with its
+annotated result, readable by its owner alone and capped at 20,000 sentences or 50 MB.
+`UsageReport` reads those lines, text in and a report out: the words used most by the
+system's segmenter, runs of whole words that recur and that it does not know, words whose
+syllables are the same, and runs that sound like a dictionary term or a frequent word and
+are written otherwise. Candidates are found by a coarse class per syllable, its onset and
+rhyme each standing for every one it can be confused with (`SoundClass`), and judged by
+`PhoneticMatcher` as anywhere else. `sayingtype words` prints it, with pieces of the
+sentences each candidate came from, and writes nothing: what goes into the dictionary is
+what the person says yes to. `docs/measurements.md` section 50.
+
 ## The rule engine
 
 Rules are data in `rules/*.yaml` so that a rule can be read, disabled and tested without a

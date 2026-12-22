@@ -8,10 +8,10 @@ import Foundation
 /// stays is in the way of the window being typed into. This is what makes the moment
 /// enough: anything said in this session is still in the menu.
 ///
-/// Kept in memory and never written to disk. What a person dictates is as private as
-/// anything they type, and a file of it would outlive the reason for keeping it. So the
-/// history ends when the app quits. Keeping it longer is a setting somebody has to ask
-/// for, not a default.
+/// Kept in memory, and written to disk only once a person has asked for that: what they
+/// dictate is as private as anything they type, and a file of it outlives the reason for
+/// keeping it. Without that the history ends when the app quits. With it, `HistoryStore`
+/// keeps every sentence and this is filled from there at the next launch (`restore`).
 public struct DictationHistory: Sendable, Equatable {
 
     public struct Entry: Sendable, Equatable, Identifiable {
@@ -53,6 +53,26 @@ public struct DictationHistory: Sendable, Equatable {
                 recognised: recognised, result: result), at: 0)
         nextID += 1
         if entries.count > capacity { entries.removeLast(entries.count - capacity) }
+    }
+
+    /// Puts back sentences kept from before, behind those already here and as far as there
+    /// is room. Only those older than the oldest here: a sentence kept in this session is
+    /// in the list already.
+    ///
+    /// - Parameter kept: newest first.
+    public mutating func restore(_ kept: [KeptSentence]) {
+        let oldest = entries.last?.date
+        for sentence in kept where entries.count < capacity {
+            if let oldest, sentence.date >= oldest { continue }
+            guard !sentence.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            else { continue }
+            entries.append(
+                Entry(
+                    id: nextID, text: sentence.text, date: sentence.date,
+                    reachedCursor: sentence.reachedCursor, recognised: sentence.recognised,
+                    result: sentence.result))
+            nextID += 1
+        }
     }
 
     public func entry(id: Int) -> Entry? {

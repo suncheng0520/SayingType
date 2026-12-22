@@ -18,7 +18,7 @@ package final class AppSettings {
 
     package enum Change: Sendable {
         case mode, profile, model, trigger, microphone, display, rules
-        case indicatorTransparency, indicatorPlace, mouse
+        case indicatorTransparency, indicatorPlace, mouse, history
     }
 
     /// A recognition model as it is offered: the name an engine knows it by, and what to
@@ -180,6 +180,19 @@ package final class AppSettings {
         }
     }
 
+    /// Whether each sentence is kept on this machine's disk, so that the history is there
+    /// after a relaunch and what a person says can be counted.
+    ///
+    /// Off until a person asks: what they dictate is as private as anything they type.
+    /// Switching it off stops keeping; what is kept stays until it is deleted.
+    package var keepsHistory: Bool {
+        didSet {
+            guard keepsHistory != oldValue else { return }
+            defaults.set(keepsHistory, forKey: Key.keepsHistory)
+            onChange?(.history)
+        }
+    }
+
     /// Whether a sound says when to start speaking.
     package var playsStartCue: Bool {
         didSet {
@@ -251,6 +264,7 @@ package final class AppSettings {
         static let opensMicrophoneEarly = "microphone.early"
         static let recordingMinutes = "recording.minutes"
         static let startsByMouse = "mouse.start"
+        static let keepsHistory = "history.keep"
         static let mouseHoldSeconds = "mouse.seconds"
         static let dropsHesitations = "rules.hesitations.drop"
         static let dropsFinalFullStop = "rules.fullstop.drop"
@@ -289,6 +303,7 @@ package final class AppSettings {
         recordingMinutes =
             RecordingLimit.offered.first { $0 == storedMinutes } ?? RecordingLimit.usual
         startsByMouse = defaults.object(forKey: Key.startsByMouse) as? Bool ?? false
+        keepsHistory = defaults.object(forKey: Key.keepsHistory) as? Bool ?? false
         let storedSeconds = defaults.object(forKey: Key.mouseHoldSeconds) as? Int
         mouseHoldSeconds =
             MouseHoldPolicy.offeredSeconds.first { $0 == storedSeconds }
@@ -350,6 +365,10 @@ package final class DictationStatus {
     /// The person's own rule files that were left out, each with why. Dictation goes on
     /// without them, so this is the only place they will learn of it.
     package var personalFileProblems: [String] = []
+    /// How much of what was dictated is kept on disk.
+    package var keptHistory = HistoryStore.Summary.none
+    /// What went wrong reading or writing the kept sentences, if something did.
+    package var historyProblem: String?
 
     package init() {}
 }

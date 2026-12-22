@@ -39,6 +39,12 @@ public enum UserLocations {
         root.appendingPathComponent("bench", isDirectory: true)
     }
 
+    /// The sentences a person has asked to keep, in `HistoryStore.fileName`. Nothing is
+    /// written here unless they switched keeping on.
+    public static var historyDirectory: URL {
+        root.appendingPathComponent("history", isDirectory: true)
+    }
+
     /// Recognition models, downloaded the first time each is used.
     ///
     /// Not personal, but several gigabytes, and the library that downloads them would
@@ -60,9 +66,9 @@ public enum UserLocations {
 /// the sentence they have just said: the file is left out, the rest goes on, and this says
 /// which file and why, for whoever built the pipeline to show.
 public struct PersonalFileProblem: Sendable, Equatable, CustomStringConvertible {
-    /// Which of a person's two folders the file is in.
+    /// Which of a person's folders the file is in.
     public enum Kind: String, Sendable {
-        case dictionary, rules
+        case dictionary, rules, history
     }
 
     public var kind: Kind

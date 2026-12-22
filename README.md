@@ -85,7 +85,13 @@ Built and working today:
   inside a second. One that did not reach the cursor says so and why, and is on the
   clipboard. A key held with nothing said gets 沒有聽到內容 and is not called a failure.
   Every sentence is kept under History in the menu, where choosing one copies
-  it. The history is in memory only and ends when the app quits. Sections 41 and 45.
+  it. The history is in memory and ends when the app quits, unless you switch on keeping
+  it in the settings: then the sentences are kept on this Mac as text, the newest 20,000
+  or 50 MB, and are there after a relaunch. Sections 41, 45 and 50.
+- `sayingtype words` counts what you have kept: the words you use most, names that come
+  back, words that sound the same and are written differently (程式 and 城市), and what
+  sounds like a dictionary term and is written otherwise, each with pieces of the
+  sentences it was in. It proposes and writes nothing; you say which to add. Section 50.
 - A history window lists every sentence since the app was opened with what the dictionary
   and the rules changed in it. When a word came out wrong you say there what it should
   have been, see what the sentence would become, and it is right from the next sentence
@@ -94,7 +100,7 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 653 tests in 69 suites pass. Five run only where the Qwen3-ASR model is installed, and
+- 679 tests in 73 suites pass. Five run only where the Qwen3-ASR model is installed, and
   fifteen that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.

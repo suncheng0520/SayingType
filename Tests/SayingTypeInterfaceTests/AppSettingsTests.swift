@@ -55,6 +55,8 @@ struct AppSettingsTests {
         // Watching every press of the mouse waits to be asked for.
         #expect(!fresh.startsByMouse)
         #expect(fresh.mouseHoldSeconds == 3)
+        // Writing what was dictated to disk waits to be asked for.
+        #expect(!fresh.keepsHistory)
     }
 
     @Test("every setting survives a relaunch")
@@ -76,6 +78,7 @@ struct AppSettingsTests {
         before.recordingMinutes = 5
         before.startsByMouse = true
         before.mouseHoldSeconds = 5
+        before.keepsHistory = true
         before.indicatorPlace = PanelPlace(x: 0.9, y: 0.25)
         before.chooseMicrophone(
             InputDevice(deviceID: 7, uid: "a-microphone", name: "A Microphone", transport: .usb))
@@ -96,6 +99,7 @@ struct AppSettingsTests {
         #expect(after.recordingMinutes == 5)
         #expect(after.startsByMouse)
         #expect(after.mouseHoldSeconds == 5)
+        #expect(after.keepsHistory)
         #expect(after.indicatorPlace == PanelPlace(x: 0.9, y: 0.25))
         #expect(after.microphoneUID == "a-microphone")
         #expect(after.microphoneName == "A Microphone")
@@ -179,6 +183,22 @@ struct AppSettingsTests {
         #expect(on.contains("拖曳"))
         // No sound is promised that the settings have switched off.
         #expect(!SettingsView.mouseNote(on: true, seconds: 3, sounds: false).contains("響"))
+    }
+
+    @Test("the keeping switch says what it does, its limits, and what switching it off leaves")
+    func keepingNote() {
+        let off = SettingsView.keepingNote(on: false, kept: 0)
+        #expect(off.contains("存在這台 Mac 上"))
+        #expect(off.contains("由你決定"))
+        #expect(!off.contains("之前保留"))
+        #expect(SettingsView.keepingNote(on: false, kept: 12).contains("之前保留的 12 句還在"))
+        let on = SettingsView.keepingNote(on: true, kept: 12)
+        #expect(on.contains("20,000 句或 50 MB"))
+        #expect(on.contains("已經保留的不會刪除"))
+        #expect(on.contains("只清空列表"))
+        #expect(
+            SettingsView.keptLine(HistoryStore.Summary(sentences: 3, bytes: 2_048))
+                .hasPrefix("3 句・"))
     }
 
     @Test("a stored mode that is not offered gives way to Correct")

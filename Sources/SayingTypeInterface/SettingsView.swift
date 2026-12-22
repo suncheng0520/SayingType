@@ -13,6 +13,9 @@ struct SettingsView: View {
     let status: DictationStatus
     /// Puts the indicator on screen for a while, to be looked at and moved.
     var showIndicator: () -> Void = {}
+    /// Deletes every sentence kept on disk.
+    var deleteKeptHistory: () -> Void = {}
+    @State var isAskingToDelete = false
 
     /// What is connected, looked at again every couple of seconds while the window is
     /// open, because the list changes when headphones are put on.
@@ -30,6 +33,7 @@ struct SettingsView: View {
             recognition
             permissions
             dictionary
+            keeping
         }
         .formStyle(.grouped)
         .frame(width: 520)
@@ -262,6 +266,40 @@ struct SettingsView: View {
         }
     }
 
+    private var keeping: some View {
+        Section {
+            Toggle("在這台 Mac 上保留聽寫的句子", isOn: $settings.keepsHistory)
+            note(
+                Self.keepingNote(
+                    on: settings.keepsHistory, kept: status.keptHistory.sentences))
+            if settings.keepsHistory || status.keptHistory.sentences > 0 {
+                LabeledContent("已保留") {
+                    HStack(spacing: 8) {
+                        Text(Self.keptLine(status.keptHistory))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                        Button("全部刪除…", role: .destructive) { isAskingToDelete = true }
+                            .disabled(status.keptHistory.sentences == 0)
+                    }
+                }
+                .confirmationDialog(
+                    "刪除保留的 \(status.keptHistory.sentences) 句？", isPresented: $isAskingToDelete
+                ) {
+                    Button("刪除", role: .destructive, action: deleteKeptHistory)
+                } message: {
+                    Text("這台 Mac 上保留的句子會全部刪掉，歷史記錄的列表也會清空。刪掉的找不回來。")
+                }
+            }
+            if let problem = status.historyProblem {
+                note(problem, warning: true)
+            }
+        } header: {
+            Text("歷史記錄")
+        } footer: {
+            footnote("只存文字，不存聲音，也不記在哪個 app 裡說的，檔案只有你的帳號讀得到，不會離開這台電腦。")
+        }
+    }
+
     // MARK: - Pieces
 
     /// The chosen device's name while it is not among those connected.
@@ -299,6 +337,26 @@ struct SettingsView: View {
         return "在要打字的地方按住左鍵不動 \(seconds) 秒，游標旁的圓圈滿了\(sounds ? "、響一聲" : "")就放開，"
             + "開始聽寫，手不用一直按著。滑鼠中鍵點兩下或點一下指示器，結束並輸入；按 Esc 取消。"
             + "錄音時點別的地方不會中斷。按住時游標一移動，那一下就不算，拖曳和選字不會開始聽寫。"
+    }
+
+    /// What keeping does while it is off, and while it is on how much is kept, what
+    /// switching it off does, and what clearing the list does not.
+    static func keepingNote(on: Bool, kept: Int) -> String {
+        guard on else {
+            return "打開後，聽寫的句子會存在這台 Mac 上：重新開啟 app 歷史記錄還在，"
+                + "也能統計你常說的詞、找出念起來一樣而寫錯的詞，提議加進字典，由你決定要不要加。"
+                + (kept > 0 ? "之前保留的 \(kept) 句還在，要刪請按「全部刪除」。" : "")
+        }
+        return "最多保留最近 \(HistoryStore.capacity.formatted()) 句或 "
+            + "\(HistoryStore.byteCapacity / 1024 / 1024) MB，更舊的會自動刪掉。"
+            + "關掉之後不再保留新的句子，已經保留的不會刪除。"
+            + "選單和歷史記錄視窗的「清除歷史記錄」只清空列表，不會刪掉保留的句子。"
+    }
+
+    /// How many sentences are kept, and how much room they take.
+    static func keptLine(_ kept: HistoryStore.Summary) -> String {
+        let size = ByteCountFormatter.string(fromByteCount: Int64(kept.bytes), countStyle: .file)
+        return "\(kept.sentences.formatted()) 句・\(size)"
     }
 
     static func percent(_ share: Double) -> String { "\(Int((share * 100).rounded()))%" }
@@ -397,21 +455,25 @@ package final class SettingsWindow {
     private let settings: AppSettings
     private let status: DictationStatus
     private let showIndicator: () -> Void
+    private let deleteKeptHistory: () -> Void
     private var window: NSWindow?
 
     package init(
-        settings: AppSettings, status: DictationStatus, showIndicator: @escaping () -> Void
+        settings: AppSettings, status: DictationStatus, showIndicator: @escaping () -> Void,
+        deleteKeptHistory: @escaping () -> Void
     ) {
         self.settings = settings
         self.status = status
         self.showIndicator = showIndicator
+        self.deleteKeptHistory = deleteKeptHistory
     }
 
     package func show() {
         if window == nil {
             let controller = NSHostingController(
                 rootView: SettingsView(
-                    settings: settings, status: status, showIndicator: showIndicator))
+                    settings: settings, status: status, showIndicator: showIndicator,
+                    deleteKeptHistory: deleteKeptHistory))
             let window = NSWindow(contentViewController: controller)
             window.title = "SayingType 設定"
             window.styleMask = [.titled, .closable]

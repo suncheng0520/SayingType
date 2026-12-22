@@ -3649,3 +3649,150 @@ real screen, in light and dark, near the limit and while the microphone opens, w
 click on the stop symbol and a drag begun on it. Drawings `17-hands-free`,
 `18-hands-free-near-the-limit` and `19-hands-free-opening`, and the six photographs, were
 looked at.
+
+## 50. Keeping what was dictated, and counting it
+
+2026-12-22, at the user's word. They do not want to build the dictionary by noticing each
+mistake as it goes past, and asked whether the history could be used to retrain: how they
+speak, which words come up and how often. Retraining the model is not on the table: no
+audio is kept, it would want hours of paired recordings, and the model is 2.5 GB. What
+they agreed to instead is to keep the history on this machine and count it, so that
+entries are proposed and they only say yes. Their example was 程式 and 城市, which sound
+the same and are told apart only by what stands round them. **They decided that what they
+dictate may be stored on this machine's disk**; until now nothing ever was.
+
+### What is kept
+
+The setting 在這台 Mac 上保留聽寫的句子, in a section of its own, **off until a person
+switches it on**. `HistoryKeeper` is the one place that asks it before anything is
+written, and a test holds it there: with it off, a sentence offered to be kept leaves no
+file and no folder.
+
+- **Where:** `~/Library/Application Support/SayingType/history/history.jsonl`, through
+  `UserLocations.historyDirectory`. The folder is 0700 and the file 0600, as
+  `TaughtTerms` writes its file.
+- **What:** one line of JSON per sentence (`KeptSentence`): when, what was typed, what the
+  engine wrote, whether it reached the cursor, the engine, the mode and the profile, and
+  the annotated result, which is what the history window needs to show the sentence
+  again. No audio, and not the application it was typed into.
+- **How:** appended on a queue of its own (`HistoryStore`); the main thread builds the
+  value and hands it over. A line that cannot be read costs that sentence and no other;
+  the file is then named in the settings, with how many lines were left out, and
+  dictation goes on. Nothing already written is rewritten to add a line.
+- **How much:** one sentence of 31 characters, through an engine that writes Simplified
+  and with every edit recorded, took 2,368 bytes: most of it the record of each
+  character converted. By that measure a five-minute dictation is tens of kilobytes. So
+  the cap is two: the newest 20,000 sentences and no more than 50 MB. When either is
+  passed by a tenth, the oldest are let go in one rewrite that replaces the file whole.
+  At a heavy hundred sentences a day, 20,000 is more than half a year.
+- **After a relaunch** the newest hundred are put back in the history window and the
+  menu, behind any said since. Switched on during a session, what was kept before goes
+  behind this session's sentences. A sentence already in the list is known by its date,
+  so **dates are written as the system keeps them**, seconds since 2001 to the last
+  digit, and not as ISO 8601. The review found that with ISO's whole seconds a
+  sentence's own line read back a fraction older than it, and was put in the list a
+  second time after keeping was switched on, off and on in one session.
+- **Switched off**, nothing more is kept and nothing is deleted; the settings say so, and
+  say how much is still there. **全部刪除…** asks once and deletes the file, the folder
+  if it is empty, and the list in the history window. 清除歷史記錄 in the menu and the
+  window empties the list and leaves the file, which the settings also say.
+- **The log** has counts and never a word: how many were put back, how many lines could
+  not be read, that a sentence could not be kept with the error's domain and code, that
+  everything was deleted.
+
+### What is counted
+
+`sayingtype words` reads the file and prints a report, to the terminal and nowhere else.
+**It proposes and writes nothing**: no dictionary or rule file is touched. Adding what a
+person agrees to is done with `sayingtype teach` or in their own dictionary. It reads
+their dictionary, shipped and their own, to know what is in it already;
+`--no-user-dictionary` leaves their own out. The counting is `UsageReport` in the core,
+text in and a report out, tested with invented sentences.
+
+It reads what was typed, which is after the dictionary: what the dictionary already puts
+right is not there to find, and what is left is what it does not know yet.
+
+- **The words used most.** Chinese has no spaces, so words are what the system's own
+  segmenter (`CFStringTokenizer`, zh_TW) says they are, two Han characters or more.
+  English words apart, counted whatever their capitals.
+- **Runs that come back together and are not one word to the segmenter.** It splits a
+  name it does not know into single characters, 葛|羅|瑞|亞, so two to four whole words
+  side by side, three to eight characters, that recur are listed: names and terms the
+  dictionary may want. A run that begins or ends on a one-character function word or
+  measure word is a phrase round a word (這座城市 gave 座城市) and is left out, as is
+  one inside a longer run that comes up nearly as often, and what the dictionary has.
+- **Words that sound the same and are written otherwise:** words whose syllables are the
+  same, tones aside, by `Pinyin`, each spelling with its count and up to three pieces of
+  the newest sentences it was in.
+- **Runs that sound like a dictionary term, or like one of the person's frequent words,
+  and are written otherwise.** Three syllables or more by `PhoneticMatcher` at its
+  candidate threshold, 0.78; two syllables only when onsets and rhymes are the same,
+  because two-syllable terms collide with ordinary words. A run must begin and end where
+  the segmenter's words do: 程式明, from 新的程式明天上線, scored 0.78 against 程式碼
+  and is nobody's word. Frequent words are those used five times or more, three
+  characters or longer, the two hundred most used; one is proposed only over a run used
+  less often. Whether what was written is itself an ordinary word is said beside it.
+- **What the dictionary and the rules changed most**, from each sentence's record, with
+  conversion, punctuation and spacing counted on one line, what was offered and not done,
+  and how many sentences changed with no record kept.
+
+Comparing every run with every term would take minutes over a year. Each syllable is
+first reduced to a class, its onset and its rhyme each standing for every one it can be
+confused with (`SoundClass`), and a run is compared only with terms whose classes it
+shares, all of them or all but one. A run unlike a term in two syllables' classes is not
+looked at; at the threshold it could at most have scored just over the line.
+
+The report from the invented sentences in `UsageReportTests`, with the shipped dictionary:
+
+```
+念起來一樣、寫法不同的詞（看前後文，可能有聽錯的）
+  程式 5／城市 2
+    程式：「新的【程式】明天上線」 「我把【程式】交出去了」 「【程式】裡面有一個錯」
+    城市：「我喜歡這座【城市】」 「這座【城市】晚上很安靜」
+
+念起來像字典裡的詞、寫法卻不同
+  城市 2 次，像「程式」（programming）；它本身也是常見的詞
+  數億 1 次，像「鼠疫」（books）；它本身也是常見的詞
+
+念起來像你常說的詞、寫法卻不同
+  資料褲 1 次，像你說過 6 次的「資料庫」
+```
+
+### How long it takes
+
+Generated text, which is the hard case: every word drawn from one small vocabulary, so a
+great many runs sound like a great many others. With the shipped dictionary and 300
+invented terms:
+
+| sentences | characters | release build | debug build |
+|---|---|---|---|
+| 2,000 | 59,390 | 0.85 s | |
+| 20,000 | 610,462 | 8.4 s | 17.4 s |
+
+About half is the segmenter. Run it as `swift run -c release sayingtype words` once there
+is much to count.
+
+### What is not known
+
+- Nobody has switched keeping on, and the report has never been run on a real history.
+  What it finds in somebody's speech, and how much of it is noise, is the question.
+- `Pinyin` takes one reading per character. A word read otherwise is grouped by the wrong
+  sound, which can join two words that do not sound alike or miss two that do.
+- How the segmenter divides what a person says decides the words and the runs; it was
+  looked at on a handful of invented sentences.
+- Reading the file to say how much is kept, at launch, reads it whole on the store's
+  queue; at 50 MB that has not been timed.
+
+### Tests
+
+679 in 73 suites, from 653 in 69. `HistoryStoreTests`, eleven: a sentence round trip with
+its result and its date to the last digit, appending and reading the newest, a line break inside a sentence, the
+permissions, a line that cannot be read, a file that cannot be read, nothing kept, the cap
+by count and by size, deleting, and a store never asked to keep writing nothing. Two for
+putting kept sentences back: behind the session's, and a sentence of this session read
+back not put in twice, which fails with ISO 8601 dates. Every invented date has a
+fraction of a second. `UsageReportTests`, nine.
+`HistoryKeeperTests`, three: nothing written with keeping off and each sentence with it
+on, deleting whatever the setting, and restoring only while it is on. One for the wording
+of the setting, and the first-launch and relaunch tests carry it. The drawing
+`settings-4-history` was looked at.

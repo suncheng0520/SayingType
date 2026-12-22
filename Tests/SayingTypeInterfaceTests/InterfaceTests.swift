@@ -836,6 +836,18 @@ struct SnapshotTests {
             named: "settings-3-mouse", dark: false, height: 1060)
         settings.startsByMouse = false
 
+        // Keeping on, with what is kept and the button to delete it.
+        settings.keepsHistory = true
+        status.keptHistory = HistoryStore.Summary(sentences: 1_284, bytes: 3_412_000)
+        _ = try draw(
+            SettingsView(
+                settings: settings, status: status, devices: [display, headphones],
+                systemInput: headphones, microphone: .granted, accessibility: .granted,
+                isLive: false),
+            named: "settings-4-history", dark: false, height: 1780)
+        settings.keepsHistory = false
+        status.keptHistory = .none
+
         // Everything that can be wrong at once: the chosen microphone unplugged, a
         // permission missing, the model still loading, the key not yet watchable, and a
         // file of the person's own rules that could not be read.

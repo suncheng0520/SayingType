@@ -211,6 +211,10 @@ Working today:
 - A history window: every sentence of the session, what the dictionary and the rules
   changed in each, and a way to say what a wrong word should have been, in force from the
   next sentence.
+- When you switch it on, the sentences are kept on this Mac as text, and are there after
+  a relaunch. `sayingtype words` counts them and lists words that may have been heard
+  wrong, with where they were said, for you to add to the dictionary or not. Off until
+  you ask.
 - When a sentence has gone in, one word that says so and is gone inside a second. When it
   has not, that it failed, why, and that the history has it.
 - Your own dictionary and rules are read again when you save them, and a file with a
@@ -221,7 +225,7 @@ Working today:
   thought in several holds of the key. Off until you ask.
 - Holding the key and saying nothing is answered with 沒有聽到內容, where it was called
   a failed recognition.
-- 653 tests in 69 suites pass. Acceptance cases 001 and 002 both pass.
+- 679 tests in 73 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

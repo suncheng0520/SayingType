@@ -150,11 +150,13 @@ The Speech framework reports partial results of its own. Not wired, not measured
 passing in section 43: about a hundred in thirty seconds, with no times on them until
 the piece they belong to is finished.
 
-**13k. Whether to keep the history between launches** `area:app` `kind:decision`
-`DictationHistory` holds the last twenty results in memory and is gone at quit, because a
-file of everything a person dictated is not something to create unasked. If it should
-survive a relaunch, that is a setting, with a place to say how long and a way to clear it.
-A history window, with search, belongs with the settings window.
+**13k. Keeping the history between launches** `area:app` **done, not yet switched on by anyone**
+Decided by the user on 2026-12-22: what they dictate may be kept on this machine, so that
+it can be counted. A setting, off until switched on; the newest 20,000 sentences or
+50 MB, as lines of JSON readable by their owner alone; put back in the history window and
+the menu at launch; a button that deletes all of it; switching it off keeps nothing more
+and deletes nothing. `sayingtype words` counts what is kept and proposes what to add to
+the dictionary, and writes nothing. Section 50. Open: search in the history window.
 
 **13d. Bench sentences should say what was said** `area:asr`
 About eleven points of every engine's error on the first 25 recordings are the reader

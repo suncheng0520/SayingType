@@ -119,6 +119,12 @@ public struct PhoneticMatcher: Sendable {
             self.text = text
             syllables = Pinyin.syllables(of: text)
         }
+
+        /// From syllables already worked out, for a piece of a longer text.
+        init(text: String, syllables: [Syllable]) {
+            self.text = text
+            self.syllables = syllables
+        }
     }
 
     func similarity(_ a: Sound, _ b: Sound) -> Double {

@@ -114,6 +114,10 @@ final class DictationController {
             if settings.indicatorPlace == nil { showIndicatorSample() }
         case .mouse:
             registerMouse()
+        case .history:
+            // Switched on: what was kept before is put back behind this session's
+            // sentences. Switched off: nothing more is kept, and nothing is deleted.
+            restoreKeptHistory()
         }
         announce()
     }
@@ -263,6 +267,30 @@ final class DictationController {
 
     /// What the history window reads, kept current from here.
     let historyModel = HistoryModel()
+
+    /// Keeps each sentence on disk while the person has asked for that; see
+    /// `HistoryKeeper`, which is where that is asked.
+    private lazy var keeper = HistoryKeeper(settings: settings, status: status)
+
+    /// Puts what was kept back in the history, when keeping is on, and says how much
+    /// there is either way.
+    private func restoreKeptHistory() {
+        keeper.restore(newest: history.capacity) { [weak self] kept in
+            guard let self else { return }
+            self.history.restore(kept)
+            self.announce()
+        }
+    }
+
+    /// Deletes every sentence kept on disk, and empties the history with them: they are
+    /// the same sentences.
+    func deleteKeptHistory() {
+        keeper.deleteAll { [weak self] in
+            guard let self else { return }
+            self.history.clear()
+            self.announce()
+        }
+    }
 
     private func connectHistoryWindow() {
         historyModel.dictionaryIsInUse = mode.usesDictionary
@@ -471,6 +499,7 @@ final class DictationController {
         }
         registerTrigger()
         registerMouse()
+        restoreKeptHistory()
         // The audio system takes seconds to answer the first question a process asks it.
         // Asked now, on the recorder's own queue, it has answered before any key is held.
         recorder.warmUp()
@@ -1202,18 +1231,14 @@ final class DictationController {
 
             do {
                 let method = try TextInserter.insert(text)
-                history.add(
-                    text, at: Date(), reachedCursor: true, recognised: transcript.text,
-                    result: result)
+                record(text, reachedCursor: true, recognised: transcript.text, result: result)
                 // A paste is sent and not seen to arrive, so it is not called more than
                 // it is. If nothing appeared, the sentence is in the history.
                 remember(
                     recognised: transcript.text, result: result,
                     outcome: method.isVerified ? .inserted : .pasted)
             } catch {
-                history.add(
-                    text, at: Date(), reachedCursor: false, recognised: transcript.text,
-                    result: result)
+                record(text, reachedCursor: false, recognised: transcript.text, result: result)
                 // The sentence must not be lost. Insertion fails for reasons a person can act
                 // on, such as focus sitting on something that takes no text, so the result
                 // goes to the clipboard and the panel says where it went.
@@ -1240,6 +1265,19 @@ final class DictationController {
             indicator.show(message: "辨識失敗", tone: .warning)
             hideIndicator(after: 3)
         }
+    }
+
+    /// Puts a sentence in the history, and keeps it on disk if the person has asked for that.
+    private func record(
+        _ text: String, reachedCursor: Bool, recognised: String, result: AnnotatedText
+    ) {
+        let now = Date()
+        history.add(
+            text, at: now, reachedCursor: reachedCursor, recognised: recognised, result: result)
+        keeper.keep(
+            KeptSentence(
+                date: now, text: text, recognised: recognised, reachedCursor: reachedCursor,
+                engine: model, mode: mode.rawValue, profile: profile, result: result))
     }
 
     /// Why a recording could not begin, in words that say what to do next.
