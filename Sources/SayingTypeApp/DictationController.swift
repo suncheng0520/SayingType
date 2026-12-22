@@ -81,11 +81,11 @@ final class DictationController {
             // The settings window stays open while the keys still work, so a recording
             // may be under way. Dropped first, or it would be left with nothing to end it:
             // the state it ends from is about to become "loading".
-            cancelRecording()
+            cancelRecording(.modelChanged)
             engine = nil
             Task { await loadModel() }
         case .trigger:
-            cancelRecording()
+            cancelRecording(.triggerChanged)
             // A shortcut some other program owns is a failure a person can undo where
             // they made it, so choosing again starts clean and does not stay failed.
             let hadFailed = isFailed
@@ -192,10 +192,6 @@ final class DictationController {
     /// The mouse was switched off during a recording begun with it, which still needs the
     /// mouse to end it. The switch is made when it has ended.
     private var mouseChangeWaits = false
-
-    /// How a recording begun with the mouse is ended, said in the indicator, which is the
-    /// "here".
-    static let handsFreeEnding = "中鍵點兩下或點這裡結束"
     private let recorder = AudioRecorder()
     private let indicator = RecordingIndicator()
     private let results = ResultPanel()
@@ -458,7 +454,6 @@ final class DictationController {
 
     /// How to end the recording in progress, for the indicator.
     private var endingHint: String {
-        if isHandsFree { return Self.handsFreeEnding }
         if holdMonitor.isRunning { return "放開\(ModifierHoldMonitor.keyTitle) 結束" }
         let chord = hotkey.shortcut?.description ?? PushToTalkHotkey.Shortcut.default.description
         return "\(chord) 結束"
@@ -638,7 +633,7 @@ final class DictationController {
                 onAbandon: { [weak self] in self?.abandonPreparation() },
                 onStart: { [weak self] in self?.holdUnderstood() ?? false },
                 onStop: { [weak self] in self?.endRecording() },
-                onCancel: { [weak self] in self?.cancelRecording() }
+                onCancel: { [weak self] in self?.cancelRecording(.shortcut) }
             )
             return true
         } catch {
@@ -723,11 +718,12 @@ final class DictationController {
     ///
     /// The sound is the one that says "now", because letting go is the moment. When the
     /// microphone is listening by then, as it usually is, none follows it; see `listen`.
-    /// Not while nothing can begin: letting go says why, and a sound would have promised
-    /// otherwise.
+    /// Only while a recording can begin. Not while the last sentence is still being
+    /// recognised, either: it may be done by the release, and it may not, and then
+    /// letting go says 還在辨識上一句 after a sound that said "now".
     private func mouseHeldLongEnough() {
         ring.arm()
-        guard state == .ready || state == .thinking else { return }
+        guard state == .ready else { return }
         guard settings.playsStartCue else { return }
         cue.play()
         cueIsQuietUntil = ProcessInfo.processInfo.systemUptime + Self.cueGap
@@ -885,7 +881,7 @@ final class DictationController {
         askedAt = ProcessInfo.processInfo.systemUptime
         try? cancelKey.register(
             .escape,
-            onPress: { [weak self] in self?.cancelRecording() },
+            onPress: { [weak self] in self?.cancelRecording(.escape) },
             onRelease: {}
         )
         limit = RecordingLimit(minutes: settings.recordingMinutes)
@@ -900,6 +896,9 @@ final class DictationController {
             mouseMonitor.withholdMiddleButton(for: limit.seconds + 30)
         }
         switch microphoneAnswer {
+        case nil where byMouse:
+            indicator.show(
+                handsFree: "啟動中…", listening: false, previewing: showsLivePreview && canPreview)
         case nil:
             indicator.show(opening: "麥克風啟動中…", previewing: showsLivePreview && canPreview)
         case .success:
@@ -956,6 +955,16 @@ final class DictationController {
 
     /// The microphone would not open.
     private func refuseRecording(_ error: any Error) {
+        // Which kind of failure and nothing more: what the engine said may name a device.
+        let kind =
+            switch error as? AudioRecorder.RecordingError {
+            case .permissionDenied: "no permission"
+            case .noInputDevice: "no input device"
+            case .cannotConvert: "its format could not be converted"
+            case .engineFailed: "the audio engine failed"
+            case nil: "an unknown error"
+            }
+        Self.log.error("the microphone did not open: \(kind, privacy: .public)")
         // Said, and then forgotten. This used to be recorded as the engine having
         // failed, which nothing ever cleared, so one press made in the second that
         // headphones were connecting left every later press answering "the engine
@@ -993,16 +1002,15 @@ final class DictationController {
         let waited = Int((recordingStartedAt - askedAt) * 1000)
         Self.log.notice("listening \(waited) ms after the key was understood")
         let previewing = showsLivePreview && canPreview
-        indicator.show(ending: endingHint, previewing: previewing)
+        if isHandsFree {
+            indicator.show(
+                handsFree: limit.brief(after: 0), listening: true, previewing: previewing)
+        } else {
+            indicator.show(ending: endingHint, previewing: previewing)
+        }
         if policy.phase == .latched {
             // The key was let go while the microphone was opening.
             indicator.setStatus("再按一次結束・Esc 取消")
-        } else if isHandsFree,
-            let line = limit.status(
-                after: 0, isLatched: true, ending: endingHint, latchedEnding: endingHint)
-        {
-            // The line it will keep, from the start, and its width with it.
-            indicator.setStatus(line)
         }
         if previewing { startPreview() }
         levelTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
@@ -1010,14 +1018,13 @@ final class DictationController {
                 guard let self else { return }
                 self.indicator.update(peak: self.recorder.recentPeak())
                 let elapsed = ProcessInfo.processInfo.systemUptime - self.recordingStartedAt
-                if let status = self.limit.status(
-                    after: elapsed, isLatched: self.isHandsFree || self.policy.phase == .latched,
-                    ending: self.endingHint,
-                    latchedEnding: self.isHandsFree
-                        ? Self.handsFreeEnding : RecordingLimit.pressAgain)
-                {
-                    self.indicator.setStatus(status)
-                }
+                let status =
+                    self.isHandsFree
+                    ? self.limit.brief(after: elapsed)
+                    : self.limit.status(
+                        after: elapsed, isLatched: self.policy.phase == .latched,
+                        ending: self.endingHint)
+                if let status { self.indicator.setStatus(status) }
                 if !self.hasSaidLimitIsNear, self.limit.secondsLeft(after: elapsed) != nil {
                     self.hasSaidLimitIsNear = true
                     self.nearLimitCue.play()
@@ -1026,10 +1033,24 @@ final class DictationController {
         }
     }
 
+    /// What threw a recording away, for the log.
+    private enum Discard: String {
+        case escape = "Escape"
+        case shortcut = "a key or a click during the hold"
+        case modelChanged = "a change of model"
+        case triggerChanged = "a change of trigger"
+    }
+
     /// Throws away the recording in progress. Nothing is transcribed, nothing is inserted,
     /// nothing reaches the clipboard and no panel appears.
-    private func cancelRecording() {
+    private func cancelRecording(_ reason: Discard) {
         guard state == .recording else { return }
+        // Said, because nothing else is: no insertion, no notice that stays.
+        Self.log.notice(
+            """
+            a recording\(self.isHandsFree ? " begun with the mouse" : "", privacy: .public) \
+            was discarded by \(reason.rawValue, privacy: .public)
+            """)
         stopCapture()
         isListening = false
         recorder.finish()
@@ -1099,6 +1120,11 @@ final class DictationController {
             // recognise. Brushing the key gets no comment. Someone who held it for a
             // second and more was speaking, and is owed the reason nothing came of it.
             let waited = ProcessInfo.processInfo.systemUptime - askedAt
+            Self.log.notice(
+                """
+                a recording ended \(String(format: "%.1f", waited), privacy: .public) s \
+                after it was asked for, before the microphone was listening
+                """)
             recorder.finish()
             state = .ready
             if waited > 1 {
@@ -1113,6 +1139,7 @@ final class DictationController {
 
         // Anything this short is a stray keypress rather than speech.
         guard recorder.capturedSeconds > 0.3 else {
+            Self.log.notice("a recording too short to be speech was dropped")
             recorder.finish()
             indicator.hide()
             state = .ready

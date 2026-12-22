@@ -168,34 +168,43 @@ struct RecordingLimitTests {
         #expect(limit.status(after: 110, isLatched: true, ending: held) == "還剩 10 秒・再按一次結束")
     }
 
-    @Test("a recording begun with the mouse says, all the way through, how the mouse ends it")
-    @MainActor
-    func handsFreeLines() throws {
-        let ending = "中鍵點兩下或點這裡結束"
+    @Test("a recording begun with the mouse says only how long, beside a symbol that stops it")
+    func handsFreeLines() {
         let limit = RecordingLimit(minutes: 2)
-        let first = "\(ending)・Esc 取消"
-        let clock = try #require(
-            limit.status(after: 72.9, isLatched: true, ending: held, latchedEnding: ending))
-        let countdown = try #require(
-            limit.status(after: 110, isLatched: true, ending: held, latchedEnding: ending))
-        #expect(clock == "1:12・中鍵點兩下或點這裡結束・Esc 取消")
-        #expect(countdown == "還剩 10 秒・中鍵點兩下或點這裡結束")
-        // One width from the first second to the last, so the panel does not jump. The
-        // lines themselves are either side of what fits the narrow panel; the one
-        // shown first is the clock, and the panel does not narrow after it.
+        #expect(limit.brief(after: 0) == "0:00")
+        #expect(limit.brief(after: 72.9) == "1:12")
+        #expect(limit.brief(after: 104.9) == "1:44")
+        #expect(limit.brief(after: 110) == "還剩 10 秒")
+        #expect(limit.brief(after: 120.3) == "還剩 0 秒")
+        // The key's lines are as they were.
+        #expect(
+            limit.status(after: 72.9, isLatched: true, ending: held) == "1:12・再按一次結束・Esc 取消")
+    }
+
+    @Test("its panel is a third as wide, and one width from the first second to the last")
+    @MainActor
+    func handsFreeWidth() {
+        #expect(IndicatorContent.compact <= IndicatorContent.wide * 0.4)
         let level: IndicatorContent.Glyph = .level(IndicatorContent.stillBars)
-        let start = try #require(
-            limit.status(after: 0, isLatched: true, ending: first, latchedEnding: ending))
-        var content = IndicatorContent(glyph: level, status: first).replacingStatus(with: start)
-        #expect(content.width == IndicatorContent.wide)
-        for second in stride(from: 1.0, through: 120, by: 1) {
-            let line = try #require(
-                limit.status(after: second, isLatched: true, ending: first, latchedEnding: ending))
-            content = content.replacingStatus(with: line)
-            #expect(content.width == IndicatorContent.wide, "\(line)")
+        var lines = ["啟動中…"]
+        for minutes in RecordingLimit.offered {
+            let limit = RecordingLimit(minutes: minutes)
+            lines += stride(from: 0, through: limit.seconds + 1, by: 1).map {
+                limit.brief(after: $0)
+            }
         }
-        // Not so with nothing to keep: the panel is sized afresh for what follows.
-        #expect(IndicatorContent(glyph: .working, status: "辨識中…").width == IndicatorContent.narrow)
+        for line in Set(lines) {
+            // Each fits on its one line, without leaning on the panel's refusal to narrow.
+            let content = IndicatorContent(glyph: level, status: line, stops: true)
+            #expect(content.width == IndicatorContent.compact, "\(line)")
+        }
+        // With words to show it is as wide as any recording that shows them.
+        #expect(
+            IndicatorContent(glyph: level, status: "0:12", words: "", stops: true).width
+                == IndicatorContent.wide)
+        // And a line that changes in place keeps the symbol.
+        let content = IndicatorContent(glyph: level, status: "0:12", stops: true)
+        #expect(content.replacingStatus(with: "還剩 15 秒").stops)
     }
 
     @Test("the countdown fits the narrow panel, so nothing jumps when it begins")
@@ -677,16 +686,16 @@ struct SnapshotTests {
                     glyph: .symbol("exclamationmark.triangle.fill", .warning), status: words),
                 "16-ended-by-the-limit")
         }
-        // A recording begun with the mouse, which says how the mouse ends it.
+        // A recording begun with the mouse: how long, and a symbol to stop it.
         try indicator(
-            IndicatorContent(glyph: level, status: "1:12・中鍵點兩下或點這裡結束・Esc 取消"),
+            IndicatorContent(glyph: level, status: limit.brief(after: 72), stops: true),
             "17-hands-free")
-        if let line = limit.status(
-            after: 288, isLatched: true, ending: "", latchedEnding: "中鍵點兩下或點這裡結束")
-        {
-            try indicator(
-                IndicatorContent(glyph: level, status: line), "18-hands-free-near-the-limit")
-        }
+        try indicator(
+            IndicatorContent(glyph: level, status: limit.brief(after: 288), stops: true),
+            "18-hands-free-near-the-limit")
+        try indicator(
+            IndicatorContent(glyph: .opening, status: "啟動中…", stops: true),
+            "19-hands-free-opening")
         // A key held with nothing said.
         if case .remark(let words) = ResultPanel.Outcome.nothingHeard(reason: "").ending(
             showingNotices: true)
@@ -1262,6 +1271,77 @@ struct OnScreenTests {
         #expect(NSApp.keyWindow == nil)
         #expect(!NSApp.isActive)
         #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == front)
+    }
+
+    /// The indicator of a recording begun with the mouse: small, the same size all the way,
+    /// and a stop symbol that a click ends it with and a drag still only moves.
+    @Test(
+        "a recording begun with the mouse has a small indicator whose stop symbol is clicked",
+        .enabled(if: OnScreenTests.isAsked))
+    func handsFree() async throws {
+        _ = NSApplication.shared
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let indicator = RecordingIndicator()
+        let panel = indicator.panel
+        defer {
+            indicator.hide()
+            NSApp.appearance = nil
+        }
+        var clicks = 0
+        indicator.onClick = { clicks += 1 }
+        let limit = RecordingLimit(minutes: 5)
+
+        for (look, name) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+            NSApp.appearance = NSAppearance(named: name)
+            indicator.arrange(transparency: AppSettings.usualTransparency, place: nil)
+            indicator.show(handsFree: "啟動中…", listening: false)
+            try await wait(0.3)
+            let opening = try #require(panel.frame)
+            #expect(opening.width == IndicatorContent.compact)
+            _ = try await photograph(panel, as: "onscreen-hands-free-opening-\(look)")
+
+            indicator.show(handsFree: limit.brief(after: 0), listening: true)
+            for (second, peak) in zip([1.0, 2, 3, 72], [Float(0.02), 0.2, 0.08, 0.3]) {
+                indicator.update(peak: peak)
+                indicator.setStatus(limit.brief(after: second))
+            }
+            try await wait(0.3)
+            #expect(panel.frame == opening)
+            // Where every panel stands until it is moved, small as this one is.
+            let screen = try #require(panel.visibleFrameOfItsScreen)
+            #expect(abs(opening.midX - screen.midX) <= 1)
+            #expect(opening.minY == screen.minY + 120)
+            _ = try await photograph(panel, as: "onscreen-hands-free-\(look)")
+
+            indicator.setStatus(limit.brief(after: 288))
+            try await wait(0.3)
+            #expect(panel.frame == opening)
+            _ = try await photograph(panel, as: "onscreen-hands-free-near-the-limit-\(look)")
+            #expect(NSApp.keyWindow == nil)
+            #expect(!NSApp.isActive)
+            #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == front)
+            indicator.hide()
+        }
+
+        // The stop symbol, at the end of the line: a click on it is a click, and a drag
+        // that begins on it moves the panel and is not one.
+        indicator.arrange(transparency: 0, place: nil)
+        indicator.show(handsFree: limit.brief(after: 5), listening: true)
+        try await wait(0.2)
+        let frame = try #require(panel.frame)
+        let stop = NSPoint(
+            x: frame.maxX - IndicatorContent.padding - IndicatorContent.stopWidth / 2,
+            y: frame.midY)
+        #expect(indicator.takesPress(at: stop))
+        panel.takeHold(at: stop)
+        panel.letGo()
+        #expect(clicks == 1)
+        panel.takeHold(at: stop)
+        panel.move(to: NSPoint(x: stop.x - 150, y: stop.y + 90))
+        panel.letGo()
+        #expect(clicks == 1)
+        #expect(panel.frame == frame.offsetBy(dx: -150, dy: 90))
+        indicator.arrange(transparency: 0, place: nil)
     }
 
     /// What shows through is looked for in a photograph, because the numbers were right

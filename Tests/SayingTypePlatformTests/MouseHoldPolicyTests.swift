@@ -369,6 +369,7 @@ struct MiddleButtonGateTests {
             #expect(!verdict.goes)
             #expect(verdict.failure == nil)
         }
+        #expect(ledger.presses == 1)
     }
 
     @Test("an app that has stopped answering gets the button back, and keeps giving it")

@@ -18,9 +18,6 @@ package struct RecordingLimit: Equatable, Sendable {
     /// How long before the end it is said to be coming: long enough to finish a sentence.
     package static let notice: TimeInterval = 15
 
-    /// How a recording that a key latched is ended.
-    package static let pressAgain = "再按一次結束"
-
     package let minutes: Int
 
     package init(minutes: Int) {
@@ -42,20 +39,27 @@ package struct RecordingLimit: Equatable, Sendable {
     /// the hand already knows. How long is left is said either way.
     ///
     /// - Parameters:
-    ///   - isLatched: whether the recording goes on with nothing held.
+    ///   - isLatched: whether the recording goes on without the key.
     ///   - ending: how to finish while it is held, such as "放開右 ⌘ 結束".
-    ///   - latchedEnding: how to finish once nothing is held: the next press of a key, or
-    ///     for a recording begun with the mouse, the mouse.
-    package func status(
-        after elapsed: TimeInterval, isLatched: Bool, ending: String,
-        latchedEnding: String = RecordingLimit.pressAgain
-    ) -> String? {
-        let ending = isLatched ? latchedEnding : ending
+    package func status(after elapsed: TimeInterval, isLatched: Bool, ending: String) -> String? {
+        let ending = isLatched ? "再按一次結束" : ending
         if let left = secondsLeft(after: elapsed) { return "還剩 \(left) 秒・\(ending)" }
         guard isLatched else { return nil }
-        let gone = Int(elapsed)
-        let clock = "\(gone / 60):\(String(format: "%02d", gone % 60))"
-        return "\(clock)・\(ending)・Esc 取消"
+        return "\(Self.clock(elapsed))・\(ending)・Esc 取消"
+    }
+
+    /// The line of status of a recording begun with the mouse, which says how to end it
+    /// with a symbol and not in words: how long it has gone, or near the end how long is
+    /// left.
+    package func brief(after elapsed: TimeInterval) -> String {
+        if let left = secondsLeft(after: elapsed) { return "還剩 \(left) 秒" }
+        return Self.clock(elapsed)
+    }
+
+    /// Minutes and seconds, as 1:05.
+    private static func clock(_ elapsed: TimeInterval) -> String {
+        let gone = max(0, Int(elapsed))
+        return "\(gone / 60):\(String(format: "%02d", gone % 60))"
     }
 
     /// Said while what was recorded up to the limit is being recognised.

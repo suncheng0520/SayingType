@@ -28,9 +28,9 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 379 core tests in
-43 suites, 110 platform tests in 9, 71 interface tests in 9, 78 Qwen3-ASR engine tests in
+43 suites, 110 platform tests in 9, 73 interface tests in 9, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
-are skipped on a machine that does not have it, CI included. Thirteen of the interface tests draw the screens or show the real windows, and
+are skipped on a machine that does not have it, CI included. Fourteen of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
 when asked.
 
@@ -324,14 +324,20 @@ Built and covered by tests:
   counted by the listening tap and reach the application too. `MouseHoldMonitor` reads
   which button, whether a modifier is held, the click count and where the pointer is
   during a left press; never a key's code, and the log never has a position. One sound
-  at the start, not two. `RecordingIndicator.setStatus` no longer narrows the panel, in
-  any recording, or the line that names the way to end would make it jump. The user
-  tried it on 2026-12-22 and said it works: the log has two recordings begun with the
-  mouse, listening within 17 ms of the release, and one ended on the indicator and
-  typed. **Two clicks of the middle button have not been seen to end one, nor the gate
-  to keep a click from an application**; the other recording ended with no line in the
-  log, which is what Escape leaves. The test runner cannot make either tap and nothing
-  here presses a button, so the rest is for a hand; `docs/measurements.md` section 49
+  at the start, not two, and none while the last sentence is still being recognised.
+  **Its indicator is short**: the level, the clock and a stop symbol, 164 points, where
+  the line that spelled out every way to end it was 440 and the user called it ugly the
+  day it was made. The whole indicator takes the click; the other ways are said in the
+  settings. In the last 15 s the clock gives way to 還剩 N 秒. `setStatus` never narrows
+  the panel, in any recording. **What discards a recording is logged** (Escape, a key
+  or a click during a hold, a change of model or trigger), which nothing said before,
+  and the gate says how many presses it saw. The user
+  tried it on 2026-12-22 and said it works: the log has five recordings begun with the
+  mouse, listening within 17 ms of the release, one ended on the indicator and three by
+  two clicks of the middle button, all typed, and no line that the gate let the button
+  through. **What the application under the pointer did with those clicks the log
+  cannot see**, and no drag has been reported on. The test runner cannot make either
+  tap and nothing here presses a button; `docs/measurements.md` section 49
 - The history window and teaching a word (2026-12-19, step 8 of the second plan).
   `HistoryWindow` in the interface target, an ordinary window that takes the keyboard,
   opened from the top of the menu's history. Each sentence shows what the dictionary and

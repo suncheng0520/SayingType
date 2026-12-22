@@ -24,10 +24,18 @@ struct IndicatorContent: Equatable {
     /// The words so far. Nil when no room is kept for them; empty when room is kept and
     /// nothing has been heard yet, so the panel does not jump when the first word arrives.
     var words: String?
+    /// Whether a stop symbol ends the line, for a recording that a click on the indicator
+    /// ends: one begun with the mouse.
+    var stops: Bool
     var width: CGFloat
 
     static let narrow: CGFloat = 280
     static let wide: CGFloat = 440
+    /// A recording begun with the mouse: the level, how long, and the stop symbol. Room
+    /// for 還剩 15 秒, its longest line, and about a third of the width that spelled out
+    /// every way to end it.
+    static let compact: CGFloat = 164
+    static let stopWidth: CGFloat = 20
     static let padding: CGFloat = 16
     static let glyphWidth: CGFloat = 26
     static let spacing: CGFloat = 10
@@ -37,29 +45,44 @@ struct IndicatorContent: Equatable {
     static let bars = 5
     static let stillBars = [Float](repeating: 0, count: bars)
 
-    init(glyph: Glyph, status: String, words: String? = nil) {
+    init(glyph: Glyph, status: String, words: String? = nil, stops: Bool = false) {
         self.glyph = glyph
         self.status = status
         self.words = words
-        width = Self.width(status: status, hasWords: words != nil)
+        self.stops = stops
+        width = Self.width(status: status, hasWords: words != nil, stops: stops)
     }
 
-    /// Narrow, unless there are words to show or the status would not fit on one line.
-    static func width(status: String, hasWords: Bool) -> CGFloat {
+    /// Narrow, or compact with a stop symbol, unless there are words to show or the
+    /// status would not fit on one line.
+    static func width(status: String, hasWords: Bool, stops: Bool = false) -> CGFloat {
         if hasWords { return wide }
-        let font = NSFont.systemFont(ofSize: statusSize, weight: .medium)
-        let needed = (status as NSString).size(withAttributes: [.font: font]).width
-        let room = narrow - 2 * padding - glyphWidth - spacing
-        return needed.rounded(.up) <= room ? narrow : wide
+        let needed = (status as NSString).size(withAttributes: [.font: statusFont(stops: stops)])
+            .width.rounded(.up)
+        if stops { return needed <= room(in: compact, stops: true) ? compact : wide }
+        return needed <= room(in: narrow, stops: false) ? narrow : wide
+    }
+
+    /// How wide the line of status may be in a panel of this width.
+    static func room(in width: CGFloat, stops: Bool) -> CGFloat {
+        width - 2 * padding - glyphWidth - spacing - (stops ? spacing + stopWidth : 0)
+    }
+
+    /// Figures that keep their width, where a clock is counting, so the line does not
+    /// shiver every second.
+    static func statusFont(stops: Bool) -> NSFont {
+        stops
+            ? .monospacedDigitSystemFont(ofSize: statusSize, weight: .medium)
+            : .systemFont(ofSize: statusSize, weight: .medium)
     }
 
     var cornerRadius: CGFloat { words == nil ? 18 : 16 }
 
     /// The same, with another line of status, and never narrower than it was: a line that
-    /// changes every second must not have the panel jump between its two widths, as one
-    /// that names the way to end a recording begun with the mouse would at 212 points.
+    /// changes every second must not have the panel jump between its widths. Every line
+    /// shown today fits the width it began with; this is what keeps the next one honest.
     func replacingStatus(with status: String) -> IndicatorContent {
-        var next = IndicatorContent(glyph: glyph, status: status, words: words)
+        var next = IndicatorContent(glyph: glyph, status: status, words: words, stops: stops)
         next.width = max(next.width, width)
         return next
     }
@@ -91,7 +114,12 @@ struct IndicatorView: View {
                 glyph
                     .frame(width: IndicatorContent.glyphWidth, height: 20)
                 Text(content.status)
-                    .font(.system(size: IndicatorContent.statusSize, weight: .medium))
+                    .font(
+                        content.stops
+                            ? .system(size: IndicatorContent.statusSize, weight: .medium)
+                                .monospacedDigit()
+                            : .system(size: IndicatorContent.statusSize, weight: .medium)
+                    )
                     // Second to the words when there are any, unless it has a page showing
                     // through behind it, where grey cannot be read.
                     .foregroundStyle(
@@ -100,6 +128,10 @@ struct IndicatorView: View {
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if content.stops {
+                    StopMark()
+                        .frame(width: IndicatorContent.stopWidth, height: 20)
+                }
             }
             if let words = content.words {
                 Text(words)
@@ -147,6 +179,18 @@ struct IndicatorView: View {
         case .good: Color(nsColor: .systemGreen)
         case .warning: Color(nsColor: .systemOrange)
         }
+    }
+}
+
+/// The stop symbol at the end of the line of a recording begun with the mouse. The whole
+/// indicator takes the click, as it takes a drag; this is what says that it can be
+/// clicked, and what a click does.
+struct StopMark: View {
+    var body: some View {
+        Image(systemName: "stop.circle.fill")
+            .font(.system(size: 18))
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(Color.primary)
     }
 }
 
@@ -259,6 +303,23 @@ package final class RecordingIndicator {
                 glyph: .level(levels),
                 status: "\(ending)・Esc 取消",
                 words: previewing ? "" : nil))
+    }
+
+    /// Shows a recording begun with the mouse: the level, the line of status, and a stop
+    /// symbol, because a click on it ends the recording. The other ways to end one are in
+    /// the settings, where there is room to say them.
+    ///
+    /// - Parameters:
+    ///   - status: how long it has gone, or near the end how long is left; while the
+    ///     microphone opens, that it is opening.
+    ///   - listening: false while the microphone opens, when the bars are grey and still.
+    ///   - previewing: whether the words will be shown as they are said.
+    package func show(handsFree status: String, listening: Bool, previewing: Bool = false) {
+        levels = IndicatorContent.stillBars
+        present(
+            IndicatorContent(
+                glyph: listening ? .level(levels) : .opening, status: status,
+                words: previewing ? "" : nil, stops: true))
     }
 
     package func update(peak: Float) {

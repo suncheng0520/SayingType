@@ -58,6 +58,9 @@ public final class MiddleButtonGate: @unchecked Sendable {
         var isButtonDown = false
         var closedAt: TimeInterval?
         private(set) var hasFailedOpen = false
+        /// How many times the middle button went down while the gate was there, withheld
+        /// or not: the one way to tell from the log whether it saw the clicks at all.
+        private(set) var presses = 0
 
         init(openedAt now: TimeInterval, lasting longest: TimeInterval) {
             lastBeat = now
@@ -75,7 +78,9 @@ public final class MiddleButtonGate: @unchecked Sendable {
                 hasFailedOpen = failure != nil
             }
             switch event {
-            case .down: isButtonDown = true
+            case .down:
+                isButtonDown = true
+                presses += 1
             case .up: isButtonDown = false
             case .dragged: break
             }
@@ -100,18 +105,21 @@ public final class MiddleButtonGate: @unchecked Sendable {
     private let shared: OSAllocatedUnfairLock<Shared>
     private let onPress: @Sendable (TimeInterval) -> Void
     private let onFailOpen: @Sendable (String) -> Void
+    private let onGone: @Sendable (Int) -> Void
     /// Touched only on the gate's own thread.
     private var tap: CFMachPort?
 
     private init(
         lasting longest: TimeInterval,
         onPress: @escaping @Sendable (TimeInterval) -> Void,
-        onFailOpen: @escaping @Sendable (String) -> Void
+        onFailOpen: @escaping @Sendable (String) -> Void,
+        onGone: @escaping @Sendable (Int) -> Void
     ) {
         let ledger = Ledger(openedAt: ProcessInfo.processInfo.systemUptime, lasting: longest)
         shared = OSAllocatedUnfairLock(uncheckedState: Shared(ledger: ledger))
         self.onPress = onPress
         self.onFailOpen = onFailOpen
+        self.onGone = onGone
     }
 
     /// Puts a gate in place, or returns nil if the system would not make the tap.
@@ -122,12 +130,16 @@ public final class MiddleButtonGate: @unchecked Sendable {
     ///     middle button, withheld or not.
     ///   - onFailOpen: called on the gate's thread, once, with why it began to let the
     ///     button through.
+    ///   - onGone: called on the gate's thread once it has gone, with how many times the
+    ///     middle button went down while it was there.
     public static func open(
         lasting longest: TimeInterval,
         onPress: @escaping @Sendable (TimeInterval) -> Void,
-        onFailOpen: @escaping @Sendable (String) -> Void
+        onFailOpen: @escaping @Sendable (String) -> Void,
+        onGone: @escaping @Sendable (Int) -> Void
     ) -> MiddleButtonGate? {
-        let gate = MiddleButtonGate(lasting: longest, onPress: onPress, onFailOpen: onFailOpen)
+        let gate = MiddleButtonGate(
+            lasting: longest, onPress: onPress, onFailOpen: onFailOpen, onGone: onGone)
         let ready = DispatchSemaphore(value: 0)
         // The thread holds the gate until its run loop has stopped.
         let thread = Thread { gate.run(signalling: ready) }
@@ -202,12 +214,16 @@ public final class MiddleButtonGate: @unchecked Sendable {
 
         CFRunLoopRun()
 
-        shared.withLockUnchecked { $0.runLoop = nil }
+        let presses = shared.withLockUnchecked { state -> Int in
+            state.runLoop = nil
+            return state.ledger.presses
+        }
         CFRunLoopTimerInvalidate(watch)
         CGEvent.tapEnable(tap: created, enable: false)
         CFRunLoopRemoveSource(runLoop, source, .commonModes)
         CFMachPortInvalidate(created)
         tap = nil
+        onGone(presses)
     }
 
     private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {

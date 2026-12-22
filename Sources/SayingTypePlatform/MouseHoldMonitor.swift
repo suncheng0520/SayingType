@@ -184,12 +184,17 @@ public final class MouseHoldMonitor {
             onFailOpen: { reason in
                 Self.log.error(
                     "the middle button is let through again: \(reason, privacy: .public)")
+            },
+            onGone: { presses in
+                Self.log.notice(
+                    "the middle button is given back; it went down \(presses) times meanwhile")
             })
         guard let gate else {
             Self.log.error(
                 "the middle button could not be withheld; its clicks reach the application")
             return
         }
+        Self.log.notice("the middle button is withheld")
         let timer = Timer(timeInterval: Self.beatInterval, repeats: true) { _ in
             gate.beat()
         }

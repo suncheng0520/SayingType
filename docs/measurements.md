@@ -3481,7 +3481,9 @@ and 3 until changed. Right Command and the chords are as they were, and work alo
   release: it selects a word, which the dictation would be typed over.
 - **Nothing is shown for an ordinary click.** The ring appears at 0.8 s, already a quarter
   full because it is a clock of the whole hold; at the threshold it turns red with a
-  microphone in it and the start cue sounds. Let go before that and the ring goes. It
+  microphone in it and the start cue sounds, if a recording can begin then: not while the
+  model is loading, and not while the last sentence is still being recognised, which may
+  or may not be over by the release. Let go before that and the ring goes. It
   stands up and to the right of the pointer, takes no clicks and no focus, and is above
   menus.
 - **The release is the application's.** Letting go is a click like any other and puts the
@@ -3494,9 +3496,9 @@ and 3 until changed. Right Command and the chords are as they were, and work alo
   second of the first.
 - **During the recording, the mouse is free.** Clicks go where they always go, and none
   ends or discards anything, where a click during a hold of the key throws the sentence
-  away. The indicator says 中鍵點兩下或點這裡結束・Esc 取消 with the time, and keeps one
-  width to the end: those lines fall either side of what the narrow panel holds, so a line
-  of status that changes in place no longer narrows it, for any recording.
+  away. The indicator shows the level, how long, and a stop symbol, in a panel a third as
+  wide as the others, one width to the end; see "A shorter indicator" below. A line of
+  status that changes in place no longer narrows the panel, for any recording.
 - **The ways to end it.** Two presses of the middle button within the system's double-click
   interval, anywhere: what was said is typed. A click on the indicator, which is the only
   mouse way where there is no middle button; a drag still only moves it. Right Command
@@ -3583,9 +3585,46 @@ with the mouse. In both the microphone was opened a second before the hold was l
 enough, as `prepare` means it to be, and was listening 17 ms and 0 ms after the release.
 One was ended by a click on the indicator, 49 s in, and typed into a field that was
 read back four seconds later. The other ended inside 19 s with no line at all, which is
-what Escape leaves: discarding a recording writes nothing to the log, and should.
+what Escape left: discarding a recording wrote nothing to the log then. It does now;
+see the next part.
 
-**Two clicks of the middle button are not in that log.** So the withholding tap has
-been made twice on a real machine, with no line saying it could not be or that it let
-the button through, and it has not been seen to count a click or to keep one from an
-application. Nor has any drag in the list above been reported on. Those stay unknown.
+Two clicks of the middle button were not in that log, and the person was asked. They
+tried: three more recordings begun with the mouse were ended that way, 28 s, 14 s and
+7 s in, and each was typed, one by a paste and two written and read back. No line says
+the gate could not be made or let the button through, in five recordings. So the
+withholding tap counts clicks on a real machine. **What the application under the
+pointer did with those clicks the log cannot see**, and the person did not say; nor
+has any drag in the list above been reported on. Those stay unknown.
+
+### A shorter indicator, 2026-12-22
+
+The person found the line too long, stretched and not pretty, and chose from three
+sketches the level, the clock and a stop symbol at the end, `stop.circle.fill`, which
+reads as a button. A click anywhere on the indicator still ends the recording and types
+it, and a drag that begins on the symbol still only moves it. Near the limit the clock
+gives way to 還剩 12 秒 beside the same symbol; while the microphone opens it says 啟動中…
+over grey bars. The two clicks of the middle button and Escape are no longer written
+there and still work; the settings say all three ways. The panel is 164 points, against
+440 for the line it replaces: 還剩 15 秒 is its longest line, and every line from the
+first second of five minutes to the last fits it, so it is one width throughout. Its
+figures keep their width, so the clock does not shiver. With the words of the preview
+switched on it is as wide as any recording that shows them. The key's indicator, held or
+latched, is as it was. No tooltip: a panel that never becomes active cannot count on the
+system to show one.
+
+The sound at the threshold is played only when a recording can begin, and no longer while
+the last sentence is being recognised.
+
+What the log now says, never with a position or a word: that a recording was discarded,
+by Escape, by a key or a click during the hold of the key, or by a change of model or of
+trigger, and whether it was begun with the mouse; that one ended before the microphone was
+listening, and how long after it was asked for; that one was too short to be speech; which
+kind of failure kept the microphone from opening; and that the middle button was withheld,
+and when it was given back how many times it went down meanwhile.
+
+653 in 69 suites, from 651. The test of the long lines gave way to two: what the line
+says at each second, and that every line of every limit fits the one width. One on the
+real screen, in light and dark, near the limit and while the microphone opens, with a
+click on the stop symbol and a drag begun on it. Drawings `17-hands-free`,
+`18-hands-free-near-the-limit` and `19-hands-free-opening`, and the six photographs, were
+looked at.
