@@ -778,6 +778,12 @@ that whoever builds the rest does not rediscover it.
   tap in `ModifierHoldMonitor`; what counts as a hold rather than a shortcut is decided by
   `ModifierHoldPolicy`, a value type tested without a keyboard. A tap receives no keyboard
   events while Secure Input is on, so the Carbon chords stay available.
+- **The mouse can begin a recording, when asked to.** `MouseHoldMonitor` is a second
+  listen-only tap, there only while the setting is on; `MouseHoldPolicy` decides, as a
+  value, that a left button held still has become a hold and that two middle clicks end
+  the recording. For the length of a recording begun that way `MiddleButtonGate` is the
+  one active tap: it withholds the middle button and nothing else, on a thread of its
+  own, and fails open when the main thread stops answering or its time is up.
 - **Insertion is a fallback chain.** Accessibility API on the focused element first,
   pasteboard plus Command-V second, with the previous pasteboard contents restored.
   Synthesized keystrokes cannot type CJK reliably, so keystroke synthesis is not an option.

@@ -3451,3 +3451,141 @@ build were given 129 texts, with the shipped files alone and with a person's own
 line of status held and latched, that the countdown does not change the panel's width, what
 is said at the end, and that the settings say what is lost. One for a stored limit that is
 not offered. Three drawings, `14-near-the-limit` to `16-ended-by-the-limit`, were looked at.
+
+## 49. Dictating with the mouse, hands free
+
+2026-12-22, at the user's word. Holding right Command for the length of a sentence is, in
+their words, not nimble, and they dictate a lot. They wanted to begin and end with the
+hand already on the mouse, and not to hold anything while speaking. Their design, with
+what they added and what they corrected along the way: hold the left button still for
+three seconds; a ring by the pointer after 0.8 s; a sound at three; let go and the
+recording begins and goes on with nothing held. To end it, the middle button clicked
+twice, which they chose over holding the right button once they heard that a right press
+opens a menu in most applications; a click on the indicator; Escape to discard. And a
+drag that pauses must never begin anything.
+
+### What it does
+
+The setting 也可以用滑鼠開始聽寫, off until switched on, with 2 to 5 seconds to choose
+and 3 until changed. Right Command and the chords are as they were, and work alongside it.
+
+- **A press only counts while it has not moved.** `MouseHoldPolicy` gives the press up
+  for good once the pointer has gone more than 3 points from where it went down, so a
+  drag that stops and waits, a file over a folder, a window at the edge of the screen, a
+  scroll bar or a selection held still, never comes back to it. So does any key,
+  modifier, other button or the wheel during the press. A press with a modifier held, the
+  second click of a double click, a press on SayingType's own windows, in the menu bar or
+  in the Dock, and any press while something is being recorded, are never watched at all.
+  The second click of a double click is known by the count the system puts on the event
+  and, in case that says nothing, by coming within the double-click interval of the last
+  release: it selects a word, which the dictation would be typed over.
+- **Nothing is shown for an ordinary click.** The ring appears at 0.8 s, already a quarter
+  full because it is a clock of the whole hold; at the threshold it turns red with a
+  microphone in it and the start cue sounds. Let go before that and the ring goes. It
+  stands up and to the right of the pointer, takes no clicks and no focus, and is above
+  menus.
+- **The release is the application's.** Letting go is a click like any other and puts the
+  cursor where the press was, which is where the text goes.
+- **One sound at the start.** The microphone is asked for a second before the threshold,
+  the way the key opens it when it goes down, and what it hears before the release is
+  dropped. When it is listening at the release, as it is when it opens in under a second,
+  the sound at the threshold was the one that says "now" and no second one follows. When
+  it is still opening, the sound comes when it listens, unless that is within half a
+  second of the first.
+- **During the recording, the mouse is free.** Clicks go where they always go, and none
+  ends or discards anything, where a click during a hold of the key throws the sentence
+  away. The indicator says 中鍵點兩下或點這裡結束・Esc 取消 with the time, and keeps one
+  width to the end: those lines fall either side of what the narrow panel holds, so a line
+  of status that changes in place no longer narrows it, for any recording.
+- **The ways to end it.** Two presses of the middle button within the system's double-click
+  interval, anywhere: what was said is typed. A click on the indicator, which is the only
+  mouse way where there is no middle button; a drag still only moves it. Right Command
+  held, or the chord, end it and type it as the next press of a latched chord does.
+  Escape discards it. The limit applies as to any recording that goes on with nothing
+  held.
+
+### The middle button is withheld
+
+A middle click pastes the selection in a terminal, closes a browser's tab and opens a
+link, and two of them would do it twice. So for the length of a hands-free recording its
+presses, releases and drags are kept from the applications by an active tap,
+`MiddleButtonGate`, the first tap here that can drop events. Nothing withheld is sent on
+later. It is made to fail open:
+
+- it exists only while such a recording does, and asks for middle-button events only;
+- it runs on a thread of its own, so a busy or stuck main thread does not hold the mouse
+  up; its callback takes a lock, compares two numbers and returns;
+- the main thread says it is alive four times a second, and after two seconds without it
+  every event passes until the gate is gone, logged as `the middle button is let through
+  again`;
+- after the longest recording and thirty seconds more it lets everything through and takes
+  itself down, whatever the app has said;
+- the release of the second click comes after the recording has ended, and is withheld too,
+  so that no application sees half a click; the gate goes once the button is up, or two
+  seconds after.
+
+If the system will not make the tap, the clicks are taken from the listening tap instead and
+reach the application as well; the log says so. What the gate decides is a value,
+`MiddleButtonGate.Ledger`, with six tests. The tap itself has none.
+
+### What is read, and what is kept
+
+`ModifierHoldMonitor` read where a mouse-down fell for one question, whether it was on the
+indicator. `MouseHoldMonitor` reads more, on purpose: for every press and release, which
+button; whether a modifier was held and the system's click count; during a press of the
+left button only, where the pointer is, which is compared with where it went down, with
+the screen's free area and with the app's own windows, and forgotten. For keys and the
+wheel, only that one was touched. The key code is never read. Nothing is kept once the
+press is over. The log says that a hold was long enough, that a recording was begun with
+the mouse and how it ended, and never a position.
+
+### What is not known
+
+Nothing here has been touched by a hand: neither of us presses anything in the session of
+the person at the machine. Checked: the decisions in every order, as values (31 tests);
+the ring on the real screen, that it takes no click and no focus and stands where it
+should; a click on the indicator told from a drag; the drawings and the photographs. Not
+checked, and for the person to try:
+
+- that two middle clicks end the recording, the text arrives, and nothing happens in the
+  application under the pointer: a terminal, a browser tab, a link;
+- that the text arrives after a click on the indicator, in a native field and in an
+  Electron one;
+- that the click on release lands, and the text goes where it was pressed;
+- that an ordinary click, a drag, a selection and a window being moved never show the
+  ring; and that the drags that pause never begin one: a file held over a folder, a
+  window held at the edge of the screen, a scroll bar or a window's edge held still, a
+  selection drawn out and held;
+- whether the system puts a click count on the events this tap sees, which only decides
+  whether the second check is the one doing the work;
+- that one sound is heard at the start, and not two;
+- the middle button on a mouse that has one, and the indicator on a trackpad that has not.
+
+### Tests
+
+651 in 69 suites, from 613 in 66. `MouseHoldPolicyTests`, 25: the hold and when each
+step comes, an ordinary click, a press let go of too soon, movement before and after the
+ring, a slip within three points, five drags that stop and wait, movement found by the
+poll, other input, a press not to be watched, the second click of a double click, lost
+releases and a poll not believed, a second press without a release, that every press
+that rang ends in a start or is abandoned, and the middle button during and outside a
+recording. `MiddleButtonGateTests`, six. A suite for where the ring stands, two. One for
+the indicator's lines in a recording begun with the mouse, which keep one width from the
+first second to the last; two for the settings. Drawings `17-hands-free`,
+`18-hands-free-near-the-limit`, `ring-1-appears` to `ring-3-let-go-now` and
+`settings-3-mouse`, and the on-screen ring, were looked at.
+
+### A first use, 2026-12-22
+
+The person who asked for it switched it on in the build above and said it works. The
+log of that half hour, which has no text and no position, holds two recordings begun
+with the mouse. In both the microphone was opened a second before the hold was long
+enough, as `prepare` means it to be, and was listening 17 ms and 0 ms after the release.
+One was ended by a click on the indicator, 49 s in, and typed into a field that was
+read back four seconds later. The other ended inside 19 s with no line at all, which is
+what Escape leaves: discarding a recording writes nothing to the log, and should.
+
+**Two clicks of the middle button are not in that log.** So the withholding tap has
+been made twice on a real machine, with no line saying it could not be or that it let
+the button through, and it has not been seen to count a click or to keep one from an
+application. Nor has any drag in the list above been reported on. Those stay unknown.

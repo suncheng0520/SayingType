@@ -54,6 +54,15 @@ struct IndicatorContent: Equatable {
     }
 
     var cornerRadius: CGFloat { words == nil ? 18 : 16 }
+
+    /// The same, with another line of status, and never narrower than it was: a line that
+    /// changes every second must not have the panel jump between its two widths, as one
+    /// that names the way to end a recording begun with the mouse would at 212 points.
+    func replacingStatus(with status: String) -> IndicatorContent {
+        var next = IndicatorContent(glyph: glyph, status: status, words: words)
+        next.width = max(next.width, width)
+        return next
+    }
 }
 
 struct IndicatorView: View {
@@ -170,7 +179,8 @@ struct LevelBars: View {
 /// recording, before there are any words, so the panel does not jump when they arrive.
 /// It never takes focus; see `FloatingPanel`. It can be dragged out of the way, and what
 /// is behind it shows through as much as a person has asked for. The price of the first is
-/// that a click on it no longer reaches what is underneath.
+/// that a click on it no longer reaches what is underneath. A click that is not a drag is
+/// said through `onClick`, which ends a recording begun with the mouse.
 @MainActor
 package final class RecordingIndicator {
 
@@ -196,6 +206,12 @@ package final class RecordingIndicator {
     package var onMoved: ((PanelPlace) -> Void)? {
         get { panel.onMoved }
         set { panel.onMoved = newValue }
+    }
+
+    /// Called when a person has clicked it, pressing and letting go without moving it.
+    package var onClick: (() -> Void)? {
+        get { panel.onClick }
+        set { panel.onClick = newValue }
     }
 
     /// Whether a person has hold of it at this moment, which is no time to take it away.
@@ -276,7 +292,7 @@ package final class RecordingIndicator {
             return
         }
         guard message != content.status else { return }
-        present(IndicatorContent(glyph: content.glyph, status: message, words: content.words))
+        present(content.replacingStatus(with: message))
     }
 
     /// Says that something is being worked out, in place of the level. The words stay.

@@ -52,6 +52,9 @@ struct AppSettingsTests {
         #expect(fresh.indicatorTransparency == AppSettings.usualTransparency)
         #expect(fresh.indicatorPlace == nil)
         #expect(fresh.recordingMinutes == 2)
+        // Watching every press of the mouse waits to be asked for.
+        #expect(!fresh.startsByMouse)
+        #expect(fresh.mouseHoldSeconds == 3)
     }
 
     @Test("every setting survives a relaunch")
@@ -71,6 +74,8 @@ struct AppSettingsTests {
         before.dropsFinalFullStop = true
         before.indicatorTransparency = 0.55
         before.recordingMinutes = 5
+        before.startsByMouse = true
+        before.mouseHoldSeconds = 5
         before.indicatorPlace = PanelPlace(x: 0.9, y: 0.25)
         before.chooseMicrophone(
             InputDevice(deviceID: 7, uid: "a-microphone", name: "A Microphone", transport: .usb))
@@ -89,6 +94,8 @@ struct AppSettingsTests {
         #expect(after.enabledRules == [Rule.hesitationClause, Rule.finalFullStop])
         #expect(after.indicatorTransparency == 0.55)
         #expect(after.recordingMinutes == 5)
+        #expect(after.startsByMouse)
+        #expect(after.mouseHoldSeconds == 5)
         #expect(after.indicatorPlace == PanelPlace(x: 0.9, y: 0.25))
         #expect(after.microphoneUID == "a-microphone")
         #expect(after.microphoneName == "A Microphone")
@@ -138,6 +145,40 @@ struct AppSettingsTests {
             defaults.set(stored, forKey: "recording.minutes")
             #expect(settings(defaults).recordingMinutes == RecordingLimit.usual, "\(stored)")
         }
+    }
+
+    @Test("a stored hold that is not offered gives way to the usual one, and a change is said")
+    func unofferedHold() {
+        let defaults = scratchDefaults()
+        for stored in [0, 1, 6, 30, -3] as [Any] + ["three"] {
+            defaults.set(stored, forKey: "mouse.seconds")
+            #expect(
+                settings(defaults).mouseHoldSeconds == MouseHoldPolicy.usualSeconds, "\(stored)")
+        }
+        #expect(MouseHoldPolicy.offeredSeconds.contains(MouseHoldPolicy.usualSeconds))
+        let changing = settings(scratchDefaults())
+        var heard: [AppSettings.Change] = []
+        changing.onChange = { heard.append($0) }
+        changing.startsByMouse = true
+        changing.startsByMouse = true
+        changing.mouseHoldSeconds = 2
+        #expect(heard == [.mouse, .mouse])
+    }
+
+    @Test("the mouse switch says what it watches while off, and how to begin and end while on")
+    func mouseNote() {
+        let off = SettingsView.mouseNote(on: false, seconds: 3, sounds: true)
+        #expect(off.contains("哪個滑鼠鍵"))
+        #expect(off.contains("不記錄位置"))
+        let on = SettingsView.mouseNote(on: true, seconds: 4, sounds: true)
+        #expect(on.contains("4 秒"))
+        #expect(on.contains("響一聲"))
+        #expect(on.contains("中鍵點兩下"))
+        #expect(on.contains("點一下指示器"))
+        #expect(on.contains("Esc 取消"))
+        #expect(on.contains("拖曳"))
+        // No sound is promised that the settings have switched off.
+        #expect(!SettingsView.mouseNote(on: true, seconds: 3, sounds: false).contains("響"))
     }
 
     @Test("a stored mode that is not offered gives way to Correct")

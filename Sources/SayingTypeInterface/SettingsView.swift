@@ -65,6 +65,22 @@ struct SettingsView: View {
                     warning: true)
             }
 
+            Toggle("也可以用滑鼠開始聽寫", isOn: $settings.startsByMouse)
+            if settings.startsByMouse {
+                Picker("按住左鍵幾秒開始", selection: $settings.mouseHoldSeconds) {
+                    ForEach(MouseHoldPolicy.offeredSeconds, id: \.self) { seconds in
+                        Text("\(seconds) 秒").tag(seconds)
+                    }
+                }
+            }
+            note(
+                Self.mouseNote(
+                    on: settings.startsByMouse, seconds: settings.mouseHoldSeconds,
+                    sounds: settings.playsStartCue))
+            if settings.startsByMouse, status.isWaitingForMousePermission {
+                note("要有輔助使用權限才偵測得到滑鼠，在那之前這個方式不會作用。", warning: true)
+            }
+
             Picker("麥克風", selection: microphoneChoice) {
                 Text(systemInput.map { "跟隨系統（目前是\($0.name)）" } ?? "跟隨系統")
                     .tag(String?.none)
@@ -202,7 +218,9 @@ struct SettingsView: View {
                 })
             PermissionRow(
                 title: "輔助使用",
-                purpose: "把文字輸入到游標的位置，以及偵測\(ModifierHoldMonitor.keyTitle)。",
+                purpose: settings.startsByMouse
+                    ? "把文字輸入到游標的位置，以及偵測\(ModifierHoldMonitor.keyTitle) 和滑鼠。"
+                    : "把文字輸入到游標的位置，以及偵測\(ModifierHoldMonitor.keyTitle)。",
                 state: accessibility,
                 grant: {
                     // Asking first matters: a process that has never asked does not appear
@@ -270,6 +288,18 @@ struct SettingsView: View {
     static let limitNote =
         "剩 \(Int(RecordingLimit.notice)) 秒時會響兩聲，到上限再響一聲並停止錄音，把前面說的打出來。"
         + "之後說的不會錄到，要繼續請放開按鍵再按一次。"
+
+    /// How the mouse begins and ends a recording, while it does; and, while it does not,
+    /// what turning it on watches.
+    static func mouseNote(on: Bool, seconds: Int, sounds: Bool) -> String {
+        guard on else {
+            return "打開後，按住滑鼠左鍵不動幾秒就開始聽寫，手不用一直按著，結束也只用滑鼠。"
+                + "為此 SayingType 會留意每次按下的是哪個滑鼠鍵、按著時游標有沒有移動，不記錄位置。"
+        }
+        return "在要打字的地方按住左鍵不動 \(seconds) 秒，游標旁的圓圈滿了\(sounds ? "、響一聲" : "")就放開，"
+            + "開始聽寫，手不用一直按著。滑鼠中鍵點兩下或點一下指示器，結束並輸入；按 Esc 取消。"
+            + "錄音時點別的地方不會中斷。按住時游標一移動，那一下就不算，拖曳和選字不會開始聽寫。"
+    }
 
     static func percent(_ share: Double) -> String { "\(Int((share * 100).rounded()))%" }
 

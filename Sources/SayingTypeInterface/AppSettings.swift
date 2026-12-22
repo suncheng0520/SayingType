@@ -18,7 +18,7 @@ package final class AppSettings {
 
     package enum Change: Sendable {
         case mode, profile, model, trigger, microphone, display, rules
-        case indicatorTransparency, indicatorPlace
+        case indicatorTransparency, indicatorPlace, mouse
     }
 
     /// A recognition model as it is offered: the name an engine knows it by, and what to
@@ -157,6 +157,29 @@ package final class AppSettings {
         }
     }
 
+    /// Whether holding the left mouse button still begins a recording that goes on with
+    /// nothing held, as well as the key.
+    ///
+    /// Off until a person asks for it, because it means watching every press of the mouse:
+    /// which button, and whether the pointer moved while it was down.
+    package var startsByMouse: Bool {
+        didSet {
+            guard startsByMouse != oldValue else { return }
+            defaults.set(startsByMouse, forKey: Key.startsByMouse)
+            onChange?(.mouse)
+        }
+    }
+
+    /// How many seconds the left button is held still to begin: one of
+    /// `MouseHoldPolicy.offeredSeconds`.
+    package var mouseHoldSeconds: Int {
+        didSet {
+            guard mouseHoldSeconds != oldValue else { return }
+            defaults.set(mouseHoldSeconds, forKey: Key.mouseHoldSeconds)
+            onChange?(.mouse)
+        }
+    }
+
     /// Whether a sound says when to start speaking.
     package var playsStartCue: Bool {
         didSet {
@@ -227,6 +250,8 @@ package final class AppSettings {
         static let playsStartCue = "cue.start"
         static let opensMicrophoneEarly = "microphone.early"
         static let recordingMinutes = "recording.minutes"
+        static let startsByMouse = "mouse.start"
+        static let mouseHoldSeconds = "mouse.seconds"
         static let dropsHesitations = "rules.hesitations.drop"
         static let dropsFinalFullStop = "rules.fullstop.drop"
     }
@@ -263,6 +288,11 @@ package final class AppSettings {
         let storedMinutes = defaults.object(forKey: Key.recordingMinutes) as? Int
         recordingMinutes =
             RecordingLimit.offered.first { $0 == storedMinutes } ?? RecordingLimit.usual
+        startsByMouse = defaults.object(forKey: Key.startsByMouse) as? Bool ?? false
+        let storedSeconds = defaults.object(forKey: Key.mouseHoldSeconds) as? Int
+        mouseHoldSeconds =
+            MouseHoldPolicy.offeredSeconds.first { $0 == storedSeconds }
+            ?? MouseHoldPolicy.usualSeconds
         dropsHesitations = defaults.object(forKey: Key.dropsHesitations) as? Bool ?? false
         dropsFinalFullStop =
             defaults.object(forKey: Key.dropsFinalFullStop) as? Bool ?? false
@@ -312,6 +342,9 @@ package final class DictationStatus {
     /// True while right Command is chosen but cannot be watched yet, for want of the
     /// Accessibility permission.
     package var isWaitingForHoldPermission = false
+    /// True while the mouse is chosen to begin a recording and cannot be watched yet, for
+    /// want of the same permission.
+    package var isWaitingForMousePermission = false
     /// False while the chosen model has still to be downloaded.
     package var modelIsInstalled = true
     /// The person's own rule files that were left out, each with why. Dictation goes on

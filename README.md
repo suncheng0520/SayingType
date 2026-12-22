@@ -69,6 +69,11 @@ Built and working today:
   sound says so, let go. It records, recognises, corrects and inserts at the cursor. It
   has been dictated with, and text has arrived in a native text field; that it arrives by
   paste in applications that describe nothing has not been confirmed.
+- The mouse can do it too, if you switch it on: hold the left button still for three
+  seconds where you want the text, let go when the ring by the pointer fills, and speak
+  with nothing held. Click the middle button twice, or click the indicator, to type it;
+  Escape throws it away. A press that moves is never taken for one, so dragging and
+  selecting are left alone. Not yet tried by hand; section 49.
 - The words can show in the indicator while you are still speaking, about a quarter of a
   second behind with Qwen3-ASR and a second behind with Whisper. It is a preview: what is
   typed is recognised once, from the whole recording, after you let go. `sayingtype live
@@ -89,8 +94,8 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 613 tests in 66 suites pass. Five run only where the Qwen3-ASR model is installed, and
-  twelve that draw or show the interface, or ask the open applications where their
+- 651 tests in 69 suites pass. Five run only where the Qwen3-ASR model is installed, and
+  fourteen that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.
 

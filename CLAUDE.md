@@ -24,13 +24,13 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-20)
+## Status (2026-12-22)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 379 core tests in
-43 suites, 79 platform tests in 7, 64 interface tests in 8, 78 Qwen3-ASR engine tests in
+43 suites, 110 platform tests in 9, 71 interface tests in 9, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
-are skipped on a machine that does not have it, CI included. Eleven of the interface tests draw the screens or show the real windows, and
+are skipped on a machine that does not have it, CI included. Thirteen of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
 when asked.
 
@@ -297,6 +297,41 @@ Built and covered by tests:
   entry, which was most of what correcting a long dictation cost on the main thread:
   1.41 s for 1,200 characters, 0.29 s now, with the same answers in 258 comparisons.
   Nobody has recorded to the limit or heard the sounds; section 48
+- Dictating with the mouse, hands free (2026-12-22, backlog 17b, at the user's word;
+  built in another session and reviewed in this one). Holding a key while speaking was
+  what the user found stiff, and they wanted the hand already on the mouse to do it all.
+  The setting 也可以用滑鼠開始聽寫 is **off until a person asks, because it means
+  watching every press of the mouse**, and it stands beside the key, which is as it
+  was. The left button held still for 3 s (2 to 5 offered) begins: nothing is shown for
+  0.8 s, then a ring fills by the pointer, a sound says the hold is long enough, and
+  letting go begins a recording that goes on with nothing held. The release reaches the
+  application, which puts its cursor where the press was. It works anywhere but the
+  app's own windows, the menu bar and the Dock, because half the applications dictated
+  into name no input box. **Movement ends the gesture for the rest of that press**
+  (`MouseHoldPolicy`): the count does not begin again when the pointer stops, or a
+  file held over a folder, a window held at a screen edge and a selection drawn out and
+  held would each begin one. A key, a modifier, another button, the wheel and the second
+  click of a double click end it too. Two clicks of the middle button end the recording
+  and type it, and so does a click on the indicator, the way for a mouse with no middle
+  button; Escape discards. Right Command held, or the chord, ends and types as well. **A
+  click elsewhere does nothing, where a click during a hold of the key cancels.** The
+  user chose the middle button over holding the right one, which opens a menu that
+  would meet the text. **`MiddleButtonGate` is the one tap here that withholds events;
+  every other only listens. Do not widen what it withholds**: the middle button alone,
+  only while a hands-free recording runs, on a thread of its own, and it lets
+  everything through when the app has not answered for 2 s, past its deadline, when
+  the system switches it off, or when it cannot be made, in which case the clicks are
+  counted by the listening tap and reach the application too. `MouseHoldMonitor` reads
+  which button, whether a modifier is held, the click count and where the pointer is
+  during a left press; never a key's code, and the log never has a position. One sound
+  at the start, not two. `RecordingIndicator.setStatus` no longer narrows the panel, in
+  any recording, or the line that names the way to end would make it jump. The user
+  tried it on 2026-12-22 and said it works: the log has two recordings begun with the
+  mouse, listening within 17 ms of the release, and one ended on the indicator and
+  typed. **Two clicks of the middle button have not been seen to end one, nor the gate
+  to keep a click from an application**; the other recording ended with no line in the
+  log, which is what Escape leaves. The test runner cannot make either tap and nothing
+  here presses a button, so the rest is for a hand; `docs/measurements.md` section 49
 - The history window and teaching a word (2026-12-19, step 8 of the second plan).
   `HistoryWindow` in the interface target, an ordinary window that takes the keyboard,
   opened from the top of the menu's history. Each sentence shows what the dictionary and

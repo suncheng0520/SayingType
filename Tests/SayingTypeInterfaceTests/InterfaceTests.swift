@@ -168,6 +168,36 @@ struct RecordingLimitTests {
         #expect(limit.status(after: 110, isLatched: true, ending: held) == "還剩 10 秒・再按一次結束")
     }
 
+    @Test("a recording begun with the mouse says, all the way through, how the mouse ends it")
+    @MainActor
+    func handsFreeLines() throws {
+        let ending = "中鍵點兩下或點這裡結束"
+        let limit = RecordingLimit(minutes: 2)
+        let first = "\(ending)・Esc 取消"
+        let clock = try #require(
+            limit.status(after: 72.9, isLatched: true, ending: held, latchedEnding: ending))
+        let countdown = try #require(
+            limit.status(after: 110, isLatched: true, ending: held, latchedEnding: ending))
+        #expect(clock == "1:12・中鍵點兩下或點這裡結束・Esc 取消")
+        #expect(countdown == "還剩 10 秒・中鍵點兩下或點這裡結束")
+        // One width from the first second to the last, so the panel does not jump. The
+        // lines themselves are either side of what fits the narrow panel; the one
+        // shown first is the clock, and the panel does not narrow after it.
+        let level: IndicatorContent.Glyph = .level(IndicatorContent.stillBars)
+        let start = try #require(
+            limit.status(after: 0, isLatched: true, ending: first, latchedEnding: ending))
+        var content = IndicatorContent(glyph: level, status: first).replacingStatus(with: start)
+        #expect(content.width == IndicatorContent.wide)
+        for second in stride(from: 1.0, through: 120, by: 1) {
+            let line = try #require(
+                limit.status(after: second, isLatched: true, ending: first, latchedEnding: ending))
+            content = content.replacingStatus(with: line)
+            #expect(content.width == IndicatorContent.wide, "\(line)")
+        }
+        // Not so with nothing to keep: the panel is sized afresh for what follows.
+        #expect(IndicatorContent(glyph: .working, status: "辨識中…").width == IndicatorContent.narrow)
+    }
+
     @Test("the countdown fits the narrow panel, so nothing jumps when it begins")
     @MainActor
     func countdownFits() throws {
@@ -207,6 +237,41 @@ struct RecordingLimitTests {
     func settingsLine() {
         #expect(SettingsView.limitNote.contains("不會錄到"))
         #expect(SettingsView.limitNote.contains("再按一次"))
+    }
+}
+
+@Suite("The ring by the pointer")
+@MainActor
+struct PointerRingTests {
+
+    private let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
+
+    @Test("it stands up and to the right of the pointer, clear of it")
+    func beside() {
+        let pointer = NSPoint(x: 700, y: 400)
+        let frame = PointerRing.frame(beside: pointer, within: screen)
+        #expect(frame.midX == pointer.x + PointerRing.offset)
+        #expect(frame.midY == pointer.y + PointerRing.offset)
+        #expect(!frame.insetBy(dx: PointerRing.margin, dy: PointerRing.margin).contains(pointer))
+    }
+
+    @Test("by an edge it goes to the other side, and never off the screen")
+    func edges() {
+        let right = PointerRing.frame(beside: NSPoint(x: 1430, y: 400), within: screen)
+        #expect(right.midX == 1430 - PointerRing.offset)
+        let top = PointerRing.frame(beside: NSPoint(x: 700, y: 895), within: screen)
+        #expect(top.midY == 895 - PointerRing.offset)
+        let corners = [
+            NSPoint(x: 0, y: 0), NSPoint(x: 1440, y: 900), NSPoint(x: 0, y: 900),
+            NSPoint(x: 1440, y: 0),
+        ]
+        for corner in corners {
+            let frame = PointerRing.frame(beside: corner, within: screen)
+            #expect(screen.contains(frame), "\(corner)")
+        }
+        // On a second screen, to the left of the first.
+        let other = NSRect(x: -1920, y: 0, width: 1920, height: 1080)
+        #expect(other.contains(PointerRing.frame(beside: NSPoint(x: -5, y: 500), within: other)))
     }
 }
 
@@ -612,6 +677,16 @@ struct SnapshotTests {
                     glyph: .symbol("exclamationmark.triangle.fill", .warning), status: words),
                 "16-ended-by-the-limit")
         }
+        // A recording begun with the mouse, which says how the mouse ends it.
+        try indicator(
+            IndicatorContent(glyph: level, status: "1:12・中鍵點兩下或點這裡結束・Esc 取消"),
+            "17-hands-free")
+        if let line = limit.status(
+            after: 288, isLatched: true, ending: "", latchedEnding: "中鍵點兩下或點這裡結束")
+        {
+            try indicator(
+                IndicatorContent(glyph: level, status: line), "18-hands-free-near-the-limit")
+        }
         // A key held with nothing said.
         if case .remark(let words) = ResultPanel.Outcome.nothingHeard(reason: "").ending(
             showingNotices: true)
@@ -619,6 +694,25 @@ struct SnapshotTests {
             try indicator(
                 IndicatorContent(glyph: .symbol("info.circle.fill", .plain), status: words),
                 "13-nothing-heard")
+        }
+    }
+
+    @Test("the ring by the pointer", .enabled(if: SnapshotTests.folder != nil))
+    func ring() throws {
+        for dark in [true, false] {
+            // Over a page and over a dark picture, which is what it stands over.
+            for (progress, armed, name) in [
+                (0.27, false, "ring-1-appears"), (0.7, false, "ring-2-filling"),
+                (1.0, true, "ring-3-let-go-now"),
+            ] {
+                _ = try draw(
+                    HStack(spacing: 0) {
+                        RingView(progress: progress, isArmed: armed).background(Color.white)
+                        RingView(progress: progress, isArmed: armed)
+                            .background(Color(white: 0.15))
+                    },
+                    named: name, dark: dark)
+            }
         }
     }
 
@@ -722,6 +816,16 @@ struct SnapshotTests {
                     isLive: false),
                 named: "settings-1-ready", dark: dark, height: 960)
         }
+
+        // The mouse switched on, which shows how long to hold and how to end.
+        settings.startsByMouse = true
+        _ = try draw(
+            SettingsView(
+                settings: settings, status: status, devices: [display, headphones],
+                systemInput: headphones, microphone: .granted, accessibility: .granted,
+                isLive: false),
+            named: "settings-3-mouse", dark: false, height: 1060)
+        settings.startsByMouse = false
 
         // Everything that can be wrong at once: the chosen microphone unplugged, a
         // permission missing, the model still loading, the key not yet watchable, and a
@@ -1066,6 +1170,9 @@ struct OnScreenTests {
         defer { indicator.hide() }
         var told: [PanelPlace] = []
         indicator.onMoved = { told.append($0) }
+        // A click, which ends a recording begun with the mouse; a drag is not one.
+        var clicks = 0
+        indicator.onClick = { clicks += 1 }
 
         indicator.show(ending: "放開右 ⌘ 結束")
         try await wait(0.3)
@@ -1085,6 +1192,7 @@ struct OnScreenTests {
         panel.letGo()
         #expect(panel.frame == start)
         #expect(told.isEmpty)
+        #expect(clicks == 1)
 
         // Dragged, with the line of status changing under way, as it does every second
         // of a latched recording: it does not jump back to where the drag began.
@@ -1098,6 +1206,7 @@ struct OnScreenTests {
         panel.letGo()
         #expect(!indicator.isHeld)
         #expect(told.count == 1)
+        #expect(clicks == 1)
 
         // The next one, and a wide one, stand on the same point.
         indicator.hide()
@@ -1117,10 +1226,12 @@ struct OnScreenTests {
         #expect(visible.contains(cornered))
         #expect(cornered.minX == visible.minX && cornered.maxY == visible.maxY)
 
-        // Taken away from under the pointer, it is let go of, and the place is kept.
+        // Taken away from under the pointer, it is let go of, and the place is kept. It
+        // was not clicked.
         indicator.leave()
         #expect(!indicator.isHeld)
         #expect(told.count == 2)
+        #expect(clicks == 1)
         try await wait(FloatingPanel<IndicatorView>.leaving + 0.2)
         #expect(!panel.isVisible)
         #expect(!indicator.takesPress(at: NSPoint(x: cornered.midX, y: cornered.midY)))
@@ -1146,6 +1257,7 @@ struct OnScreenTests {
         #expect(indicator.isHeld)
         window.sendEvent(try press(.leftMouseUp))
         #expect(!indicator.isHeld)
+        #expect(clicks == 2)
         try await wait(0.2)
         #expect(NSApp.keyWindow == nil)
         #expect(!NSApp.isActive)
@@ -1210,6 +1322,43 @@ struct OnScreenTests {
                 indicator.hide()
             }
         }
+    }
+
+    /// The ring stands over whatever was pressed, and the release must reach that and not
+    /// the ring: it takes no mouse and no focus.
+    @Test(
+        "the ring by the pointer takes no click and no focus, and stands beside the press",
+        .enabled(if: OnScreenTests.isAsked))
+    func pointerRing() async throws {
+        _ = NSApplication.shared
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let ring = PointerRing()
+        defer { ring.hide() }
+        let screen = try #require(NSScreen.main)
+        let pointer = NSPoint(x: screen.frame.midX, y: screen.frame.midY)
+
+        ring.show(at: pointer, heldFor: 0.8, of: 3)
+        try await wait(0.3)
+        #expect(ring.isVisible)
+        #expect(ring.frame == PointerRing.frame(beside: pointer, within: screen.frame))
+        let window = try #require(ring.windowNumber.flatMap { NSApp.window(withWindowNumber: $0) })
+        #expect(window.ignoresMouseEvents)
+        #expect(window.level == .popUpMenu)
+        #expect(NSApp.keyWindow == nil)
+        #expect(!NSApp.isActive)
+        #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == front)
+
+        let frame = try #require(ring.frame)
+        let around = frame.insetBy(dx: -20, dy: -20)
+        let page = page(behind: around)
+        defer { page.orderOut(nil) }
+        try await wait(0.25)
+        _ = photograph(around, as: "onscreen-ring-filling")
+        ring.arm()
+        try await wait(0.25)
+        _ = photograph(around, as: "onscreen-ring-let-go-now")
+        ring.hide()
+        #expect(!ring.isVisible)
     }
 
     @Test(

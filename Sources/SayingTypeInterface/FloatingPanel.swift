@@ -163,6 +163,10 @@ final class FloatingPanel<Content: View> {
     /// Called when a panel has been put somewhere and let go of.
     var onMoved: ((PanelPlace) -> Void)?
 
+    /// Called when a panel that can be moved was pressed and let go of where it was: a
+    /// click, and not a drag.
+    var onClick: (() -> Void)?
+
     /// Called when the pointer enters or leaves a panel that takes clicks.
     var onHover: ((Bool) -> Void)?
 
@@ -289,8 +293,16 @@ final class FloatingPanel<Content: View> {
         panel.setFrame(frame, display: true)
     }
 
-    /// The button came up, or the panel went away from under it.
+    /// The button came up. Where the pointer went no further than a slip, it was a click.
     func letGo() {
+        guard let grip else { return }
+        loseHold()
+        if !grip.hasMoved { onClick?() }
+    }
+
+    /// The panel went away from under the button, or the button came up. Where it was
+    /// dragged to is kept; nothing is clicked.
+    private func loseHold() {
         guard let grip else { return }
         self.grip = nil
         if grip.hasMoved, let place { onMoved?(place) }
@@ -330,7 +342,7 @@ final class FloatingPanel<Content: View> {
 
     func hide() {
         // A panel that is gone may never hear the button come up.
-        letGo()
+        loseHold()
         turn += 1
         isLeaving = false
         panel?.orderOut(nil)
@@ -351,7 +363,7 @@ final class FloatingPanel<Content: View> {
     /// it fades where it is.
     func leave() {
         guard let panel, panel.isVisible, !isLeaving else { return }
-        letGo()
+        loseHold()
         turn += 1
         let mine = turn
         isLeaving = true

@@ -18,6 +18,9 @@ package struct RecordingLimit: Equatable, Sendable {
     /// How long before the end it is said to be coming: long enough to finish a sentence.
     package static let notice: TimeInterval = 15
 
+    /// How a recording that a key latched is ended.
+    package static let pressAgain = "再按一次結束"
+
     package let minutes: Int
 
     package init(minutes: Int) {
@@ -39,10 +42,15 @@ package struct RecordingLimit: Equatable, Sendable {
     /// the hand already knows. How long is left is said either way.
     ///
     /// - Parameters:
-    ///   - isLatched: whether the recording goes on without the key.
+    ///   - isLatched: whether the recording goes on with nothing held.
     ///   - ending: how to finish while it is held, such as "放開右 ⌘ 結束".
-    package func status(after elapsed: TimeInterval, isLatched: Bool, ending: String) -> String? {
-        let ending = isLatched ? "再按一次結束" : ending
+    ///   - latchedEnding: how to finish once nothing is held: the next press of a key, or
+    ///     for a recording begun with the mouse, the mouse.
+    package func status(
+        after elapsed: TimeInterval, isLatched: Bool, ending: String,
+        latchedEnding: String = RecordingLimit.pressAgain
+    ) -> String? {
+        let ending = isLatched ? latchedEnding : ending
         if let left = secondsLeft(after: elapsed) { return "還剩 \(left) 秒・\(ending)" }
         guard isLatched else { return nil }
         let gone = Int(elapsed)

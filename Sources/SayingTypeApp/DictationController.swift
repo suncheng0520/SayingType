@@ -57,6 +57,8 @@ final class DictationController {
         holdMonitor.isOnIndicator = { [weak self] point in
             self?.indicator.takesPress(at: point) ?? false
         }
+        indicator.onClick = { [weak self] in self?.indicatorClicked() }
+        mouseMonitor.mayBegin = { [weak self] point in self?.mayBeginByMouse(at: point) ?? false }
     }
 
     private func arrangeIndicator() {
@@ -110,6 +112,8 @@ final class DictationController {
             arrangeIndicator()
             // Put back from the settings. Dragged, it is there to be seen already.
             if settings.indicatorPlace == nil { showIndicatorSample() }
+        case .mouse:
+            registerMouse()
         }
         announce()
     }
@@ -176,6 +180,22 @@ final class DictationController {
     /// abandoned halfway — should be droppable without putting anything on screen or on the
     /// clipboard, and without waiting for a recogniser to finish work nobody wants.
     private let cancelKey = PushToTalkHotkey(id: 2)
+    /// Watches the mouse, once a person has asked for it to begin recordings; see
+    /// `MouseHoldMonitor`.
+    private let mouseMonitor = MouseHoldMonitor()
+    /// The ring that fills by the pointer while the mouse is held still.
+    private let ring = PointerRing()
+    /// True while the recording under way was begun with the mouse, and goes on with
+    /// nothing held.
+    private var isHandsFree = false
+    private var mouseRetry: Timer?
+    /// The mouse was switched off during a recording begun with it, which still needs the
+    /// mouse to end it. The switch is made when it has ended.
+    private var mouseChangeWaits = false
+
+    /// How a recording begun with the mouse is ended, said in the indicator, which is the
+    /// "here".
+    static let handsFreeEnding = "中鍵點兩下或點這裡結束"
     private let recorder = AudioRecorder()
     private let indicator = RecordingIndicator()
     private let results = ResultPanel()
@@ -438,6 +458,7 @@ final class DictationController {
 
     /// How to end the recording in progress, for the indicator.
     private var endingHint: String {
+        if isHandsFree { return Self.handsFreeEnding }
         if holdMonitor.isRunning { return "放開\(ModifierHoldMonitor.keyTitle) 結束" }
         let chord = hotkey.shortcut?.description ?? PushToTalkHotkey.Shortcut.default.description
         return "\(chord) 結束"
@@ -454,6 +475,7 @@ final class DictationController {
             _ = try? TextInserter.insert(text)
         }
         registerTrigger()
+        registerMouse()
         // The audio system takes seconds to answer the first question a process asks it.
         // Asked now, on the recorder's own queue, it has answered before any key is held.
         recorder.warmUp()
@@ -477,6 +499,10 @@ final class DictationController {
         holdRetry?.invalidate()
         holdRetry = nil
         holdMonitor.stop()
+        mouseRetry?.invalidate()
+        mouseRetry = nil
+        mouseMonitor.stop()
+        ring.hide()
         hotkey.unregister()
         cancelKey.unregister()
         previewTask?.cancel()
@@ -610,7 +636,7 @@ final class DictationController {
             try holdMonitor.start(
                 onPrepare: { [weak self] in self?.prepareRecording() },
                 onAbandon: { [weak self] in self?.abandonPreparation() },
-                onStart: { [weak self] in self?.beginRecording() ?? false },
+                onStart: { [weak self] in self?.holdUnderstood() ?? false },
                 onStop: { [weak self] in self?.endRecording() },
                 onCancel: { [weak self] in self?.cancelRecording() }
             )
@@ -618,6 +644,117 @@ final class DictationController {
         } catch {
             return false
         }
+    }
+
+    /// Right Command has been held long enough. It begins a recording, or ends one begun
+    /// with the mouse, as the next press of a latched chord does; what was said is typed.
+    private func holdUnderstood() -> Bool {
+        if isHandsFree, state == .recording {
+            Self.log.notice("a recording begun with the mouse was ended with the key")
+            endRecording()
+            return false
+        }
+        return beginRecording()
+    }
+
+    /// Watches the mouse, or stops, as the settings say.
+    private func registerMouse() {
+        mouseMonitor.threshold = TimeInterval(settings.mouseHoldSeconds)
+        if isHandsFree, !settings.startsByMouse {
+            mouseChangeWaits = true
+            return
+        }
+        mouseChangeWaits = false
+        mouseRetry?.invalidate()
+        mouseRetry = nil
+        status.isWaitingForMousePermission = false
+        guard settings.startsByMouse else {
+            ring.hide()
+            mouseMonitor.stop()
+            return
+        }
+        guard !mouseMonitor.isRunning, !startMouseMonitor() else { return }
+        // As with the key: Accessibility arrives whenever the person gets to it, and is
+        // picked up without a relaunch.
+        status.isWaitingForMousePermission = true
+        mouseRetry = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.startMouseMonitor() else { return }
+                self.mouseRetry?.invalidate()
+                self.mouseRetry = nil
+                self.status.isWaitingForMousePermission = false
+            }
+        }
+    }
+
+    private func startMouseMonitor() -> Bool {
+        do {
+            try mouseMonitor.start(
+                onRing: { [weak self] point, held, lasting in
+                    self?.ring.show(at: point, heldFor: held, of: lasting)
+                },
+                onPrepare: { [weak self] in self?.prepareRecording() },
+                onArm: { [weak self] in self?.mouseHeldLongEnough() },
+                onStart: { [weak self] in self?.beginByMouse() ?? false },
+                onAbandon: { [weak self] in self?.mouseGaveUp() },
+                onEnd: { [weak self] in self?.endRecording() }
+            )
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Whether a press of the mouse here may begin a recording.
+    ///
+    /// Not on SayingType's own windows: a slider held still in the settings is not a wish
+    /// to dictate into them, and the indicator is moved and clicked. Not in the menu bar or
+    /// the Dock, where nothing is typed and a long press opens a menu that would still be
+    /// open when the text came. And not while a recording is under way.
+    private func mayBeginByMouse(at point: CGPoint) -> Bool {
+        guard state != .recording,
+            let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }),
+            screen.visibleFrame.contains(point)
+        else { return false }
+        return !NSApp.windows.contains { $0.isVisible && $0.frame.contains(point) }
+    }
+
+    /// The mouse has been held still long enough: letting go will begin.
+    ///
+    /// The sound is the one that says "now", because letting go is the moment. When the
+    /// microphone is listening by then, as it usually is, none follows it; see `listen`.
+    /// Not while nothing can begin: letting go says why, and a sound would have promised
+    /// otherwise.
+    private func mouseHeldLongEnough() {
+        ring.arm()
+        guard state == .ready || state == .thinking else { return }
+        guard settings.playsStartCue else { return }
+        cue.play()
+        cueIsQuietUntil = ProcessInfo.processInfo.systemUptime + Self.cueGap
+    }
+
+    /// Two sounds closer together than this are heard as one sounding over the other.
+    private static let cueGap: TimeInterval = 0.5
+    /// Until when the sound that says "now" is not played again.
+    private var cueIsQuietUntil: TimeInterval = 0
+
+    private func beginByMouse() -> Bool {
+        ring.hide()
+        return beginRecording(byMouse: true)
+    }
+
+    /// The press moved, was let go too soon, or met another key or button.
+    private func mouseGaveUp() {
+        ring.hide()
+        abandonPreparation()
+    }
+
+    /// A click on the indicator ends a recording begun with the mouse, which has no key to
+    /// let go of, and what was said is typed. At any other time it does nothing.
+    private func indicatorClicked() {
+        guard isHandsFree, state == .recording else { return }
+        Self.log.notice("a recording begun with the mouse was ended on the indicator")
+        endRecording()
     }
 
     private func registerChord(_ shortcut: PushToTalkHotkey.Shortcut) {
@@ -637,6 +774,11 @@ final class DictationController {
     }
 
     private func keyWentDown() {
+        if isHandsFree, state == .recording {
+            Self.log.notice("a recording begun with the mouse was ended with the shortcut")
+            endRecording()
+            return
+        }
         switch policy.press(at: ProcessInfo.processInfo.systemUptime) {
         case .start:
             // The policy has already moved to recording, so a refusal here has to put it
@@ -708,8 +850,10 @@ final class DictationController {
         return take
     }
 
+    /// - Parameter byMouse: whether it was begun by letting go of a mouse button held
+    ///   still, and so goes on with nothing held until the mouse, a key or Escape ends it.
     @discardableResult
-    private func beginRecording() -> Bool {
+    private func beginRecording(byMouse: Bool = false) -> Bool {
         guard state == .ready else {
             abandonPreparation()
             // Every state that is not ready says so. A key press that produces nothing at
@@ -748,11 +892,18 @@ final class DictationController {
         limitReached = nil
         hasSaidLimitIsNear = false
         startLimit()
+        isHandsFree = byMouse
+        if byMouse {
+            Self.log.notice("a recording was begun with the mouse")
+            // Its end, and some more: the gate takes itself away after that whatever
+            // happens here.
+            mouseMonitor.withholdMiddleButton(for: limit.seconds + 30)
+        }
         switch microphoneAnswer {
         case nil:
             indicator.show(opening: "麥克風啟動中…", previewing: showsLivePreview && canPreview)
         case .success:
-            listen()
+            listen(atRelease: byMouse)
         case .failure(let error):
             refuseRecording(error)
         }
@@ -823,11 +974,18 @@ final class DictationController {
     /// A sound, because whoever is dictating is looking at what they are writing and not
     /// at the indicator. It is asked for after listening has begun and not before: see
     /// `CueSound` for why nothing waits for it to pass.
-    private func listen() {
+    ///
+    /// - Parameter atRelease: whether it listens in the moment a mouse button held still
+    ///   was let go of. The sound was played when the hold was long enough, and letting go
+    ///   is the moment, so a second one would only sound on top of the first. When the
+    ///   microphone was still opening, it is owed, and played when it listens, unless
+    ///   that is so soon after the first that the two would run together.
+    private func listen(atRelease: Bool = false) {
         guard state == .recording, !isListening else { return }
-        // The room while the key was being held down.
+        // The room while the key, or the button, was being held down.
         recorder.discardCaptured()
-        if settings.playsStartCue { cue.play() }
+        let now = ProcessInfo.processInfo.systemUptime
+        if settings.playsStartCue, !atRelease, now >= cueIsQuietUntil { cue.play() }
         isListening = true
         recordingStartedAt = ProcessInfo.processInfo.systemUptime
         startLimit()
@@ -839,6 +997,12 @@ final class DictationController {
         if policy.phase == .latched {
             // The key was let go while the microphone was opening.
             indicator.setStatus("再按一次結束・Esc 取消")
+        } else if isHandsFree,
+            let line = limit.status(
+                after: 0, isLatched: true, ending: endingHint, latchedEnding: endingHint)
+        {
+            // The line it will keep, from the start, and its width with it.
+            indicator.setStatus(line)
         }
         if previewing { startPreview() }
         levelTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
@@ -847,8 +1011,10 @@ final class DictationController {
                 self.indicator.update(peak: self.recorder.recentPeak())
                 let elapsed = ProcessInfo.processInfo.systemUptime - self.recordingStartedAt
                 if let status = self.limit.status(
-                    after: elapsed, isLatched: self.policy.phase == .latched,
-                    ending: self.endingHint)
+                    after: elapsed, isLatched: self.isHandsFree || self.policy.phase == .latched,
+                    ending: self.endingHint,
+                    latchedEnding: self.isHandsFree
+                        ? Self.handsFreeEnding : RecordingLimit.pressAgain)
                 {
                     self.indicator.setStatus(status)
                 }
@@ -907,6 +1073,16 @@ final class DictationController {
         previewTask = nil
         policy.reset()
         holdMonitor.reset()
+        // Gives the middle button back to the applications.
+        mouseMonitor.reset()
+        ring.hide()
+        if isHandsFree {
+            isHandsFree = false
+            if mouseChangeWaits {
+                // Not from inside the monitor's own callback, which this may be.
+                DispatchQueue.main.async { [weak self] in self?.registerMouse() }
+            }
+        }
         cancelKey.unregister()
         levelTimer?.invalidate()
         levelTimer = nil
