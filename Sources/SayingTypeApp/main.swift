@@ -75,11 +75,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    /// A menu bar that is never seen, for the two keys a window expects to work.
+    /// A menu bar that is never seen, for the keys a window expects to work.
     ///
     /// An app without a Dock icon shows no menu bar of its own, but while one of its
     /// windows is in front its main menu is still where key presses are looked up. Without
-    /// this, Command-W does nothing in the settings window.
+    /// this, Command-W does nothing in the settings window. And without its second menu,
+    /// Command-C and Command-V did nothing but sound the alert in the history window,
+    /// where a word is copied out of a sentence and into the box that teaches it.
     private static func keyEquivalents() -> NSMenu {
         let bar = NSMenu()
         let item = NSMenuItem()
@@ -92,6 +94,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyEquivalent: "q")
         item.submenu = menu
         bar.addItem(item)
+
+        // What a text field and selected text answer to. Each goes to whatever has the
+        // keyboard, and is ignored there when it means nothing.
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "編輯")
+        edit.addItem(withTitle: "還原", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(
+            withTitle: "重做", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "剪下", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "拷貝", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "貼上", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(
+            withTitle: "全選", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        bar.addItem(editItem)
         return bar
     }
 
