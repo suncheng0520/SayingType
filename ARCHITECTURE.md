@@ -796,9 +796,13 @@ that whoever builds the rest does not rediscover it.
 - **The mouse can begin a recording, when asked to.** `MouseHoldMonitor` is a second
   listen-only tap, there only while the setting is on; `MouseHoldPolicy` decides, as a
   value, that a left button held still has become a hold and that two middle clicks end
-  the recording. For the length of a recording begun that way `MiddleButtonGate` is the
-  one active tap: it withholds the middle button and nothing else, on a thread of its
-  own, and fails open when the main thread stops answering or its time is up.
+  the recording. The hold begins the recording at its threshold, with the button still
+  down (2026-12-22); the release and any drag after that are the application's and
+  nothing to the recording. The left button is never withheld, so such a drag may select
+  what the dictation then replaces, which the user accepted over a tap that holds it. For
+  the length of a recording begun that way `MiddleButtonGate` is the one active tap: it
+  withholds the middle button and nothing else, on a thread of its own, and fails open
+  when the main thread stops answering or its time is up.
 - **Insertion is a fallback chain.** Accessibility API on the focused element first,
   pasteboard plus Command-V second, with the previous pasteboard contents restored.
   Synthesized keystrokes cannot type CJK reliably, so keystroke synthesis is not an option.

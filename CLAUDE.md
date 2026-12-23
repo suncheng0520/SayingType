@@ -28,7 +28,7 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 401 core tests in
-46 suites, 110 platform tests in 9, 77 interface tests in 10, 78 Qwen3-ASR engine tests in
+46 suites, 116 platform tests in 9, 77 interface tests in 10, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Fourteen of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -308,12 +308,21 @@ Built and covered by tests:
   The setting 也可以用滑鼠開始聽寫 is **off until a person asks, because it means
   watching every press of the mouse**, and it stands beside the key, which is as it
   was. The left button held still for 3 s (2 to 5 offered) begins: nothing is shown for
-  0.8 s, then a ring fills by the pointer, a sound says the hold is long enough, and
-  letting go begins a recording that goes on with nothing held. The release reaches the
-  application, which puts its cursor where the press was. It works anywhere but the
+  0.8 s, then a ring fills by the pointer, and **when it is full the recording begins,
+  with the button still down** (changed later the same day, at the user's word: it
+  waited for the release, and they held on and nothing began). The sound is the key's,
+  played when the microphone listens, and the recording goes on with nothing held.
+  Letting go afterwards changes nothing; it reaches the application, which puts its
+  cursor where the press was. **After the start a move does not end the recording, and
+  with the button still down it is a drag to the application, which selects, and the
+  dictation is typed over the selection. Nothing prevents that: the left button is
+  never withheld.** The user was told to let go before moving, and accepted it. A press
+  held still past the threshold and then dragged, a scroll thumb or a title bar, begins
+  a recording that goes on; Escape discards it. A recording that cannot begin at the
+  threshold is not begun later in that press. It works anywhere but the
   app's own windows, the menu bar and the Dock, because half the applications dictated
-  into name no input box. **Movement ends the gesture for the rest of that press**
-  (`MouseHoldPolicy`): the count does not begin again when the pointer stops, or a
+  into name no input box. **Before the ring is full, movement ends the gesture for the
+  rest of that press** (`MouseHoldPolicy`): the count does not begin again when the pointer stops, or a
   file held over a folder, a window held at a screen edge and a selection drawn out and
   held would each begin one. A key, a modifier, another button, the wheel and the second
   click of a double click end it too. Two clicks of the middle button end the recording
@@ -341,7 +350,10 @@ Built and covered by tests:
   mouse, listening within 17 ms of the release, one ended on the indicator and three by
   two clicks of the middle button, all typed, and no line that the gate let the button
   through. **What the application under the pointer did with those clicks the log
-  cannot see**, and no drag has been reported on. The test runner cannot make either
+  cannot see**, and no drag has been reported on. That was with the release beginning
+  it: **beginning at the threshold has not been tried by hand**, nor what a drag after
+  the start does in an application, nor whether Command-Z there brings back what was
+  typed over. The test runner cannot make either
   tap and nothing here presses a button; `docs/measurements.md` section 49
 - Sentences kept on disk, and counted (2026-12-22, backlog 13k, at the user's word;
   built in another session and reviewed in this one). The user asked whether the

@@ -710,15 +710,13 @@ struct SnapshotTests {
     func ring() throws {
         for dark in [true, false] {
             // Over a page and over a dark picture, which is what it stands over.
-            for (progress, armed, name) in [
-                (0.27, false, "ring-1-appears"), (0.7, false, "ring-2-filling"),
-                (1.0, true, "ring-3-let-go-now"),
+            for (progress, name) in [
+                (0.27, "ring-1-appears"), (0.7, "ring-2-filling"), (1.0, "ring-3-full"),
             ] {
                 _ = try draw(
                     HStack(spacing: 0) {
-                        RingView(progress: progress, isArmed: armed).background(Color.white)
-                        RingView(progress: progress, isArmed: armed)
-                            .background(Color(white: 0.15))
+                        RingView(progress: progress).background(Color.white)
+                        RingView(progress: progress).background(Color(white: 0.15))
                     },
                     named: name, dark: dark)
             }
@@ -1429,8 +1427,8 @@ struct OnScreenTests {
         }
     }
 
-    /// The ring stands over whatever was pressed, and the release must reach that and not
-    /// the ring: it takes no mouse and no focus.
+    /// The ring stands over whatever was pressed, and the press's drags and release must
+    /// reach that and not the ring: it takes no mouse and no focus.
     @Test(
         "the ring by the pointer takes no click and no focus, and stands beside the press",
         .enabled(if: OnScreenTests.isAsked))
@@ -1459,9 +1457,6 @@ struct OnScreenTests {
         defer { page.orderOut(nil) }
         try await wait(0.25)
         _ = photograph(around, as: "onscreen-ring-filling")
-        ring.arm()
-        try await wait(0.25)
-        _ = photograph(around, as: "onscreen-ring-let-go-now")
         ring.hide()
         #expect(!ring.isVisible)
     }

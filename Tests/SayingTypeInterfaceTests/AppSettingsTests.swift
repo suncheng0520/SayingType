@@ -181,6 +181,10 @@ struct AppSettingsTests {
         #expect(on.contains("點一下指示器"))
         #expect(on.contains("Esc 取消"))
         #expect(on.contains("拖曳"))
+        // It begins with the button down, and says what a move after that does.
+        #expect(on.contains("不必等放開"))
+        #expect(on.contains("先放開再移動"))
+        #expect(on.contains("⌘Z"))
         // No sound is promised that the settings have switched off.
         #expect(!SettingsView.mouseNote(on: true, seconds: 3, sounds: false).contains("響"))
     }

@@ -3491,30 +3491,33 @@ The setting 也可以用滑鼠開始聽寫, off until switched on, with 2 to 5 s
 and 3 until changed. Right Command and the chords are as they were, and work alongside it.
 
 - **A press only counts while it has not moved.** `MouseHoldPolicy` gives the press up
-  for good once the pointer has gone more than 3 points from where it went down, so a
-  drag that stops and waits, a file over a folder, a window at the edge of the screen, a
-  scroll bar or a selection held still, never comes back to it. So does any key,
-  modifier, other button or the wheel during the press. A press with a modifier held, the
+  for good once the pointer has gone more than 3 points from where it went down before
+  the threshold, so a drag that stops and waits, a file over a folder, a window at the
+  edge of the screen, a scroll bar or a selection held still, never comes back to it. So
+  does any key, modifier, other button or the wheel during the press, before the
+  threshold. After it, a move is the application's drag and the recording goes on; see
+  "Beginning at the threshold" below. A press with a modifier held, the
   second click of a double click, a press on SayingType's own windows, in the menu bar or
   in the Dock, and any press while something is being recorded, are never watched at all.
   The second click of a double click is known by the count the system puts on the event
   and, in case that says nothing, by coming within the double-click interval of the last
   release: it selects a word, which the dictation would be typed over.
 - **Nothing is shown for an ordinary click.** The ring appears at 0.8 s, already a quarter
-  full because it is a clock of the whole hold; at the threshold it turns red with a
-  microphone in it and the start cue sounds, if a recording can begin then: not while the
-  model is loading, and not while the last sentence is still being recognised, which may
-  or may not be over by the release. Let go before that and the ring goes. It
+  full because it is a clock of the whole hold. At the threshold it goes and the
+  recording begins, with the button still down; until the evening of 2026-12-22 it turned
+  red and waited for the release. Not while the model is loading, and not while the last
+  sentence is still being recognised: then the ring goes, the indicator says why, no
+  sound plays, and that press is over. Let go before the threshold and the ring goes. It
   stands up and to the right of the pointer, takes no clicks and no focus, and is above
   menus.
-- **The release is the application's.** Letting go is a click like any other and puts the
-  cursor where the press was, which is where the text goes.
-- **One sound at the start.** The microphone is asked for a second before the threshold,
-  the way the key opens it when it goes down, and what it hears before the release is
-  dropped. When it is listening at the release, as it is when it opens in under a second,
-  the sound at the threshold was the one that says "now" and no second one follows. When
-  it is still opening, the sound comes when it listens, unless that is within half a
-  second of the first.
+- **The release is the application's.** Letting go, whenever it comes, is a click like any
+  other and puts the cursor where the press was, which is where the text goes. It
+  changes nothing about the recording.
+- **One sound at the start**, the key's, played when the microphone listens. The
+  microphone is asked for a second before the threshold, the way the key opens it when it
+  goes down, and what it hears before the threshold is dropped. When it opens in under a
+  second, as it does, it is listening at the threshold and the sound comes then; when it
+  is still opening, the indicator says 啟動中… and the sound comes when it listens.
 - **During the recording, the mouse is free.** Clicks go where they always go, and none
   ends or discards anything, where a click during a hold of the key throws the sentence
   away. The indicator shows the level, how long, and a stop symbol, in a panel a third as
@@ -3560,7 +3563,8 @@ left button only, where the pointer is, which is compared with where it went dow
 the screen's free area and with the app's own windows, and forgotten. For keys and the
 wheel, only that one was touched. The key code is never read. Nothing is kept once the
 press is over. The log says that a hold was long enough, that a recording was begun with
-the mouse and how it ended, and never a position.
+the mouse and how it ended, and never a position. Since the change below, where the
+pointer is stops being read when the press begins a recording or comes to nothing.
 
 ### What is not known
 
@@ -3649,6 +3653,86 @@ real screen, in light and dark, near the limit and while the microphone opens, w
 click on the stop symbol and a drag begun on it. Drawings `17-hands-free`,
 `18-hands-free-near-the-limit` and `19-hands-free-opening`, and the six photographs, were
 looked at.
+
+### Beginning at the threshold, 2026-12-22
+
+The person held the left button past the ring, and nothing began until they let go. They
+asked whether the wait could go, or whether there was a reason for it. There was one, told
+to them in the other session: with the button still down, a move is a drag. They said to
+change it all the same, on these terms, which are what was built:
+
+1. The recording begins the moment the ring is full, with the button still down.
+2. Letting go afterwards, whenever, changes nothing about the recording, and the release
+   still reaches the application.
+3. Once the recording has begun, moving with the button down does not end it. What was
+   said is never thrown away by a move.
+4. Before the threshold everything is as it was: movement past the slack, a key, a
+   modifier, another button, the wheel and a following click all end the gesture for
+   that press.
+
+**The cost, known and accepted.** With the button still down, a move is a drag to the
+application under the pointer: it selects from where the press was, and the dictation is
+typed over the selection. Nothing prevents it. The left button is not withheld, and
+`MiddleButtonGate` withholds the middle button and nothing more, as before. The person was
+told to let go before moving, and that Command-Z in that application should bring back
+what was selected; whether it does after an insertion written through Accessibility, in
+each application, has not been tried. It also means that a press held still for the whole
+threshold and then dragged, a scroll thumb or a title bar, now begins a recording that goes
+on, where it used to be given up at the move. Escape discards it. The settings say to let
+go before moving, and what a move does if one does not.
+
+What changed:
+
+- `MouseHoldPolicy` has no `armed` phase and no `arm` decision. The tick that reaches the
+  threshold moves to `recording` and answers `start`. A release in `recording` was already
+  nothing, and movement already counted only while the press had begun nothing; those two
+  are what keep the recording going with the button down.
+- **A recording that cannot begin at the threshold is not begun later in the same
+  press.** The controller refuses, the monitor calls `reset`, and the policy is idle for
+  the rest of that press: the release, a move and the ticks all mean nothing, whatever
+  becomes ready meanwhile.
+- **The time of the release is kept by the policy now** (`lastRelease`,
+  `isFollowingClick(clickState:at:doubleClick:)`), for every release, the late one of the
+  press that began a recording too, so the next press is told a following click or not as
+  any other is. It was the monitor's, and untested.
+- **Two middle clicks with the left button still down end it and type it**, as at any
+  other time in the recording.
+- **The sound is the key's.** It used to be played at the threshold, with a half-second
+  rule against a second one when the microphone listened at the release. Now `listen`
+  plays it, as for the key: at the threshold when the microphone is already open, and when
+  it opens otherwise. It is in the recording, as the key's always has been; section 30
+  found that changed nothing either engine wrote.
+- **The ring has no armed look.** It fills, and goes as the indicator appears. Drawing
+  `ring-3-let-go-now` is `ring-3-full`, and the on-screen test no longer photographs a
+  red ring.
+- **Where the pointer is stops being read once the press has begun a recording**, or come
+  to nothing: the tap reads it for a press only when one may begin, and for a drag only
+  while the press has begun nothing. The log never has a position, as before.
+- The indicator may appear under the pointer with the button still down. The window
+  server sends a press's drags and release to the window that took the press, and the
+  indicator counts a click only after a press on itself (`FloatingPanel.letGo` needs the
+  grip a mouse-down there takes), so the release of the press that began the recording
+  cannot end it. Reasoned from the code and from how AppKit routes a press; not tried on
+  the screen.
+
+Tests: 685 in 73 suites, from 679. `MouseHoldPolicyTests` has 31, from 25: the threshold
+begins with the button down; a release after it, however late, is nothing; movement, a key
+and the poll after it are nothing and the recording goes on; a press held still past the
+threshold and then dragged has begun one; a recording that cannot begin gives that press
+up for good, and the next press is ordinary; the late release tells the next press apart;
+two middle clicks with the left button down end it. The drags that pause now all move
+before the threshold, the last of them at 2.95 s, and the tests that held that a move or a
+key after the threshold gave the press up hold it just before. The settings note is held
+to say that it begins without the release, to let go before moving, and Command-Z.
+Drawings `ring-3-full` and `settings-3-mouse` were looked at.
+
+Not known, and for the person to try: that the recording begins at the ring with the
+button down and the release then does nothing to it; that the text goes where the press
+was, after a release that came late; that letting go over the indicator, when it has
+appeared under the pointer, does not end the recording; what a drag after the start does
+in the application, and whether Command-Z there brings back the selection; and what an
+insertion does when the recording is ended by the middle button while the left is still
+held down.
 
 ## 50. Keeping what was dictated, and counting it
 

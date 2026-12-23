@@ -18,19 +18,30 @@ import Foundation
 /// other button and the scroll wheel during the press.
 ///
 /// Nothing is shown before `ringDelay`, so an ordinary click never shows anything. From
-/// then a ring fills until the threshold, where a sound says the hold is long enough; and
-/// it is letting go that begins the recording. Letting go is a click like any other and
-/// reaches the application, which puts its cursor where the press was: that is where the
-/// text will go.
+/// then a ring fills until the threshold, and **the threshold begins the recording, with
+/// the button still down** (2026-12-22, at the user's word: it used to wait for the
+/// release). Letting go afterwards, whenever, changes nothing. It is a click like any
+/// other and reaches the application, which puts its cursor where the press was: that is
+/// where the text will go.
+///
+/// **Once the recording has begun, movement no longer gives anything up**: what was said
+/// is never thrown away by a move. With the button still down that move is a drag to the
+/// application under the pointer, which selects from where the press was, and the
+/// dictation will be typed over the selection. Nothing here prevents it; the left button
+/// is never withheld. A press held still past the threshold and then dragged, a scroll
+/// thumb or a title bar, begins a recording that goes on, which Escape discards.
 ///
 /// The microphone is asked for `prepareLead` before the threshold, which is about as long
-/// as one takes to open, so that it is listening when the button comes up. Whoever does
+/// as one takes to open, so that it is listening when the threshold comes. Whoever does
 /// that must undo it: `prepare` is always followed by `start` or by `abandon`, unless
-/// `reset` is called in between.
+/// `reset` is called in between. A recording that cannot begin at the threshold is not
+/// begun later in the same press: whoever is told `start` calls `reset`, and the press is
+/// over for this policy.
 ///
 /// Once recording, nothing is held. Clicks go on reaching what they are for, and none of
 /// them ends or discards anything. Two presses of the middle button within the system's
-/// double-click interval end the recording, and what was said is typed.
+/// double-click interval end the recording, and what was said is typed, the left button
+/// down or not.
 ///
 /// A value type with no timer and no event tap, so that every ordering of events can be
 /// tested without a mouse.
@@ -41,9 +52,8 @@ public struct MouseHoldPolicy: Equatable, Sendable {
         case ring
         /// The threshold is near. Open the microphone, and show nothing more.
         case prepare
-        /// The threshold has passed. Say so: letting go now begins a recording.
-        case arm
-        /// Let go after the threshold. Begin the hands-free recording.
+        /// The threshold has passed, the button perhaps still down. Begin the hands-free
+        /// recording.
         case start
         /// The press came to nothing after the ring was shown. Take away what `ring` and
         /// `prepare` did.
@@ -60,9 +70,8 @@ public struct MouseHoldPolicy: Equatable, Sendable {
         case pressed
         /// The ring is shown and filling.
         case ringing
-        /// The threshold has passed with the button still down.
-        case armed
-        /// A recording that began this way is under way, with nothing held.
+        /// A recording that began this way is under way. The button that began it may
+        /// still be down, and nothing it does matters to the recording.
         case recording
     }
 
@@ -92,6 +101,10 @@ public struct MouseHoldPolicy: Equatable, Sendable {
     private var pollHasSeenButtonDown = false
     /// When the middle button was last pressed during the recording.
     private var middlePressedAt: TimeInterval?
+    /// When the left button last came up, whatever it was doing then: the release of the
+    /// press that began a recording counts too, so that the press after it is told a
+    /// following click or not as any other is.
+    public private(set) var lastRelease: TimeInterval = -.infinity
 
     public init(threshold: TimeInterval = TimeInterval(MouseHoldPolicy.usualSeconds)) {
         self.threshold = threshold
@@ -117,6 +130,15 @@ public struct MouseHoldPolicy: Equatable, Sendable {
         clickState > 1 || sinceRelease <= doubleClick
     }
 
+    /// Whether a press now is the second click of a double click, or a later one, after
+    /// the last release this policy was told of.
+    public func isFollowingClick(
+        clickState: Int64, at now: TimeInterval, doubleClick: TimeInterval
+    ) -> Bool {
+        Self.isFollowingClick(
+            clickState: clickState, sinceRelease: now - lastRelease, doubleClick: doubleClick)
+    }
+
     /// The left button went down.
     ///
     /// - Parameters:
@@ -132,10 +154,10 @@ public struct MouseHoldPolicy: Equatable, Sendable {
         case .recording:
             // A click during a hands-free recording is for whatever it landed on.
             return .ignore
-        case .idle, .pressed, .ringing, .armed:
+        case .idle, .pressed, .ringing:
             // From any but idle, the release in between was lost: the person has let go
             // and pressed again, whatever the events said. What was shown goes.
-            let wasShown = phase == .ringing || phase == .armed
+            let wasShown = phase == .ringing
             phase = .idle
             if eligible {
                 phase = .pressed
@@ -151,8 +173,11 @@ public struct MouseHoldPolicy: Equatable, Sendable {
 
     /// The left button came up.
     public mutating func buttonUp(at now: TimeInterval) -> Decision {
+        lastRelease = now
         switch phase {
         case .idle, .recording:
+            // During a recording, the release of the press that began it, or of any click:
+            // the application's, and nothing to the recording.
             return .ignore
         case .pressed:
             // An ordinary click. Nothing was shown, and nothing is said.
@@ -161,14 +186,12 @@ public struct MouseHoldPolicy: Equatable, Sendable {
         case .ringing:
             phase = .idle
             return .abandon
-        case .armed:
-            phase = .recording
-            middlePressedAt = nil
-            return .start
         }
     }
 
-    /// The pointer is here with the left button down.
+    /// The pointer is here with the left button down. Before the threshold a move past
+    /// the slack gives the press up; after it, it is the application's drag, and nothing
+    /// to the recording.
     public mutating func pointerMoved(to point: CGPoint) -> Decision {
         guard isPressed, hypot(point.x - pressPoint.x, point.y - pressPoint.y) > Self.slack
         else { return .ignore }
@@ -196,7 +219,7 @@ public struct MouseHoldPolicy: Equatable, Sendable {
             }
             middlePressedAt = now
             return .ignore
-        case .pressed, .ringing, .armed:
+        case .pressed, .ringing:
             return giveUp()
         case .idle:
             return .ignore
@@ -230,32 +253,35 @@ public struct MouseHoldPolicy: Equatable, Sendable {
             hasPrepared = true
             return .prepare
         case .ringing where hasPrepared && held >= pressThreshold:
-            phase = .armed
-            return .arm
+            phase = .recording
+            middlePressedAt = nil
+            return .start
         default:
             return .ignore
         }
     }
 
     /// The recording this press began could not begin, or has ended some other way: by a
-    /// click on the indicator, Escape, a key, or the limit.
+    /// click on the indicator, Escape, a key, or the limit. Whatever the button still does
+    /// in that press is nothing to this policy.
     public mutating func reset() {
         phase = .idle
         middlePressedAt = nil
     }
 
-    /// Whether `tick` should be called: only while a press is live.
+    /// Whether `tick` should be called, and where the pointer is matters: only while a
+    /// press is live and has not yet begun anything.
     public var needsTicks: Bool { isPressed }
 
     public var isRecording: Bool { phase == .recording }
 
     private var isPressed: Bool {
-        phase == .pressed || phase == .ringing || phase == .armed
+        phase == .pressed || phase == .ringing
     }
 
     /// The press is no longer a hold, and will not become one before it is let go.
     private mutating func giveUp() -> Decision {
-        let wasShown = phase == .ringing || phase == .armed
+        let wasShown = phase == .ringing
         phase = .idle
         return wasShown ? .abandon : .ignore
     }

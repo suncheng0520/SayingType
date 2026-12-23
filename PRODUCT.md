@@ -203,9 +203,12 @@ Working today:
   a second behind with Qwen3-ASR. What is typed is still decided after you let go. It is
   a switch, and off until asked for.
 - The mouse as well, when it is switched on: the left button held still for three
-  seconds begins a recording that goes on with nothing held, and two clicks of the middle
-  button, or a click on the indicator, end it and type it. A press that moves never
-  begins one. Not yet tried by hand.
+  seconds begins a recording the moment the ring fills, with the button still down, and
+  it goes on with nothing held; two clicks of the middle button, or a click on the
+  indicator, end it and type it. A press that moves before then never begins one. A move
+  after it, with the button still down, is a drag in the application, which may select
+  what the dictation then replaces, and the recording goes on. Beginning without the
+  release has not been tried by hand yet.
 - A settings window for the key, the microphone, the model, the mode and the profile, with
   the permissions and their state. The microphone can be fixed to one device.
 - A history window: every sentence of the session, what the dictionary and the rules
@@ -225,7 +228,7 @@ Working today:
   thought in several holds of the key. Off until you ask.
 - Holding the key and saying nothing is answered with 沒有聽到內容, where it was called
   a failed recognition.
-- 679 tests in 73 suites pass. Acceptance cases 001 and 002 both pass.
+- 685 tests in 73 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

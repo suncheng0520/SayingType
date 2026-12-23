@@ -38,12 +38,10 @@ struct MouseHoldPolicyTests {
 
     // MARK: - The hold
 
-    @Test("held still past the threshold it rings, prepares and arms, and letting go starts")
-    func holdStartsOnRelease() {
-        var (policy, decisions) = held(until: 3.2)
-        #expect(decisions == [.ring, .prepare, .arm])
-        #expect(policy.phase == .armed)
-        #expect(policy.buttonUp(at: 3.3) == .start)
+    @Test("held still to the threshold it rings, prepares and starts, with the button still down")
+    func holdStartsAtThreshold() {
+        let (policy, decisions) = held(until: 3.2)
+        #expect(decisions == [.ring, .prepare, .start])
         #expect(policy.isRecording)
         #expect(!policy.needsTicks)
     }
@@ -57,10 +55,11 @@ struct MouseHoldPolicyTests {
         #expect(tick(&policy, from: 0.85, to: 1.95).isEmpty)
         #expect(policy.tick(at: 2.0, buttonIsDown: true, pointer: here) == .prepare)
         #expect(tick(&policy, from: 2.05, to: 2.95).isEmpty)
-        #expect(policy.tick(at: 3.0, buttonIsDown: true, pointer: here) == .arm)
-        // Held on after that, nothing more happens until it is let go of.
+        #expect(policy.tick(at: 3.0, buttonIsDown: true, pointer: here) == .start)
+        // Held on after that, nothing more happens, and letting go is nothing either.
         #expect(tick(&policy, from: 3.05, to: 10).isEmpty)
-        #expect(policy.buttonUp(at: 10) == .start)
+        #expect(policy.buttonUp(at: 10) == .ignore)
+        #expect(policy.isRecording)
     }
 
     @Test("the microphone is asked for a second before the threshold, and never before the ring")
@@ -69,7 +68,7 @@ struct MouseHoldPolicyTests {
             var (policy, _) = held(until: 0.1, threshold: TimeInterval(seconds))
             #expect(policy.prepareAt == max(MouseHoldPolicy.ringDelay, TimeInterval(seconds) - 1))
             let rest = tick(&policy, from: 0.15, to: TimeInterval(seconds) + 0.2)
-            #expect(rest == [.ring, .prepare, .arm], "\(seconds) s")
+            #expect(rest == [.ring, .prepare, .start], "\(seconds) s")
         }
     }
 
@@ -79,7 +78,7 @@ struct MouseHoldPolicyTests {
         _ = policy.buttonDown(at: 0, point: here, eligible: true)
         #expect(policy.tick(at: 4, buttonIsDown: true, pointer: here) == .ring)
         #expect(policy.tick(at: 4.01, buttonIsDown: true, pointer: here) == .prepare)
-        #expect(policy.tick(at: 4.02, buttonIsDown: true, pointer: here) == .arm)
+        #expect(policy.tick(at: 4.02, buttonIsDown: true, pointer: here) == .start)
     }
 
     @Test("a change of threshold applies from the next press")
@@ -87,12 +86,99 @@ struct MouseHoldPolicyTests {
         var policy = MouseHoldPolicy(threshold: 3)
         _ = policy.buttonDown(at: 0, point: here, eligible: true)
         policy.threshold = 5
-        #expect(tick(&policy, from: 0.05, to: 3.1) == [.ring, .prepare, .arm])
+        #expect(tick(&policy, from: 0.05, to: 3.1) == [.ring, .prepare, .start])
         _ = policy.buttonUp(at: 3.2)
         policy.reset()
         _ = policy.buttonDown(at: 10, point: here, eligible: true)
         #expect(tick(&policy, from: 10.05, to: 14.9) == [.ring, .prepare])
-        #expect(policy.tick(at: 15, buttonIsDown: true, pointer: here) == .arm)
+        #expect(policy.tick(at: 15, buttonIsDown: true, pointer: here) == .start)
+    }
+
+    // MARK: - After the threshold, with the button still down
+
+    @Test("letting go after the start changes nothing, however late")
+    func releaseAfterStart() {
+        for at in [3.15, 3.5, 40.0] {
+            var (policy, _) = held(until: 3.1)
+            #expect(policy.buttonUp(at: at) == .ignore, "\(at)")
+            #expect(policy.isRecording)
+            #expect(policy.lastRelease == at)
+        }
+    }
+
+    /// The user accepted this on 2026-12-22: with the button still down a move is a drag
+    /// to the application under the pointer, which may select, and the dictation is typed
+    /// over the selection. What was said is never thrown away by it.
+    @Test("moving after the start, the button still down, does not end the recording")
+    func movingAfterStart() {
+        var (policy, _) = held(until: 3.1)
+        #expect(policy.pointerMoved(to: CGPoint(x: here.x + 200, y: here.y - 90)) == .ignore)
+        #expect(policy.tick(at: 3.5, buttonIsDown: true, pointer: .zero) == .ignore)
+        #expect(policy.otherInput() == .ignore)
+        #expect(policy.buttonUp(at: 4) == .ignore)
+        #expect(policy.isRecording)
+    }
+
+    /// A scroll thumb or a title bar held still for the whole threshold and then dragged:
+    /// it used to be given up at the move, and now the recording it began goes on, for
+    /// Escape to discard.
+    @Test("a press held still past the threshold and then dragged has begun a recording")
+    func dragAfterThreshold() {
+        var policy = MouseHoldPolicy(threshold: 3)
+        _ = policy.buttonDown(at: 0, point: here, eligible: true)
+        var decisions = tick(&policy, from: 0.05, to: 3.45)
+        let away = CGPoint(x: here.x, y: here.y + 12)
+        decisions.append(policy.pointerMoved(to: away))
+        decisions += tick(&policy, from: 3.55, to: 20, at: away)
+        decisions.append(policy.buttonUp(at: 20))
+        #expect(decisions.filter { $0 != .ignore } == [.ring, .prepare, .start])
+        #expect(policy.isRecording)
+    }
+
+    @Test("a recording that cannot begin at the threshold gives that press up for good")
+    func cannotBegin() {
+        var (policy, decisions) = held(until: 3.1)
+        #expect(decisions.last == .start)
+        // What the monitor does when the controller refuses: the model is loading, or the
+        // last sentence is still being recognised.
+        policy.reset()
+        #expect(policy.phase == .idle)
+        #expect(!policy.needsTicks)
+        // Nothing later in the same press begins one, whatever becomes ready meanwhile.
+        #expect(tick(&policy, from: 3.15, to: 9).isEmpty)
+        #expect(policy.pointerMoved(to: CGPoint(x: here.x + 40, y: here.y)) == .ignore)
+        #expect(policy.buttonUp(at: 9) == .ignore)
+        #expect(!policy.isRecording)
+        // The next press is an ordinary one.
+        _ = policy.buttonDown(at: 12, point: here, eligible: true)
+        #expect(tick(&policy, from: 12.05, to: 15.1) == [.ring, .prepare, .start])
+    }
+
+    @Test("the late release of the press that began a recording tells the next press apart")
+    func nextPressAfterLateRelease() {
+        var (policy, _) = held(until: 3.1)
+        // Let go long after the start, during the recording.
+        #expect(policy.buttonUp(at: 8) == .ignore)
+        // The recording ends some other way, by the key.
+        policy.reset()
+        // A press soon after that release, on an event that says no count, is a following
+        // click, and one later is a first.
+        #expect(policy.isFollowingClick(clickState: 0, at: 8.3, doubleClick: doubleClick))
+        #expect(!policy.isFollowingClick(clickState: 1, at: 9, doubleClick: doubleClick))
+        // Before any release at all, nothing is following.
+        #expect(
+            !MouseHoldPolicy().isFollowingClick(clickState: 0, at: 0.1, doubleClick: doubleClick))
+    }
+
+    @Test("two middle clicks with the left button still down end it, and the release is nothing")
+    func middleWhileLeftDown() {
+        var (policy, _) = held(until: 3.1)
+        #expect(policy.middleDown(at: 4, doubleClick: doubleClick) == .ignore)
+        #expect(policy.middleDown(at: 4.3, doubleClick: doubleClick) == .end)
+        #expect(policy.phase == .idle)
+        #expect(policy.buttonUp(at: 5) == .ignore)
+        #expect(policy.lastRelease == 5)
+        #expect(!policy.isRecording)
     }
 
     // MARK: - What must never begin a recording
@@ -105,6 +191,7 @@ struct MouseHoldPolicyTests {
         #expect(policy.buttonUp(at: 0.15) == .ignore)
         #expect(policy.phase == .idle)
         #expect(!policy.needsTicks)
+        #expect(policy.lastRelease == 0.15)
     }
 
     @Test("a press let go of before the threshold takes the ring away and starts nothing")
@@ -126,10 +213,12 @@ struct MouseHoldPolicyTests {
 
         var (shown, _) = held(until: 1.0)
         #expect(shown.pointerMoved(to: CGPoint(x: here.x, y: here.y - 10)) == .abandon)
-        var (armed, _) = held(until: 3.1)
-        #expect(armed.pointerMoved(to: CGPoint(x: here.x - 10, y: here.y)) == .abandon)
-        #expect(armed.buttonUp(at: 3.5) == .ignore)
-        #expect(!armed.isRecording)
+        // Just short of the threshold, the move still wins.
+        var (nearly, _) = held(until: 2.95)
+        #expect(nearly.pointerMoved(to: CGPoint(x: here.x - 10, y: here.y)) == .abandon)
+        #expect(tick(&nearly, from: 3.0, to: 6).isEmpty)
+        #expect(nearly.buttonUp(at: 6) == .ignore)
+        #expect(!nearly.isRecording)
     }
 
     @Test("a slip within a few points is still a press held still")
@@ -138,11 +227,13 @@ struct MouseHoldPolicyTests {
         _ = policy.buttonDown(at: 0, point: here, eligible: true)
         let slipped = CGPoint(x: here.x + 2, y: here.y + 2)
         #expect(policy.pointerMoved(to: slipped) == .ignore)
-        #expect(tick(&policy, from: 0.05, to: 3.05, at: slipped) == [.ring, .prepare, .arm])
+        #expect(tick(&policy, from: 0.05, to: 3.05, at: slipped) == [.ring, .prepare, .start])
     }
 
     /// The person who asked for this said that a long press may be a drag, and a drag must
-    /// never begin dictation. These are the drags that stop and wait with the button down.
+    /// never begin dictation. These are the drags that stop and wait with the button down,
+    /// each moving before the threshold. One that moves only after it is in
+    /// `dragAfterThreshold`.
     @Test(
         "a drag that stops and waits never begins anything, however long it waits",
         arguments: [
@@ -154,8 +245,8 @@ struct MouseHoldPolicyTests {
             [(1.2, 4.0)],
             // A selection drawn out after the ring had appeared, and held.
             [(1.5, 30.0)],
-            // And after the hold was long enough, before letting go.
-            [(3.5, 12.0)],
+            // And moved in the last moment before the threshold.
+            [(2.95, 12.0)],
         ])
     func pausedDrag(moves: [(TimeInterval, Double)]) {
         var policy = MouseHoldPolicy(threshold: 3)
@@ -173,7 +264,6 @@ struct MouseHoldPolicyTests {
         decisions += tick(&policy, from: now + 0.05, to: 20, at: pointer)
         decisions.append(policy.buttonUp(at: 20))
         #expect(!decisions.contains(.start))
-        #expect(!decisions.contains(.arm) || decisions.last(where: { $0 != .ignore }) == .abandon)
         #expect(policy.phase == .idle)
         // Nothing shown is left on screen: whatever was shown was taken away.
         let shown = decisions.contains(.ring)
@@ -191,9 +281,9 @@ struct MouseHoldPolicyTests {
         #expect(policy.buttonUp(at: 5) == .ignore)
     }
 
-    @Test("a key, a modifier, another button or the wheel during the press gives it up")
+    @Test("a key, a modifier, another button or the wheel before the threshold gives it up")
     func otherInputGivesUp() {
-        for until in [0.3, 1.0, 3.1] {
+        for until in [0.3, 1.0, 2.95] {
             var (policy, _) = held(until: until)
             let expected: MouseHoldPolicy.Decision = until < 0.8 ? .ignore : .abandon
             #expect(policy.otherInput() == expected, "\(until)")
@@ -234,25 +324,26 @@ struct MouseHoldPolicyTests {
 
     // MARK: - Lost events
 
-    @Test("a lost release after the threshold is caught by the poll, and starts")
-    func lostReleaseArmed() {
+    @Test("a release the events missed after the start is nothing to the recording")
+    func lostReleaseAfterStart() {
         var (policy, _) = held(until: 3.2)
-        #expect(policy.tick(at: 3.25, buttonIsDown: false, pointer: here) == .start)
+        #expect(policy.tick(at: 3.25, buttonIsDown: false, pointer: here) == .ignore)
         #expect(policy.isRecording)
     }
 
-    @Test("a lost release before the threshold is caught too, and nothing starts")
+    @Test("a lost release before the threshold is caught by the poll, and nothing starts")
     func lostReleaseEarly() {
         var (policy, _) = held(until: 1.0)
         #expect(policy.tick(at: 1.05, buttonIsDown: false, pointer: here) == .abandon)
         #expect(policy.phase == .idle)
+        #expect(policy.lastRelease == 1.05)
     }
 
     @Test("a poll that never reports the button down is not believed")
     func distrustedPoll() {
         var policy = MouseHoldPolicy()
         _ = policy.buttonDown(at: 0, point: here, eligible: true)
-        #expect(tick(&policy, from: 0.05, to: 3.05, down: false) == [.ring, .prepare, .arm])
+        #expect(tick(&policy, from: 0.05, to: 3.05, down: false) == [.ring, .prepare, .start])
     }
 
     @Test("a second press with no release between takes away what the first showed")
@@ -274,16 +365,17 @@ struct MouseHoldPolicyTests {
             { $0.buttonDown(at: 9, point: .zero, eligible: true) },
             { $0.tick(at: 9, buttonIsDown: false, pointer: CGPoint(x: 400, y: 300)) },
         ]
-        for until in [2.1, 3.1] {
+        for until in [2.1, 2.95] {
             for (index, ending) in endings.enumerated() {
                 var (policy, decisions) = held(until: until)
                 #expect(decisions.filter { $0 == .prepare }.count == 1)
                 let last = ending(&policy)
-                let fine: Set<MouseHoldPolicy.Decision> =
-                    until > 3 && (index == 0 || index == 5) ? [.start] : [.abandon]
-                #expect(fine.contains(last), "ending \(index) after \(until) s gave \(last)")
+                #expect(last == .abandon, "ending \(index) after \(until) s gave \(last)")
             }
         }
+        // Past the threshold, prepare came once and was followed by the start.
+        let (_, decisions) = held(until: 3.1)
+        #expect(decisions == [.ring, .prepare, .start])
     }
 
     // MARK: - The recording, hands free
@@ -330,9 +422,8 @@ struct MouseHoldPolicyTests {
         var policy = MouseHoldPolicy()
         #expect(policy.middleDown(at: 0, doubleClick: doubleClick) == .ignore)
         _ = policy.buttonDown(at: 0.1, point: here, eligible: true)
-        _ = tick(&policy, from: 0.15, to: 3.2)
-        #expect(policy.buttonUp(at: 3.25) == .start)
-        #expect(policy.middleDown(at: 3.3, doubleClick: doubleClick) == .ignore)
+        #expect(tick(&policy, from: 0.15, to: 3.2).last == .start)
+        #expect(policy.middleDown(at: 3.25, doubleClick: doubleClick) == .ignore)
         #expect(policy.isRecording)
     }
 

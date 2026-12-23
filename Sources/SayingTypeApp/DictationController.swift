@@ -718,7 +718,6 @@ final class DictationController {
                     self?.ring.show(at: point, heldFor: held, of: lasting)
                 },
                 onPrepare: { [weak self] in self?.prepareRecording() },
-                onArm: { [weak self] in self?.mouseHeldLongEnough() },
                 onStart: { [weak self] in self?.beginByMouse() ?? false },
                 onAbandon: { [weak self] in self?.mouseGaveUp() },
                 onEnd: { [weak self] in self?.endRecording() }
@@ -743,26 +742,14 @@ final class DictationController {
         return !NSApp.windows.contains { $0.isVisible && $0.frame.contains(point) }
     }
 
-    /// The mouse has been held still long enough: letting go will begin.
+    /// The mouse has been held still long enough, and the button may still be down: the
+    /// recording begins now, and letting go later changes nothing.
     ///
-    /// The sound is the one that says "now", because letting go is the moment. When the
-    /// microphone is listening by then, as it usually is, none follows it; see `listen`.
-    /// Only while a recording can begin. Not while the last sentence is still being
-    /// recognised, either: it may be done by the release, and it may not, and then
-    /// letting go says 還在辨識上一句 after a sound that said "now".
-    private func mouseHeldLongEnough() {
-        ring.arm()
-        guard state == .ready else { return }
-        guard settings.playsStartCue else { return }
-        cue.play()
-        cueIsQuietUntil = ProcessInfo.processInfo.systemUptime + Self.cueGap
-    }
-
-    /// Two sounds closer together than this are heard as one sounding over the other.
-    private static let cueGap: TimeInterval = 0.5
-    /// Until when the sound that says "now" is not played again.
-    private var cueIsQuietUntil: TimeInterval = 0
-
+    /// The ring goes as the indicator appears. The sound is the key's, played by `listen`
+    /// when the microphone listens, which is at once when it was opened a second ago, as
+    /// it usually is. When a recording cannot begin, while the model loads or the last
+    /// sentence is still being recognised, the ring goes, the indicator says why, no sound
+    /// plays, and the monitor gives that press up.
     private func beginByMouse() -> Bool {
         ring.hide()
         return beginRecording(byMouse: true)
@@ -875,8 +862,9 @@ final class DictationController {
         return take
     }
 
-    /// - Parameter byMouse: whether it was begun by letting go of a mouse button held
-    ///   still, and so goes on with nothing held until the mouse, a key or Escape ends it.
+    /// - Parameter byMouse: whether it was begun by a mouse button held still past the
+    ///   threshold, and so goes on with nothing held until the mouse, a key or Escape
+    ///   ends it.
     @discardableResult
     private func beginRecording(byMouse: Bool = false) -> Bool {
         guard state == .ready else {
@@ -931,7 +919,7 @@ final class DictationController {
         case nil:
             indicator.show(opening: "麥克風啟動中…", previewing: showsLivePreview && canPreview)
         case .success:
-            listen(atRelease: byMouse)
+            listen()
         case .failure(let error):
             refuseRecording(error)
         }
@@ -1011,19 +999,13 @@ final class DictationController {
     ///
     /// A sound, because whoever is dictating is looking at what they are writing and not
     /// at the indicator. It is asked for after listening has begun and not before: see
-    /// `CueSound` for why nothing waits for it to pass.
-    ///
-    /// - Parameter atRelease: whether it listens in the moment a mouse button held still
-    ///   was let go of. The sound was played when the hold was long enough, and letting go
-    ///   is the moment, so a second one would only sound on top of the first. When the
-    ///   microphone was still opening, it is owed, and played when it listens, unless
-    ///   that is so soon after the first that the two would run together.
-    private func listen(atRelease: Bool = false) {
+    /// `CueSound` for why nothing waits for it to pass. A recording begun with the mouse
+    /// has this one sound too, at the threshold when the microphone is already listening.
+    private func listen() {
         guard state == .recording, !isListening else { return }
         // The room while the key, or the button, was being held down.
         recorder.discardCaptured()
-        let now = ProcessInfo.processInfo.systemUptime
-        if settings.playsStartCue, !atRelease, now >= cueIsQuietUntil { cue.play() }
+        if settings.playsStartCue { cue.play() }
         isListening = true
         recordingStartedAt = ProcessInfo.processInfo.systemUptime
         startLimit()

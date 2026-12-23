@@ -1,14 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// The ring that fills by the pointer while the mouse button is held still, and says when
-/// letting go will begin a recording.
+/// The ring that fills by the pointer while the mouse button is held still, until the
+/// recording begins.
 ///
-/// It is the whole of what a person sees of the gesture until the recording begins, so it
-/// says two things and no more: how much longer to hold, and that it is enough. It fills as
-/// a clock of the whole hold, so it appears already a quarter full: what is left of the
-/// ring is what is left to hold. Full, it turns red with a microphone in it, the colour of
-/// the bars that listen.
+/// It is the whole of what a person sees of the gesture until then, so it says one thing:
+/// how much longer to hold. It fills as a clock of the whole hold, so it appears already a
+/// quarter full: what is left of the ring is what is left to hold. Full, it goes, and the
+/// indicator appears; the recording has begun with the button still down (2026-12-22). It
+/// used to turn red with a microphone in it and wait for the release.
 ///
 /// It stands up and to the right of the pointer, clear of the arrow and of what was
 /// pressed, and on the other side where the screen ends. It takes no clicks and no focus,
@@ -16,7 +16,6 @@ import SwiftUI
 struct RingView: View {
     /// How much of the hold has passed, 0 to 1.
     let progress: Double
-    let isArmed: Bool
 
     static let diameter: CGFloat = 30
     static let stroke: CGFloat = 4
@@ -31,17 +30,12 @@ struct RingView: View {
                 .stroke(Color.secondary.opacity(0.3), lineWidth: Self.stroke)
             Circle()
                 .inset(by: Self.stroke / 2 + 2)
-                .trim(from: 0, to: isArmed ? 1 : min(1, max(0, progress)))
+                .trim(from: 0, to: min(1, max(0, progress)))
                 .stroke(
-                    isArmed ? Color(nsColor: .systemRed) : Color.primary.opacity(0.75),
+                    Color.primary.opacity(0.75),
                     style: StrokeStyle(lineWidth: Self.stroke, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
-            if isArmed {
-                Image(systemName: "mic.fill")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(Color(nsColor: .systemRed))
-            }
         }
         .frame(width: Self.diameter, height: Self.diameter)
         .padding(PointerRing.margin)
@@ -52,12 +46,10 @@ struct RingView: View {
 struct RingClock: View {
     let began: Date
     let lasting: TimeInterval
-    let isArmed: Bool
 
     var body: some View {
-        TimelineView(.animation(paused: isArmed)) { context in
-            RingView(
-                progress: context.date.timeIntervalSince(began) / lasting, isArmed: isArmed)
+        TimelineView(.animation) { context in
+            RingView(progress: context.date.timeIntervalSince(began) / lasting)
         }
     }
 }
@@ -78,7 +70,7 @@ package final class PointerRing {
 
     private var panel: Panel?
     private var hosting: NSHostingView<RingClock>?
-    private var clock = RingClock(began: .now, lasting: 1, isArmed: false)
+    private var clock = RingClock(began: .now, lasting: 1)
 
     package init() {}
 
@@ -95,21 +87,13 @@ package final class PointerRing {
     package func show(at pointer: NSPoint, heldFor held: TimeInterval, of lasting: TimeInterval) {
         if panel == nil { build() }
         guard let panel, let hosting else { return }
-        clock = RingClock(
-            began: Date(timeIntervalSinceNow: -held), lasting: lasting, isArmed: false)
+        clock = RingClock(began: Date(timeIntervalSinceNow: -held), lasting: lasting)
         hosting.rootView = clock
         let screen =
             NSScreen.screens.first { $0.frame.contains(pointer) } ?? NSScreen.main
         let bounds = screen?.frame ?? NSRect(origin: .zero, size: CGSize(width: 1e4, height: 1e4))
         panel.setFrame(Self.frame(beside: pointer, within: bounds), display: true)
         panel.orderFrontRegardless()
-    }
-
-    /// The hold is long enough.
-    package func arm() {
-        guard isVisible else { return }
-        clock = RingClock(began: clock.began, lasting: clock.lasting, isArmed: true)
-        hosting?.rootView = clock
     }
 
     package func hide() {
@@ -144,7 +128,7 @@ package final class PointerRing {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        // The release has to reach what was pressed, not this.
+        // The press, its drags and its release have to reach what was pressed, not this.
         panel.ignoresMouseEvents = true
         panel.animationBehavior = .none
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]

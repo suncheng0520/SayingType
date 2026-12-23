@@ -198,16 +198,20 @@ Holding right Option alone would be nicer than a chord, and Carbon cannot regist
 a `CGEventTap`, which needs Input Monitoring and can be disabled by the system under load,
 so it is a second mechanism rather than a replacement.
 
-**17b. Dictating with the mouse, hands free** `area:app` **done, not yet tried by hand**
+**17b. Dictating with the mouse, hands free** `area:app` **done**
 Asked for on 2026-12-22: begin and end with the hand already on the mouse, and hold
 nothing while speaking. The left button held still for 3 s (2 to 5) begins a recording
-that goes on by itself; a ring by the pointer from 0.8 s, a sound at the threshold. Any
-movement gives the press up for the rest of it, so a drag that pauses never begins one.
+that goes on by itself; a ring by the pointer from 0.8 s, and at the threshold the
+recording begins with the button still down (since the evening of 2026-12-22; it used to
+wait for the release). Any movement before then gives the press up for the rest of it, so
+a drag that pauses never begins one; a move after it is the application's drag, and the
+recording goes on.
 Two clicks of the middle button, or a click on the indicator, end it and type it; Escape
 discards it; clicks elsewhere do neither. The middle button is withheld from the
 applications for the length of the recording by an active tap that fails open. A
-setting, off until switched on. `MouseHoldPolicy`, 25 tests; the taps have none. Nobody
-has pressed a button with it yet; what to try is in section 49.
+setting, off until switched on. `MouseHoldPolicy`, 31 tests; the taps have none. The
+person tried the first version on 2026-12-22 and said it works; beginning at the
+threshold has not been tried, and what to try is in section 49.
 
 **18. Audio capture** `area:app` **done**
 `AVAudioEngine` tap, resampled to 16 kHz mono float. The conversion is in `AudioResampler`,
