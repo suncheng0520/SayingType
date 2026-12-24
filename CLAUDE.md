@@ -351,9 +351,11 @@ Built and covered by tests:
   two clicks of the middle button, all typed, and no line that the gate let the button
   through. **What the application under the pointer did with those clicks the log
   cannot see**, and no drag has been reported on. That was with the release beginning
-  it: **beginning at the threshold has not been tried by hand**, nor what a drag after
-  the start does in an application, nor whether Command-Z there brings back what was
-  typed over. The test runner cannot make either
+  it. Beginning at the threshold they tried that evening and the next morning and said
+  it works: six such recordings in the log, listening within 25 ms, four typed and two
+  short ones with nothing heard. **What a drag after the start does in an application,
+  and whether Command-Z there brings back what was typed over, nobody has reported.**
+  The test runner cannot make either
   tap and nothing here presses a button; `docs/measurements.md` section 49
 - Sentences kept on disk, and counted (2026-12-22, backlog 13k, at the user's word;
   built in another session and reviewed in this one). The user asked whether the

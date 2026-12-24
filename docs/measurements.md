@@ -3734,6 +3734,21 @@ in the application, and whether Command-Z there brings back the selection; and w
 insertion does when the recording is ended by the middle button while the left is still
 held down.
 
+### A first use of the threshold start, 2026-12-23
+
+The person tried it that evening and the next morning and said it works. The log has six
+recordings begun at the threshold, each `the mouse was held still long enough` followed
+in the same second by `a recording was begun with the mouse`, listening between 0 and
+25 ms later. Four were spoken into and typed, one ended by two clicks of the middle
+button and three on the indicator. The last two were 1.7 s and 3.7 s long, ended on the
+indicator with nothing heard: a person trying whether it begins and ending it at once
+would look like that, and so would a release that ended the recording when the indicator
+appeared under the pointer, which the code says cannot happen. The log cannot tell the
+two apart, so they were asked, and said they had ended both themselves. No line says
+the gate let the middle button through.
+Still not reported: what a drag after the start does in an application, and whether
+Command-Z there brings back what was typed over.
+
 ## 50. Keeping what was dictated, and counting it
 
 2026-12-22, at the user's word. They do not want to build the dictionary by noticing each
