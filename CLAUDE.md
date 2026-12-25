@@ -499,8 +499,11 @@ in another session and reviewed in this one). The user said its shape on 2026-12
 app that is the place of control, and a keyboard inside it that is switched on in the
 system's keyboard settings. `iOS/` holds an Xcode project with two targets and no code of
 its own; its sources are the folders `iOS/App` and `iOS/Keyboard`, and everything else is
-this package. **Nothing of it has run on a phone**: it builds for one, signed by nobody,
-and its screens were photographed in a simulator.
+this package. **It is on a phone and nobody has opened it there** (2026-12-25): signed
+with the user's free account from the command line and installed, and waiting for the
+person to trust the developer on the phone. Its screens were photographed in a simulator.
+A free account's build stops opening after seven days, this one on 2027-01-01, and is
+built and installed again.
 
 - The app: one button, a tap to begin and a tap to end, `AppleSpeechEngine` unchanged with
   `zh-TW`, and `Pipeline` in Correct mode with the shipped dictionary and rules. What a
@@ -525,16 +528,26 @@ and its screens were photographed in a simulator.
   says it may not. What the keyboard becomes depends on the answer.
 - `AudioResampler` moved to a target of its own, `SayingTypeAudio`, because
   `SayingTypePlatform` imports AppKit. Nothing in it changed.
-- **The bundle identifier is not decided and nothing is signed.** A person's Apple team
-  and identifier go in `iOS/Config/Local.xcconfig`, which git ignores, and never in a
-  commit. The main directory stays on `main`; the branch is checked out in a worktree
-  beside it.
+- **The user's bundle identifier and Apple team are in `iOS/Config/Local.xcconfig`, which
+  git ignores, and in no file git keeps** (chosen 2026-12-25). The placeholder
+  `dev.sayingtype.SayingType` stays in every tracked file, and the log's subsystem is
+  that fixed string whatever the identifier. **Never choose a team in the project's
+  Signing pane**: that writes it into the project file. A signed build's output names
+  the team and the identifier on nearly every line, so none of it is quoted in a doc, a
+  commit or a message. The user agreed to the certificate, this phone and this
+  identifier; anything that registers something new with Apple is asked of them first.
+  The main directory stays on `main`; the branch is checked out in a worktree beside it.
 
-Unknown until it is on a phone: whether `zh-TW` is recognised on the device, whether a
-keyboard may record, and whether a free account gives the app and the keyboard a shared
-folder. The system's own question about speech recognition says the sound is sent to
-Apple, above our line that says it is not; the engine refuses when the device cannot do
-it alone. `iOS/README.md`, `docs/measurements.md` section 51.
+Unknown until somebody has used it on the phone: whether `zh-TW` is recognised on the
+device, whether a keyboard may record, whether the app and the keyboard see the same
+folder (the signing grants both the group under a free account; that much is known), and
+what the recogniser answers when the phone is locked in the middle of a sentence: if it
+is `emptyResult`, `Absence` never tries again and needs one more case. **The phone's log
+cannot be collected from the Mac without root** (backlog P12), so a fault there is found
+by what the person reads from the screen. The system's own question about speech
+recognition says the sound is sent to Apple, above our line that says it is not; the
+engine refuses when the device cannot do it alone. `iOS/README.md`,
+`docs/measurements.md` section 51.
 
 Not built: Polish mode.
 

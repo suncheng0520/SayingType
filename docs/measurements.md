@@ -3908,7 +3908,8 @@ button that listens as the Mac's key does, and no logo yet.
 
 **Nothing in this section ran on a phone.** The phone was not here. What follows is what
 compiling and a simulator can say, and the questions they cannot answer are listed as
-questions.
+questions. The one part written later is "Signed and installed", at the end: the build
+is on a phone since 17:52 on 2026-12-25, and nobody has opened it there yet.
 
 ### What was built
 
@@ -4044,7 +4045,9 @@ happen either.
    and reports the last step reached, the system's error code, the number of samples and
    the loudest. It keeps no sound. **A microphone that opens and hears only zeros has not
    been given to us either**, so only a peak over 0.001 is called hearing.
-3. Whether the shared folder exists when signed with a free account.
+3. Whether the shared folder exists when signed with a free account. The signing gives
+   it, as "Signed and installed" says; whether the app and the keyboard then see the same
+   folder on the phone is still the question.
 
 ### What is not known
 
@@ -4061,7 +4064,54 @@ happen either.
   attempt on return succeeds. Locking the phone mid-sentence is the way to see.
 - Whether the file left for the keyboard can be read by it under the protection asked
   for, in every state a keyboard is shown in.
-- Whether signing by a free account can be done from the command line at all.
+
+### Signed and installed
+
+2026-12-25, between 17:39 and 17:55. The user chose a bundle identifier and agreed that
+Xcode make a development certificate in their keychain and register the phone and the
+identifier with their free account, done by command. The identifier and the team are in
+`iOS/Config/Local.xcconfig`, which git ignores, and nowhere else.
+
+- **Xcode knew the account and not its team.** With the account signed in, its
+  preferences had no team, the keychain no identity, and there was no profile. The user
+  was asked to click the account once under Settings, Accounts, and, if no certificate
+  came of that, to add one there under Manage Certificates. They said the step was done
+  and not which of the two it took. Afterwards the preferences had one team, a personal
+  one, and the keychain a development certificate made at 17:39. **Which of the two made
+  the certificate is not known.** Nothing here could have done either for them.
+- **A free account signs from the command line.** `xcodebuild` for the phone, Release,
+  with `-allowProvisioningUpdates -allowProvisioningDeviceRegistration`, registered the
+  phone and both identifiers, fetched two profiles and signed. Its log runs from
+  17:51:57 to 17:52:22, twenty-five seconds, and it only linked and signed: the unsigned
+  Release build before it had compiled everything. Whether the keychain asked the user
+  for anything in that time was not seen. It was not known that this works without
+  Xcode's window.
+- `codesign --verify --strict` passes on the app and on the keyboard inside it. **Both
+  are signed with the group, and both profiles grant it.** The profiles are for the one
+  phone and end on 2027-01-01, seven days on.
+- `devicectl device install app` put it on the phone, where it is listed as 0.1 (1).
+  Asked to open it from the Mac, the phone refused: `FBSOpenApplicationErrorDomain`
+  error 3, the profile not yet trusted by the person. That is the step under 設定 →
+  一般 → VPN 與裝置管理, and theirs.
+- **The new identity was not counted valid before the build and is after it, and what
+  changed that was not seen.** The certificate is issued by Apple's G3 intermediate. At
+  17:51:16, forty seconds before the build, the two keychains searched held one
+  intermediate of Apple's between them, the one that ended in 2023, in the system's
+  keychain, and `security find-identity -v` listed only the Mac's own self-signed
+  identity, though `security verify-cert -p codeSign` passed on the new certificate. At
+  17:55 the login keychain holds the G3 intermediate and the G6 one, and both identities
+  are listed valid. Nothing here added a certificate. Whether `xcodebuild` or Xcode put
+  them there, and whether before the signing or after it, was not observed: the Mac's
+  log for those minutes names neither. So it is not known that an identity the keychain
+  calls not valid can sign. If a build on another machine stops at CodeSign over trust,
+  the intermediate is the first thing to look for.
+- **The phone's log cannot be collected without root**: `log collect --device-udid`
+  answers `Must be root to collect logs from attached device`. The subsystem is the
+  fixed `dev.sayingtype.SayingType` whatever the bundle identifier is, so the predicate
+  the Mac uses still finds the lines once something can read them. Backlog P12.
+
+Not known: everything above under "What only a phone answers" and "What is not known",
+all of it. The app has not been opened on the phone.
 
 ### Tests
 

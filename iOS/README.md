@@ -67,20 +67,43 @@ The output is enormous; pipe it through `grep -E "error|BUILD"`.
 
 ## Putting it on a phone
 
-**Not done yet, and not to be done without the person whose account it is.** A free Apple
-account registers the bundle identifier the first time something is signed with it, and
-does not give it back for a while. The identifier is not decided; `dev.sayingtype.SayingType`
-is a placeholder, as on the Mac.
+**Not to be done without the person whose account it is.** A free Apple account registers
+the bundle identifier the first time something is signed with it, and does not give it
+back for a while. The user chose theirs on 2026-12-25 and it is on this machine only, in
+`Config/Local.xcconfig`; `dev.sayingtype.SayingType` stays the placeholder in every file
+git keeps, as on the Mac.
 
-When it is decided:
+Done once, on 2026-12-25, for one phone, from the command line and with a free account;
+`docs/measurements.md` section 51 has what happened.
 
-1. Copy `Config/Local.example.xcconfig` to `Config/Local.xcconfig`, which git ignores,
+1. In Xcode, Settings, Accounts: sign in, and click the account once. Until then Xcode
+   has not asked Apple which team the account has, and nothing can be signed. If the
+   keychain has no Apple Development certificate after that, Manage Certificates on the
+   same page, the plus, Apple Development. **Do not choose a team in the project's
+   Signing pane**: that writes it into the project file, which git keeps.
+2. Copy `Config/Local.example.xcconfig` to `Config/Local.xcconfig`, which git ignores,
    and put the team and the identifier in it. **The team identifier belongs to a person
    and never goes in the repository.**
-2. Build with `-destination 'platform=iOS,name=…' -allowProvisioningUpdates`, or open the
-   project in Xcode and press Run. Xcode makes the certificate and registers the phone.
-3. On the phone, the first time: 設定 → 一般 → VPN 與裝置管理, and trust the developer.
-4. A free account's build stops opening after seven days and has to be installed again.
+3. With the phone connected by cable and unlocked:
+
+   ```bash
+   xcrun devicectl list devices          # the phone's identifier
+   xcodebuild -project iOS/SayingType.xcodeproj -scheme SayingType -configuration Release \
+     -destination 'id=…' -derivedDataPath .build/xcode-ios \
+     -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
+   xcrun devicectl device install app --device … \
+     .build/xcode-ios/Build/Products/Release-iphoneos/SayingType.app
+   ```
+
+   The build registers the phone and the identifiers and fetches the two profiles. The
+   keychain may ask for the Mac's password the first time something is signed.
+4. On the phone, the first time: 設定 → 一般 → VPN 與裝置管理, and trust the developer.
+   Until then the app is there and will not open.
+5. A free account's build stops opening after seven days and has to be built and
+   installed again.
+
+**The build's output names the team and the identifier on nearly every line.** Keep it
+out of anything that is shared.
 
 Then, in the app, the keyboard symbol at the top right has the steps for switching the
 keyboard on and a field to try it in.

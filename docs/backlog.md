@@ -579,10 +579,12 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   the built-in recogniser and the shared pipeline; a keyboard that types the sentence the
   app left and tries whether it may listen. Builds for a device, signed by nobody; its
   screens were photographed in a simulator. 2026-12-25.
-- [ ] **P2. On a phone.** Needs the user: a bundle identifier, which a free account
-  registers and does not give back for a while, and their word for Xcode to make a
-  certificate and register the phone. Then the three answers: `zh-TW` on the device, the
-  keyboard and the microphone, the shared folder under a free account.
+- [ ] **P2. On a phone.** The user chose a bundle identifier and gave their word for the
+  certificate and the phone on 2026-12-25, and the build was signed with their free
+  account from the command line and installed that day. It expires on 2027-01-01. Still
+  to come, by their hand: the three answers, `zh-TW` on the device, the keyboard and the
+  microphone, the shared folder under a free account; and what the recogniser answers
+  when the phone is locked in the middle of a sentence.
 - [ ] **P3. The keyboard's real shape**, once P2 says whether it may listen. If it may
   not: how the journey to the app and back is made short.
 - [ ] **P4. Before the system's question about speech recognition, say what it will say.**
@@ -597,6 +599,9 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   longer loses one: time is asked for, and a failure after an absence is tried again
   from memory. An app ended while away still loses it. Keeping the sound on disk until
   the engine has answered would mend that, and is a thing to ask the user before doing.
+- [ ] **P12. Read the phone's log without a password.** `log collect` from a connected
+  phone needs root. Until there is another way, a fault on the phone is found by what
+  the person reads out from the screen.
 - [ ] **P5. Settings**: the profile, the limit, the two rules that wait to be asked for.
 - [ ] **P6. One's own dictionary and rules on the phone.** The pipeline already reads the
   folders; nothing puts a file in them.
