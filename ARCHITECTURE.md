@@ -18,10 +18,12 @@ and unit-tested.
 
 ## Status
 
-The SwiftPM package's targets are `SayingTypeCore`, `SayingTypePlatform`, three engines
-(`WhisperKitEngine`, `Qwen3ASREngine`, `AppleSpeechEngine`), `SayingTypeCommands`,
-`SayingTypeCLI`, `SayingTypeInterface`, `SayingTypeApp`, and a test target each for the
-core, the platform layer, the interface, the Qwen3-ASR engine and the built-in engine.
+The SwiftPM package's targets are `SayingTypeCore`, `SayingTypeAudio`,
+`SayingTypePlatform`, three engines (`WhisperKitEngine`, `Qwen3ASREngine`,
+`AppleSpeechEngine`), `SayingTypeCommands`, `SayingTypeCLI`, `SayingTypeInterface`,
+`SayingTypeApp`, `SayingTypePhone`, and a test target each for the core, the platform
+layer, the interface, the Qwen3-ASR engine, the built-in engine and the phone's
+decisions. The phone app itself is an Xcode project in `iOS/`, on the `ios` branch.
 
 Built and covered by tests: `AnnotatedText`, the segment-based text representation, with
 layer authority enforced at the point of edit; `ScriptNormalizer`, `DictionaryResolver`,
@@ -746,7 +748,13 @@ AppleSpeechEngine   SayingTypeCore + Speech. The system's recogniser, on-device 
 SayingTypeCommands  SayingTypeCore + SayingTypePlatform + the engines + ArgumentParser.
                     Every command, as a library.
 SayingTypeCLI        SayingTypeCommands. The `sayingtype` entry point and nothing else.
-SayingTypePlatform   SayingTypeCore + AppKit, AVFoundation, Core Audio. Recording, keys, insertion.
+SayingTypeAudio      AVFoundation. Resampling to the 16 kHz mono an engine takes. Apart
+                    from the platform layer so that a phone, which has no AppKit, has it.
+SayingTypePlatform   SayingTypeCore + SayingTypeAudio + AppKit, AVFoundation, Core Audio.
+                    Recording, keys, insertion.
+SayingTypePhone      Foundation. What a tap on the phone means, which opening of the
+                    microphone is live, the sentence left for the keyboard. The one
+                    target a keyboard extension links.
 SayingTypeInterface  SayingTypeCore + SayingTypePlatform + SwiftUI. What is on screen.
 SayingTypeApp        All of the above. The menu, and the controller that joins them.
                     Started with `--command` it is no app: it runs one of the three
@@ -775,6 +783,62 @@ with the Runtime Library Exception, and swift-numerics, which mlx-swift brings, 
 Apache-2.0 with the same exception. A sixth thing is bundled that is data and not a
 package: OpenCC's phrase table, Apache-2.0, unmodified, with its licence beside it.
 `THIRD-PARTY-NOTICES.md` records them all.
+
+## The phone: an app, and a keyboard inside it
+
+Begun on 2026-12-25, on the `ios` branch, in `iOS/`. A first test build; nothing of it has
+run on a phone. `docs/measurements.md` section 51 has what was checked and what was not.
+
+On a Mac one program hears, corrects and writes at another program's cursor. iOS lets
+only a keyboard write there, and gives a keyboard little memory and, by Apple's
+documentation, no microphone. So the work is divided in two, and the division is the
+user's: **the app is the place of control, and the keyboard is what types.**
+
+```
+the app        microphone → AppleSpeechEngine → Pipeline (SayingTypeCore) → the screen
+                                                     │  「交給鍵盤」, asked for each time
+                                                     ▼
+                                        one file in the folder both can read
+                                                     │
+the keyboard                         takes it once → the cursor of whatever app is in front
+```
+
+What carries over from the Mac unchanged is everything the hard rule keeps in
+`SayingTypeCore`: script conversion, the dictionary, the rules, the phrase table, and the
+engine protocol. `AppleSpeechEngine` compiled for a phone as it was. The shipped
+`dictionary/` and `rules/` go into the app as folders, as `Scripts/make-app.sh` puts them
+in the Mac's bundle.
+
+What does not carry over is the platform layer, all of it: keys, Core Audio devices,
+Accessibility, panels. The phone has a recorder of its own over `AVAudioEngine`, and its
+decisions are values in `SayingTypePhone`, tested on a Mac.
+
+- **A tap begins and a tap ends** (`PhoneDictation`). A thumb held on glass for a
+  paragraph is worse than a key held, and the Mac's own hands-free recording had already
+  shown that a recording which goes on with nothing held is wanted. Nothing but the
+  person throws away what was said: the limit, a telephone call and the app leaving the
+  screen all end a recording and recognise what was heard.
+- **Every opening of the microphone has a number** (`MicrophoneOpenings`), because the
+  system's question, the first time, is answered whenever the person likes.
+- **The keyboard holds nothing of the pipeline.** No dictionary, no rules, no engine. It
+  links `SayingTypePhone` and the system's frameworks, and is 328 KB.
+- **The keyboard reads nothing of what is typed around it** and has no network code,
+  with Full Access or without. Full Access is asked for because without it a keyboard
+  shares no folder with its app.
+- **One sentence crosses, when asked, once** (`HandoffStore`). Writing dictated text to
+  disk is something a person asks for, on the Mac by a setting and here by a button
+  pressed for that sentence. The file is its owner's alone, is removed by the keyboard
+  that reads it, and is removed unread after ten minutes by whichever program looks.
+
+**What the keyboard becomes is not decided, because it depends on a fact not yet known:
+whether a keyboard may listen.** `MicrophoneProbe` tries and reports. If it may, the
+keyboard dictates and the handoff is a fallback. If it may not, the keyboard sends the
+person to the app to speak and types what comes back, and how that journey is made short
+is the design question after this one.
+
+The Xcode project is the one exception to "do not add a `.xcodeproj`". It has two targets
+and no code: its sources are two folders it reads from disk, and everything else is the
+package one folder up. The team that signs a build is in a file git ignores.
 
 ## The macOS app layer: a skeleton, and a constraint set
 
@@ -863,7 +927,8 @@ Platform code belongs in the app target, behind protocols the core can fake in t
 ## Toolchain
 
 Xcode 27 is the active developer directory, with Swift 6.4. The build is SwiftPM only and
-must stay that way; do not add a `.xcodeproj` or `.xcworkspace`.
+must stay that way; do not add a `.xcodeproj` or `.xcworkspace`. The one exception is the
+phone app's, in `iOS/`, which the user allowed on 2026-12-24 for that folder only.
 
 No environment needs setting. That was not true until 2026-12-16. The machine this was
 developed on had only the Command Line Tools, and that install shipped stale Swift 5.10
@@ -911,3 +976,11 @@ that its code does not say: that forcing the language makes the model write over
 and that the model's own `language None` is the usable signal. A Swift port of the same
 model exists in another project. Its manifest was read, to see what depending on it would
 bring, and its source was left unread, so that there was nothing to blend.
+
+Typeless was named by the user on 2026-12-24 as the shape the phone app should have: an
+app that is the place of control, with a keyboard a person switches on in the system's
+settings. **Nothing of it has been looked at**: not the app, its screens or its code.
+What was taken is that sentence of the user's, and the phone section above is built from
+it and from Apple's documentation. If it is studied later, for how it gets from the
+keyboard to a microphone and back, what is learned goes here; its name, icon and look are
+not to be imitated.

@@ -3895,3 +3895,141 @@ fraction of a second. `UsageReportTests`, nine.
 on, deleting whatever the setting, and restoring only while it is on. One for the wording
 of the setting, and the first-launch and relaunch tests carry it. The drawing
 `settings-4-history` was looked at.
+
+## 51. The phone: a first build, and what a simulator can say
+
+2026-12-25, at the user's word, on the `ios` branch. They asked for an iPhone app on
+2026-12-18 as a later goal, and on 2026-12-24 said what shape: one app that is the place
+of control, and a keyboard that comes with it and is switched on in the system's keyboard
+settings, in this repository in a folder of its own. They pointed at a product of that
+shape; nothing of it was looked at, and what was taken is the shape as they said it.
+Their answers before that: Full Access is wanted, a free developer account first, a
+button that listens as the Mac's key does, and no logo yet.
+
+**Nothing in this section ran on a phone.** The phone was not here. What follows is what
+compiling and a simulator can say, and the questions they cannot answer are listed as
+questions.
+
+### What was built
+
+- `iOS/`, an Xcode project with two targets and no code of its own: the app, and a
+  keyboard extension inside it. It is the one `.xcodeproj` in the repository, because an
+  app with an extension cannot be made by SwiftPM alone. Its sources are two folders read
+  from disk as they are, so adding a file changes no project file.
+- The app: one button, tapped to begin and tapped to end, the built-in recogniser
+  (`AppleSpeechEngine`, unchanged, with `zh-TW`), and `Pipeline` in Correct mode with the
+  writing profile and the shipped dictionary and rules, copied into the app as folders.
+  The sentence is shown with what the engine wrote under it when the two differ, and has
+  two buttons: 複製 and 交給鍵盤.
+- The keyboard: 貼上剛才那句, which types the sentence the app left; 試鍵盤錄音, the
+  experiment below; and a space, a delete and a return. It has no letters.
+- In the package, so that a Mac tests them: `PhoneDictation`, what a tap and the
+  microphone's answers do; `MicrophoneOpenings`, which opening of the microphone is the
+  live one; `HandoffStore`, the sentence left for the keyboard.
+- The package's manifest names iOS 17 beside macOS 14. `SayingTypeCore` and
+  `AppleSpeechEngine` compiled for iOS with no change to either.
+
+**One change on the Mac's side.** `AudioResampler` moved from `SayingTypePlatform`, which
+imports AppKit and cannot be built for a phone, to a target of its own, `SayingTypeAudio`,
+with nothing in it changed. `DeviceRun` and `MicrophoneRun` import it. The Mac's tests
+pass as they did.
+
+### What was checked
+
+| | |
+|---|---|
+| Simulator, debug | builds |
+| Device (arm64), debug and release, signed by nobody | builds |
+| The app, release, for a device | 4.4 MB, of which the keyboard is 328 KB |
+| What the keyboard links | Foundation, AVFAudio, SwiftUI, UIKit |
+| Networking symbols in either binary (`URLSession`, `CFNetwork`, `nw_`) | none |
+| Tests | 714 in 76 suites, from 685 in 73 |
+
+**The pipeline on the phone writes what the Mac's writes.** Given 我昨天读奥德赛跟鼠疫，
+重复看了两次。 as if the engine had written it, the simulator's screen showed 我昨天讀
+《奧德賽》和《鼠疫》，重複看了兩次。 That is conversion, both titles from the dictionary,
+the conjunction rule between two books, and 重複 where ICU alone writes 重復, so the
+phrase table was found in the app's bundle.
+
+**The app and the keyboard found the same folder, in the simulator.** The app left that
+sentence; the keyboard, a separate process, came up saying 有一句等著. Nothing is signed
+in a simulator, so this says the two programs agree on where to look and nothing about a
+free account.
+
+Photographs taken and looked at, in light and dark: the main screen with a sentence, the
+page about the keyboard, and the keyboard itself over the field to try it in. A simulator
+booted from the command line has no window, and nothing was pressed in anybody's
+session. `iOS/README.md` has the commands.
+
+The log, read back from the simulator, had four lines, each `a sentence was left for the
+keyboard`, and no word of the sentence.
+
+### Faults found before any phone
+
+Reading the code again before asking a person to install it found three.
+
+1. **A recording given up before the microphone answered left it listening.** The first
+   time, the system asks whether the app may listen and the person answers when they
+   like. A second tap meanwhile closed a microphone that was not open yet, and the
+   opening arrived afterwards with nobody asking for it. The first mend, closing whatever
+   was open when a late answer came, was wrong the other way: it closed the recording
+   begun after it, and the screen would have said it was listening to nothing. Every
+   opening has a number now, and one given up is never opened and closes nothing later
+   than itself (`MicrophoneOpenings`, nine tests for the orders they can arrive in).
+2. **A phone locks itself after half a minute untouched**, and a person speaking does not
+   touch the glass. The app leaving the screen ends the recording, so a dictation would
+   have ended at thirty seconds. The lock is held off while listening and only then.
+3. **Headphones put on or taken off stop the audio engine**, and the clock would have
+   gone on counting over a microphone nobody was reading. The recording ends there now
+   with what was heard, where the Mac goes on with the new device.
+
+None of the three was seen to happen. They were found by reading, and only the first has
+tests.
+
+### Two things the simulator showed that nobody had asked
+
+- **The system's question about speech recognition says the sound is sent to Apple.** Its
+  words are the system's: 此 App 的語音資料會傳送給 Apple 來處理你的要求. Ours come under
+  them and say the opposite, that it happens on the phone only, which is true of what the
+  engine asks for: it refuses to recognise when the device cannot do it by itself. A
+  person reading the first paragraph has no reason to believe the second. Whether to say
+  so before the question is put is not decided.
+- **The system draws its own dictation microphone under a custom keyboard**, at the
+  bottom right, in this simulator. That is Apple's dictation and not ours; whether a
+  phone shows it too was not seen.
+
+### What only a phone answers
+
+1. Whether `zh-TW` is recognised on the device. If not, the app says the phone can only
+   do it by sending the sound away, and stops there.
+2. Whether a keyboard may listen. `MicrophoneProbe` asks permission, sets the session's
+   category, activates it, finds an input, starts an engine and listens for two seconds,
+   and reports the last step reached, the system's error code, the number of samples and
+   the loudest. It keeps no sound. **A microphone that opens and hears only zeros has not
+   been given to us either**, so only a peak over 0.001 is called hearing.
+3. Whether the shared folder exists when signed with a free account.
+
+### What is not known
+
+- Everything that needs a thumb: the button, the system's two questions, the level, the
+  clock, the limit at two minutes, a telephone call in the middle.
+- How long the microphone takes to answer. The log has `listening N ms after the tap`.
+- Whether the touch that says "now" reaches the hand; it is asked for after the
+  microphone is listening, and the session is told to allow it.
+- How the built-in recogniser does on this voice through a phone's microphone. On the Mac
+  it is the least accurate of the three, 21.5% of characters wrong; section 43.
+- How much memory the keyboard takes. It holds no dictionary, no rules and no engine.
+- Whether signing by a free account can be done from the command line at all.
+
+### Tests
+
+714 in 76 suites, from 685 in 73. `PhoneDictationTests`, ten: a whole recording from tap
+to tap, an engine that is not ready, a second tap before the microphone answers, the
+answer to an opening that was given up, a microphone that will not open, an answer that
+comes twice, the limit, an interruption while listening and while opening, a tap while
+the last sentence is being recognised, and an engine's answer when nothing was.
+`HandoffStoreTests`, ten: what is left is what is taken, to the last digit of its date;
+taken once; looking leaves it there; a second sentence takes the place of the first; one
+that waited too long; one dated in the future; nothing left for empty text; a missing
+folder and a file that is no sentence; the permissions; and a program built without the
+group. `MicrophoneOpeningsTests`, nine. Every sentence in them is invented.

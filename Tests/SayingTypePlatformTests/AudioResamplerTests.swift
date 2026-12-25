@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import SayingTypeAudio
 import Testing
 
 @testable import SayingTypePlatform

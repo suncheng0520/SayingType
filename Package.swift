@@ -5,9 +5,14 @@ import PackageDescription
 // rather than being derived from the path.
 let package = Package(
     name: "SayingType",
-    platforms: [.macOS(.v14)],
+    // iOS is for the phone app in `iOS/`, which is an Xcode project of its own and links
+    // only the libraries that have no AppKit in them.
+    platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
         .library(name: "SayingTypeCore", targets: ["SayingTypeCore"]),
+        .library(name: "AppleSpeechEngine", targets: ["AppleSpeechEngine"]),
+        .library(name: "SayingTypePhone", targets: ["SayingTypePhone"]),
+        .library(name: "SayingTypeAudio", targets: ["SayingTypeAudio"]),
         .library(name: "WhisperKitEngine", targets: ["WhisperKitEngine"]),
         .library(name: "Qwen3ASREngine", targets: ["Qwen3ASREngine"]),
         .executable(name: "sayingtype", targets: ["SayingTypeCLI"]),
@@ -42,6 +47,11 @@ let package = Package(
             name: "AppleSpeechEngine",
             dependencies: ["SayingTypeCore"]
         ),
+        // What the phone app and its keyboard decide, as values: what a tap on the one
+        // button means, and the one sentence handed from the app to the keyboard. Foundation
+        // only and no dependency, because the keyboard links it and a keyboard is given
+        // very little memory. The app itself is the Xcode project in `iOS/`.
+        .target(name: "SayingTypePhone"),
         // The only target allowed to import WhisperKit.
         .target(
             name: "WhisperKitEngine",
@@ -81,9 +91,16 @@ let package = Package(
         // Microphone, hotkey, permissions and cursor insertion. Separate from the app so
         // that the platform pieces can be exercised from the CLI, where they are far easier
         // to test than through a menu bar.
+        // Turning what a microphone gives into the 16 kHz mono an engine takes. On its own
+        // because it is the one piece of audio code with nothing of the Mac in it, so the
+        // phone app records through the same converter, and the same tests hold it.
+        .target(
+            name: "SayingTypeAudio",
+            linkerSettings: [.linkedFramework("AVFoundation")]
+        ),
         .target(
             name: "SayingTypePlatform",
-            dependencies: ["SayingTypeCore"],
+            dependencies: ["SayingTypeCore", "SayingTypeAudio"],
             linkerSettings: [
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("AppKit"),
@@ -117,7 +134,7 @@ let package = Package(
         ),
         .testTarget(
             name: "SayingTypePlatformTests",
-            dependencies: ["SayingTypePlatform"]
+            dependencies: ["SayingTypePlatform", "SayingTypeAudio"]
         ),
         // What is done with the pieces the system's recogniser reports. The recogniser
         // itself is never asked anything here: it answers an application and nobody else.
@@ -130,6 +147,10 @@ let package = Package(
         .testTarget(
             name: "Qwen3ASREngineTests",
             dependencies: ["Qwen3ASREngine", "SayingTypeCore"]
+        ),
+        .testTarget(
+            name: "SayingTypePhoneTests",
+            dependencies: ["SayingTypePhone"]
         ),
         .testTarget(
             name: "SayingTypeCoreTests",

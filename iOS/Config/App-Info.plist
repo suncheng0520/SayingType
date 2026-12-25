@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>SayingType</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>SayingType 用麥克風聽你說的話，在這支手機上變成文字。聲音不會離開手機，也不會存下來。</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>SayingType 用手機內建的語音辨識把你說的話變成文字，只在這支手機上進行，不會送到任何伺服器。</string>
+	<key>SayingTypeAppGroup</key>
+	<string>$(APP_GROUP)</string>
+</dict>
+</plist>

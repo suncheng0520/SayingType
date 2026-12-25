@@ -103,7 +103,10 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 685 tests in 73 suites pass. Five run only where the Qwen3-ASR model is installed, and
+- An iPhone app is begun in `iOS/`: an app that listens and corrects, and a keyboard that
+  types what it hands over. It compiles and has been looked at in a simulator. It has not
+  been on a phone. `iOS/README.md`.
+- 714 tests in 76 suites pass. Five run only where the Qwen3-ASR model is installed, and
   fifteen that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.

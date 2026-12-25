@@ -1,0 +1,143 @@
+# SayingType on a phone
+
+A first test build, begun on 2026-12-25 on the `ios` branch. **Nothing here has run on a
+phone.** It compiles for one, and its screens were looked at in a simulator. What is and
+is not known is in `docs/measurements.md`, section 51.
+
+## What it is
+
+One app, and a keyboard inside it.
+
+- **The app** is where things are heard and decided: one button that listens, the phone's
+  own recogniser, and the same correction pipeline as the Mac, with the same dictionary
+  and rules, from `SayingTypeCore`. The sentence is shown, can be copied, and can be
+  handed to the keyboard.
+- **The keyboard** is how text reaches another app's cursor, because a keyboard is the
+  only thing iOS lets put it there. A person switches it on in the system's settings. It
+  types the sentence the app left for it, and in this build it tries whether it may
+  listen by itself and says what the system answered.
+
+Nothing leaves the phone. The recogniser is used only when it can work on the device, the
+keyboard has no network code in it, and the log has what happened and never a word.
+Nothing dictated is written to disk except the one sentence a person hands to the
+keyboard by pressing the button that says so: one file, read once by the keyboard and
+removed, and removed unread after ten minutes.
+
+## What this build is for
+
+Three questions that only a phone answers:
+
+1. Does the phone recognise Mandarin as spoken in Taiwan (`zh-TW`) on the device? If it
+   can only do so by sending the sound to Apple, the app says so and does not.
+2. May a keyboard listen? Apple's documentation says a custom keyboard has no microphone.
+   試鍵盤錄音 tries, one step at a time, and reports the step that stopped it and the
+   system's error code.
+3. Do the app and its keyboard share a folder when signed with a free Apple account? They
+   do in the simulator, where nothing is signed.
+
+What the keyboard becomes depends on the second answer. If it may listen, it dictates. If
+not, it sends the person to the app to speak and types what comes back.
+
+## Building
+
+The Xcode project is here because an app with an extension cannot be made by SwiftPM
+alone. It is the one `.xcodeproj` in the repository, and it holds no code: the sources
+are the folders `App/` and `Keyboard/`, read from disk as they are, and everything else
+comes from the package one folder up.
+
+```bash
+# for a simulator
+xcodebuild -project iOS/SayingType.xcodeproj -scheme SayingType \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -derivedDataPath .build/xcode-ios build
+
+# for a phone, to see that it compiles, signed by nobody
+xcodebuild -project iOS/SayingType.xcodeproj -scheme SayingType \
+  -destination 'generic/platform=iOS' \
+  -derivedDataPath .build/xcode-ios CODE_SIGNING_ALLOWED=NO build
+```
+
+The output is enormous; pipe it through `grep -E "error|BUILD"`.
+
+## Putting it on a phone
+
+**Not done yet, and not to be done without the person whose account it is.** A free Apple
+account registers the bundle identifier the first time something is signed with it, and
+does not give it back for a while. The identifier is not decided; `dev.sayingtype.SayingType`
+is a placeholder, as on the Mac.
+
+When it is decided:
+
+1. Copy `Config/Local.example.xcconfig` to `Config/Local.xcconfig`, which git ignores,
+   and put the team and the identifier in it. **The team identifier belongs to a person
+   and never goes in the repository.**
+2. Build with `-destination 'platform=iOS,name=…' -allowProvisioningUpdates`, or open the
+   project in Xcode and press Run. Xcode makes the certificate and registers the phone.
+3. On the phone, the first time: 設定 → 一般 → VPN 與裝置管理, and trust the developer.
+4. A free account's build stops opening after seven days and has to be installed again.
+
+Then, in the app, the keyboard symbol at the top right has the steps for switching the
+keyboard on and a field to try it in.
+
+## Looking at it without a phone
+
+The simulator has no recogniser to hear with, and nobody to answer the system's
+questions, so a debug build takes launch arguments (`App/Demo.swift`):
+
+```bash
+xcrun simctl boot "iPhone 17"
+xcrun simctl install booted .build/xcode-ios/Build/Products/Debug-iphonesimulator/SayingType.app
+xcrun simctl launch booted dev.sayingtype.SayingType \
+  -SayingTypeDemoText "我昨天读奥德赛跟鼠疫，重复看了两次。"      # a sentence, as if heard
+#  -SayingTypeDemoScreen keyboard     the page about the keyboard
+#  -SayingTypeDemoScreen typing       that page, with its field taking the keys
+#  -SayingTypeDemoHandoff YES         leave the sentence for the keyboard
+xcrun simctl io booted screenshot /tmp/phone.png
+```
+
+A simulator booted this way has no window, and nothing is pressed in anybody's session.
+To have the keyboard come up in it, with nobody to add it in the settings:
+
+```bash
+xcrun simctl spawn booted defaults write -g AppleKeyboards -array \
+  "dev.sayingtype.SayingType.keyboard" "en_US@sw=QWERTY;hw=Automatic"
+xcrun simctl shutdown booted && xcrun simctl boot "iPhone 17"
+```
+
+**Look at the photographs after any change to a screen**, as on the Mac.
+
+## What is where
+
+```
+App/                       the app
+  SayingTypePhoneApp.swift   the entry point
+  DictationModel.swift       joins the button to the microphone, the engine and the pipeline
+  DictationScreen.swift      the one screen
+  KeyboardSteps.swift        how to switch the keyboard on, and a field to try it in
+  PhoneRecorder.swift        the microphone, as 16 kHz mono
+  Demo.swift                 launch arguments for photographs, debug builds only
+Keyboard/                  the keyboard extension
+  KeyboardViewController.swift   the one thing that reaches the text field
+  KeyboardModel.swift            what the keys do
+  KeyboardView.swift             how it is drawn
+  MicrophoneProbe.swift          whether a keyboard may listen
+Config/                    build settings, Info.plists, entitlements
+SayingType.xcodeproj/      two targets and no code
+```
+
+What a tap means (`PhoneDictation`), which opening of the microphone is the live one
+(`MicrophoneOpenings`) and the sentence left for the keyboard (`HandoffStore`) are in the
+package, in `Sources/SayingTypePhone/`, so that they are tested on a Mac by
+`./Scripts/test.sh` with no phone. The keyboard links that target and nothing else of the
+package: a keyboard is given little memory, and holds no dictionary, no rules and no
+engine.
+
+## What it does not do
+
+- No Qwen3-ASR. Whether a phone has the memory for it is a later question; the built-in
+  recogniser is the one on the Mac that measured least accurate.
+- No settings, no dictionary of one's own on the phone, no teaching a word, no history
+  kept past the app being closed.
+- No letters on the keyboard. The person's own keyboard is one press of the globe away.
+- No icon. The logo is not decided.
+- The words that explain Full Access are a first draft.

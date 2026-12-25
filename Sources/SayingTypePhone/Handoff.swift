@@ -1,0 +1,137 @@
+import Foundation
+
+/// One sentence on its way from the phone app to its keyboard.
+///
+/// On a phone the app that hears and the keyboard that types are two programs. They share
+/// no memory, and the one thing they both can open is a folder the system gives the pair
+/// of them. So the sentence waits there, in one small file, for the keyboard to take.
+public struct Handoff: Codable, Equatable, Sendable {
+    public var id: UUID
+    /// When the app left it.
+    public var date: Date
+    public var text: String
+
+    public init(id: UUID = UUID(), date: Date, text: String) {
+        self.id = id
+        self.date = date
+        self.text = text
+    }
+}
+
+/// The one sentence that is waiting for the keyboard, in a folder the app and the keyboard
+/// share.
+///
+/// **This writes dictated text to disk, which nothing else here does unasked**, so it is
+/// held to the least that carries a sentence across: one sentence and never a list, each
+/// one replacing the one before; taken once, and gone from the disk the moment it is
+/// taken; and thrown away unread when it has waited longer than `longestWait`, by
+/// whichever of the two programs looks next. The file is its owner's alone. It is not the
+/// history, and nothing reads it to count or to show.
+///
+/// A value with no state of its own: the folder is the state, because two programs use it.
+/// Every function is safe to call from either, in any order; a file that is missing,
+/// half-written or not a sentence reads as nothing waiting.
+public struct HandoffStore: Sendable {
+
+    public static let fileName = "handoff.json"
+    /// How long a sentence waits to be taken. Long enough to switch to another app, find
+    /// the place and bring the keyboard up; short enough that what was said this morning
+    /// is not typed this afternoon by a slip of the thumb.
+    public static let longestWait: TimeInterval = 600
+
+    public let directory: URL
+
+    public init(directory: URL) {
+        self.directory = directory
+    }
+
+    public var file: URL { directory.appendingPathComponent(Self.fileName) }
+
+    /// Leaves a sentence for the keyboard, in place of whatever was waiting.
+    ///
+    /// Text that is empty or only spaces is not a sentence: nothing is left, and what was
+    /// waiting stays.
+    @discardableResult
+    public func leave(_ text: String, at date: Date = Date()) throws -> Handoff? {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let handoff = Handoff(date: date, text: text)
+        let manager = FileManager.default
+        if !manager.fileExists(atPath: directory.path) {
+            try manager.createDirectory(
+                at: directory, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+        }
+        // Whole or not at all, so the keyboard never reads half a sentence.
+        try Self.encoder.encode(handoff).write(to: file, options: .atomic)
+        try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        return handoff
+    }
+
+    /// What is waiting, left where it is. A sentence that has waited too long, or a file
+    /// that is not one, is removed and nothing is returned.
+    public func waiting(at date: Date = Date()) -> Handoff? {
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        guard let handoff = try? Self.decoder.decode(Handoff.self, from: data),
+            Self.isFresh(handoff, at: date)
+        else {
+            clear()
+            return nil
+        }
+        return handoff
+    }
+
+    /// Takes the sentence: it is returned and removed, so that it is typed once.
+    public func take(at date: Date = Date()) -> Handoff? {
+        guard let handoff = waiting(at: date) else { return nil }
+        clear()
+        return handoff
+    }
+
+    /// Removes whatever is waiting.
+    public func clear() {
+        try? FileManager.default.removeItem(at: file)
+    }
+
+    /// A sentence dated in the future is not fresh either: a clock that was wrong is no
+    /// reason to keep one for longer than was meant.
+    static func isFresh(_ handoff: Handoff, at date: Date) -> Bool {
+        let waited = date.timeIntervalSince(handoff.date)
+        return waited >= -1 && waited <= longestWait
+    }
+
+    // Dates as the system keeps them, to the last digit, as `HistoryStore` does and for
+    // the reason found there: a date cut to the second is not the date that was written.
+    private static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .deferredToDate
+        return encoder
+    }()
+
+    private static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .deferredToDate
+        return decoder
+    }()
+}
+
+/// The folder the app and its keyboard share, which the system makes for an app group.
+public enum SharedContainer {
+
+    /// The key in each program's Info.plist that names the group. It is there, and not
+    /// written in code, because the group's name follows the bundle identifier, which is
+    /// set when the app is built.
+    public static let groupKey = "SayingTypeAppGroup"
+
+    public static func group(in bundle: Bundle = .main) -> String? {
+        let name = bundle.object(forInfoDictionaryKey: groupKey) as? String
+        return name.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Nil when the program was built without the group, or the system will not give it:
+    /// a keyboard without Full Access is one such program on some systems.
+    public static func directory(in bundle: Bundle = .main) -> URL? {
+        guard let group = group(in: bundle) else { return nil }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
+            .appendingPathComponent("handoff", isDirectory: true)
+    }
+}

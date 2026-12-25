@@ -1,0 +1,15 @@
+// What both the app and its keyboard are built with.
+//
+// APP_IDENTIFIER is a placeholder, as the Mac app's is. The bundle identifier is not
+// decided, and a free Apple account registers whatever is first signed and cannot take it
+// back for a while, so nothing here is signed until a person has chosen one.
+//
+// Local.xcconfig is each person's own and is not in the repository, which is public: the
+// Apple team that signs the build, and the identifier if it differs. See
+// Local.example.xcconfig.
+
+APP_IDENTIFIER = dev.sayingtype.SayingType
+APP_GROUP = group.$(APP_IDENTIFIER)
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

@@ -2,6 +2,13 @@
 .swiftpm/
 *.xcodeproj
 *.xcworkspace
+# The phone app is the one thing here that an Xcode project builds, in its own folder.
+# The workspace inside it is kept for the file that pins the packages.
+!iOS/SayingType.xcodeproj
+!iOS/SayingType.xcodeproj/project.xcworkspace
+xcuserdata/
+# Each person's own signing team and identifier; see iOS/Config/Local.example.xcconfig.
+iOS/Config/Local.xcconfig
 .DS_Store
 build/
 dist/

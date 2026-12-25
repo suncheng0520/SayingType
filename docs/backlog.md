@@ -565,6 +565,32 @@ gives suggestions somewhere to appear.
 ## Deliberately deferred
 
 Retrieval-augmented dictionary selection, meeting transcription, conversation context, the
-prompter, multi-model routing, and an iPhone app, which the user asked for on 2026-12-18 as
-a later goal. Each has a seam in the design. None is built
+prompter and multi-model routing. Each has a seam in the design. None is built
 until dictation itself is reliable.
+
+---
+
+## The phone
+
+On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its shape on
+2026-12-24. `docs/measurements.md` section 51.
+
+- [x] **P1. A first build that compiles and can be looked at.** The app with one button,
+  the built-in recogniser and the shared pipeline; a keyboard that types the sentence the
+  app left and tries whether it may listen. Builds for a device, signed by nobody; its
+  screens were photographed in a simulator. 2026-12-25.
+- [ ] **P2. On a phone.** Needs the user: a bundle identifier, which a free account
+  registers and does not give back for a while, and their word for Xcode to make a
+  certificate and register the phone. Then the three answers: `zh-TW` on the device, the
+  keyboard and the microphone, the shared folder under a free account.
+- [ ] **P3. The keyboard's real shape**, once P2 says whether it may listen. If it may
+  not: how the journey to the app and back is made short.
+- [ ] **P4. Before the system's question about speech recognition, say what it will say.**
+  Its own words are that the sound is sent to Apple, and ours, under them, say it is not.
+- [ ] **P5. Settings**: the profile, the limit, the two rules that wait to be asked for.
+- [ ] **P6. One's own dictionary and rules on the phone.** The pipeline already reads the
+  folders; nothing puts a file in them.
+- [ ] **P7. Qwen3-ASR on a phone**: whether 2.5 GB of model fits in what an app is given.
+- [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
+  ends there now, with what was heard.
+- [ ] **P9. An icon**, when there is a logo.

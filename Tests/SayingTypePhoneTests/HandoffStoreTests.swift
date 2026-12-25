@@ -1,0 +1,118 @@
+import Foundation
+import Testing
+
+@testable import SayingTypePhone
+
+@Suite("A sentence handed from the phone app to its keyboard")
+struct HandoffStoreTests {
+
+    /// A folder of this test's own, removed when it ends.
+    private final class Scratch {
+        let directory: URL
+        init() {
+            directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("handoff-\(UUID().uuidString)", isDirectory: true)
+        }
+        deinit { try? FileManager.default.removeItem(at: directory) }
+    }
+
+    private let scratch = Scratch()
+    private var store: HandoffStore { HandoffStore(directory: scratch.directory) }
+    // Not a whole second, so that a date cut short would be found out.
+    private let noon = Date(timeIntervalSinceReferenceDate: 800_000_000.1234567)
+
+    @Test("what the app leaves is what the keyboard takes, to the last digit of its date")
+    func roundTrip() throws {
+        let left = try #require(try store.leave("今天下午三點開會。", at: noon))
+        let taken = try #require(store.take(at: noon.addingTimeInterval(5)))
+        #expect(taken == left)
+        #expect(taken.text == "今天下午三點開會。")
+        #expect(taken.date == noon)
+    }
+
+    @Test("a sentence is taken once, and is gone from the disk when it has been")
+    func takenOnce() throws {
+        try store.leave("第一句。", at: noon)
+        #expect(store.take(at: noon) != nil)
+        #expect(!FileManager.default.fileExists(atPath: store.file.path))
+        #expect(store.take(at: noon) == nil)
+        #expect(store.waiting(at: noon) == nil)
+    }
+
+    @Test("looking at what waits leaves it there")
+    func waitingLeavesIt() throws {
+        try store.leave("還在這裡。", at: noon)
+        #expect(store.waiting(at: noon)?.text == "還在這裡。")
+        #expect(store.waiting(at: noon.addingTimeInterval(1))?.text == "還在這裡。")
+        #expect(store.take(at: noon)?.text == "還在這裡。")
+    }
+
+    @Test("a second sentence takes the place of the first: one waits, never a list")
+    func replaces() throws {
+        try store.leave("第一句。", at: noon)
+        try store.leave("第二句。", at: noon.addingTimeInterval(3))
+        let names = try FileManager.default.contentsOfDirectory(atPath: scratch.directory.path)
+        #expect(names == [HandoffStore.fileName])
+        #expect(store.take(at: noon.addingTimeInterval(4))?.text == "第二句。")
+        #expect(store.take(at: noon.addingTimeInterval(4)) == nil)
+    }
+
+    @Test("a sentence that has waited too long is thrown away unread, by whoever looks")
+    func expires() throws {
+        try store.leave("太久了。", at: noon)
+        let last = noon.addingTimeInterval(HandoffStore.longestWait)
+        #expect(store.waiting(at: last) != nil)
+        #expect(store.waiting(at: last.addingTimeInterval(1)) == nil)
+        #expect(!FileManager.default.fileExists(atPath: store.file.path))
+
+        try store.leave("也太久了。", at: noon)
+        #expect(store.take(at: last.addingTimeInterval(60)) == nil)
+        #expect(!FileManager.default.fileExists(atPath: store.file.path))
+    }
+
+    @Test("a sentence dated in the future is not kept for longer than was meant")
+    func futureDate() throws {
+        try store.leave("時鐘不對。", at: noon.addingTimeInterval(3600))
+        #expect(store.waiting(at: noon) == nil)
+        #expect(!FileManager.default.fileExists(atPath: store.file.path))
+    }
+
+    @Test("nothing said leaves nothing, and what was waiting stays")
+    func emptyText() throws {
+        try store.leave("先前那句。", at: noon)
+        #expect(try store.leave("", at: noon) == nil)
+        #expect(try store.leave("  \n", at: noon) == nil)
+        #expect(store.waiting(at: noon)?.text == "先前那句。")
+    }
+
+    @Test("a folder that is not there, and a file that is not a sentence, read as nothing")
+    func missingAndBroken() throws {
+        #expect(store.waiting(at: noon) == nil)
+        #expect(store.take(at: noon) == nil)
+        store.clear()
+
+        try FileManager.default.createDirectory(
+            at: scratch.directory, withIntermediateDirectories: true)
+        try Data("{\"text\": ".utf8).write(to: store.file)
+        #expect(store.waiting(at: noon) == nil)
+        // And it is cleared away, so it is not read again and again.
+        #expect(!FileManager.default.fileExists(atPath: store.file.path))
+    }
+
+    @Test("the file and its folder are their owner's alone")
+    func permissions() throws {
+        try store.leave("只有自己讀得到。", at: noon)
+        let manager = FileManager.default
+        let file = try manager.attributesOfItem(atPath: store.file.path)
+        let folder = try manager.attributesOfItem(atPath: scratch.directory.path)
+        #expect((file[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        #expect((folder[.posixPermissions] as? NSNumber)?.intValue == 0o700)
+    }
+
+    @Test("a program built without the group has no shared folder, and says so with nil")
+    func noGroup() {
+        // The test runner's own bundle names no group.
+        #expect(SharedContainer.group(in: .main) == nil)
+        #expect(SharedContainer.directory(in: .main) == nil)
+    }
+}

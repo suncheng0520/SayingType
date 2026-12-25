@@ -168,11 +168,19 @@ retrofit. None is built until dictation itself is reliable.
   `VADAudioChunker` and `AudioStreamTranscriber`, and the engine protocol takes raw samples
   as well as a file.
 - Prompter, agents, retrieval: nothing, on purpose.
-- An iPhone app, asked for on 2026-12-18 as a later goal: `SayingTypeCore`, which has no
-  AppKit in it and holds the pipeline, `LivePreview` and the engine protocol. Both engines'
-  libraries build for iOS. What does not carry over is insertion at another app's cursor,
-  which iOS allows only to a keyboard extension, and a keyboard extension is given far
-  less memory than either model needs. That is the question to answer first.
+- An iPhone app, asked for on 2026-12-18 as a later goal and begun on 2026-12-25 on the
+  `ios` branch, in `iOS/`, when the user had said its shape: an app that is the place of
+  control and a keyboard inside it. `SayingTypeCore`, which has no AppKit in it, carried
+  over unchanged, and so did the built-in engine. What does not carry over is insertion
+  at another app's cursor, which iOS allows only to a keyboard extension, and a keyboard
+  extension is given far less memory than either model needs and, by Apple's
+  documentation, no microphone. The first build exists to find out, on a phone, whether
+  the keyboard may listen, whether Mandarin is recognised on the device, and whether a
+  free account lets the two share a folder. **It has not been on a phone.** Then, in
+  order: the keyboard's real shape, which depends on the first answer; the settings a
+  person needs; one's own dictionary on the phone; and whether Qwen3-ASR fits in a
+  phone's memory. The bundle identifier, the logo, how it is distributed and the words
+  about Full Access are the user's and not decided. `docs/measurements.md` section 51.
 
 ## Open decisions that need a human
 

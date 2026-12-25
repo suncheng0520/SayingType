@@ -24,13 +24,15 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-22)
+## Status (2026-12-25)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 401 core tests in
 46 suites, 116 platform tests in 9, 77 interface tests in 10, 78 Qwen3-ASR engine tests in
-7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
-are skipped on a machine that does not have it, CI included. Fourteen of the interface tests draw the screens or show the real windows, and
+7, 13 built-in engine tests in 1 and 29 phone tests in 3 pass: 714 in 76 on the `ios`
+branch, where `main` has 685 in 73. Five of the Qwen3-ASR tests run the real model and
+are skipped on a machine that does not have it, CI included, and in a worktree that has not
+run `Scripts/make-fixture-audio.sh`, because the recording they read is not in git. Fourteen of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
 when asked.
 
@@ -492,6 +494,39 @@ and no vocabulary sent (run on 2026-12-19; Whisper mishears two names in it and 
 dictionary puts both right). Case 002, whose input is the literal output of a real
 recognition run, passes too.
 
+The phone app is begun, on the `ios` branch only (2026-12-25, at the user's word; built
+in another session and reviewed in this one). The user said its shape on 2026-12-24: one
+app that is the place of control, and a keyboard inside it that is switched on in the
+system's keyboard settings. `iOS/` holds an Xcode project with two targets and no code of
+its own; its sources are the folders `iOS/App` and `iOS/Keyboard`, and everything else is
+this package. **Nothing of it has run on a phone**: it builds for one, signed by nobody,
+and its screens were photographed in a simulator.
+
+- The app: one button, a tap to begin and a tap to end, `AppleSpeechEngine` unchanged with
+  `zh-TW`, and `Pipeline` in Correct mode with the shipped dictionary and rules. What a
+  tap means, which opening of the microphone is the live one, and the sentence left for
+  the keyboard are values in `SayingTypePhone`, tested on the Mac.
+- The keyboard types the one sentence the app left for it and has no letters. **It holds
+  nothing of the pipeline, reads nothing of what is typed around it and has no network
+  code; keep it so.** It links `SayingTypePhone` and nothing else of the package.
+- **`HandoffStore` writes dictated text to disk, and only when 交給鍵盤 is pressed for
+  that sentence**: one file, taken once, removed unread after ten minutes. It is not a
+  history and must not become one.
+- `試鍵盤錄音` exists to answer whether a keyboard may listen, which Apple's documentation
+  says it may not. What the keyboard becomes depends on the answer.
+- `AudioResampler` moved to a target of its own, `SayingTypeAudio`, because
+  `SayingTypePlatform` imports AppKit. Nothing in it changed.
+- **The bundle identifier is not decided and nothing is signed.** A person's Apple team
+  and identifier go in `iOS/Config/Local.xcconfig`, which git ignores, and never in a
+  commit. The main directory stays on `main`; the branch is checked out in a worktree
+  beside it.
+
+Unknown until it is on a phone: whether `zh-TW` is recognised on the device, whether a
+keyboard may record, and whether a free account gives the app and the keyboard a shared
+folder. The system's own question about speech recognition says the sound is sent to
+Apple, above our line that says it is not; the engine refuses when the device cannot do
+it alone. `iOS/README.md`, `docs/measurements.md` section 51.
+
 Not built: Polish mode.
 
 Untested rather than unbuilt: everything that needs a key press or a focused text field.
@@ -514,7 +549,7 @@ issues needs a remote and the user's go-ahead.
 ## Dev environment (verified 2026-12-16)
 
 - macOS 27.3, arm64. Xcode 27.3 from the App Store is the active developer directory (`xcode-select -p`), with Swift 6.4.4. `swift build`, `swift test`, `swift format` and `xcodebuild` all work with no environment set.
-- The build is SwiftPM-only by choice now rather than by necessity. Do not add `.xcodeproj` or `.xcworkspace` files.
+- The build is SwiftPM-only by choice now rather than by necessity. Do not add `.xcodeproj` or `.xcworkspace` files. The one exception is `iOS/SayingType.xcodeproj`, which the user allowed on 2026-12-24 for the phone app's folder only: an app with an extension cannot be made by SwiftPM alone.
 - **There is no toolchain workaround any more.** Until 2026-12-16 this machine had only the Command Line Tools, whose stale Swift 5.10 `*.private.swiftinterface` files broke SwiftPM, and every `swift` command needed `SWIFTPM_CUSTOM_LIBS_DIR` from `Scripts/env.sh`. That file, `Scripts/bootstrap-toolchain.sh` and the mirror in `~/.local/swiftpm-fix` are deleted. If `Undefined symbols: PackageDescription.Package.__allocating_init(...)` or `no such module 'PackagePlugin'` ever comes back, the active developer directory has returned to the Command Line Tools: check `xcode-select -p` before anything else. `docs/measurements.md` sections 1 and 23 have the history.
 - After Xcode is installed or updated, every developer tool stops until its licence is accepted, `git` included, with `You have not agreed to the Xcode license agreements`. The fix is `sudo xcodebuild -license accept`, which needs the user's password, so ask them.
 - `@State`, `#Preview` and `@Entry` compile. They did not under the Command Line Tools, which ship no `SwiftUIMacros` plugin.
@@ -597,7 +632,11 @@ Sources/
   SayingTypeInterface/        # SwiftUI in AppKit windows: indicator, result, settings,
                               #   history
   SayingTypeApp/               # the menu, and the controller that joins the rest together
+  SayingTypeAudio/            # resampling to 16 kHz mono; no AppKit, so the phone has it
+  SayingTypePhone/            # the phone's decisions as values; Foundation only
+iOS/                          # the phone app: an Xcode project, App/, Keyboard/, Config/
 Tests/
+  SayingTypePhoneTests/       # taps, openings of the microphone, the handed-over sentence
   SayingTypeCoreTests/
   SayingTypePlatformTests/    # the recorder with a scripted device, the key policies,
                               #   what is done with what an app says about its focus
