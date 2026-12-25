@@ -244,10 +244,22 @@ package final class AppSettings {
         }
     }
 
+    /// Whether four or more digits said one by one are written as figures. Off until
+    /// somebody asks: it is a preference, for a person who reads out codes, years and
+    /// telephone numbers to an engine that writes them as Chinese numerals.
+    package var writesDigitsAsFigures: Bool {
+        didSet {
+            guard writesDigitsAsFigures != oldValue else { return }
+            defaults.set(writesDigitsAsFigures, forKey: Key.writesDigitsAsFigures)
+            onChange?(.rules)
+        }
+    }
+
     /// The shipped rules that are off until asked for, and have been asked for here.
     package var enabledRules: [String] {
         (dropsHesitations ? [Rule.hesitationClause] : [])
             + (dropsFinalFullStop ? [Rule.finalFullStop] : [])
+            + (writesDigitsAsFigures ? [Rule.spokenDigits] : [])
     }
 
     private enum Key {
@@ -268,6 +280,7 @@ package final class AppSettings {
         static let mouseHoldSeconds = "mouse.seconds"
         static let dropsHesitations = "rules.hesitations.drop"
         static let dropsFinalFullStop = "rules.fullstop.drop"
+        static let writesDigitsAsFigures = "rules.digits.figures"
     }
 
     /// - Parameters:
@@ -311,6 +324,8 @@ package final class AppSettings {
         dropsHesitations = defaults.object(forKey: Key.dropsHesitations) as? Bool ?? false
         dropsFinalFullStop =
             defaults.object(forKey: Key.dropsFinalFullStop) as? Bool ?? false
+        writesDigitsAsFigures =
+            defaults.object(forKey: Key.writesDigitsAsFigures) as? Bool ?? false
     }
 
     /// Names the microphone to record from, or nil to follow the system's input.

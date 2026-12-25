@@ -180,6 +180,9 @@ struct SettingsView: View {
             Toggle("句尾不加句號", isOn: $settings.dropsFinalFullStop)
                 .disabled(!settings.mode.usesDictionary)
             note(Self.fullStopNote(on: settings.dropsFinalFullStop, mode: settings.mode))
+            Toggle("一串數字寫成阿拉伯數字", isOn: $settings.writesDigitsAsFigures)
+                .disabled(!settings.mode.usesDictionary)
+            note(Self.digitsNote(on: settings.writesDigitsAsFigures, mode: settings.mode))
         } header: {
             Text("辨識")
         } footer: {
@@ -390,6 +393,16 @@ struct SettingsView: View {
                 + "中間的句號、問號和驚嘆號都留著。"
             : "有些引擎每次放開按鍵都會補上句號，一段話分幾次講就成了好幾句。"
                 + "打開後，最後那個句號不會打出來。"
+    }
+
+    /// What the digits switch writes, and what it leaves alone.
+    static func digitsNote(on: Bool, mode: Mode) -> String {
+        guard mode.usesDictionary else { return "「原樣」不套用規則，這個選項不會作用。" }
+        return on
+            ? "連著四個以上、一個一個唸的數字會寫成阿拉伯數字，例如「錯誤碼是二零零三」會打成「錯誤碼是2003」。"
+                + "「二十三」「三百五十」這類數量、不到四個的（一零一），還有字典裡的詞都不動。"
+            : "把數字一個一個唸出來時，有的引擎會寫成國字，例如「二零二六年」。"
+                + "打開後，連著四個以上的會寫成「2026年」。"
     }
 
     private func note(_ text: String, warning: Bool = false) -> some View {

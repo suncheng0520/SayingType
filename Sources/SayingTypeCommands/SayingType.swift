@@ -150,7 +150,8 @@ struct PipelineOptions: ParsableArguments {
         help: """
             Switch on a shipped rule that is off until asked for, by its identifier. May be \
             given more than once. \(Rule.hesitationClause) drops a clause that is only a \
-            hesitation sound; \(Rule.finalFullStop) leaves the full stop off the end.
+            hesitation sound; \(Rule.finalFullStop) leaves the full stop off the end; \
+            \(Rule.spokenDigits) writes four or more digits said one by one as figures.
             """
     )
     var enableRule: [String] = []

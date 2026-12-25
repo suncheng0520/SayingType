@@ -103,7 +103,7 @@ Built and working today:
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
   them and does not drop them into call quality.
-- 685 tests in 73 suites pass. Five run only where the Qwen3-ASR model is installed, and
+- 711 tests in 75 suites pass. Five run only where the Qwen3-ASR model is installed, and
   fifteen that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked.
   Acceptance cases 001 and 002 both pass.
@@ -239,6 +239,24 @@ in the settings. Two of the engines end whatever they are given with a full stop
 thought said in three holds of the key comes out as three sentences. With the rule on,
 the full stop at the very end of each dictation is left off; full stops inside, question
 marks and exclamation marks stay.
+
+And a third, `numbers.spoken-digits`, or 一串數字寫成阿拉伯數字 in the settings. A code,
+a year or a telephone number read out one digit at a time is written by the default
+engine as Chinese numerals, `錯誤碼是二零零三三二九三九六`. With the rule on, four or more
+such digits together are written as figures, `錯誤碼是2003329396`. A quantity is left as
+it was heard (`二十三`, `三百五十`), so are three or fewer (`一零一`) and a decimal
+(`三點一四一五九`), and so is any term in a dictionary: that is how to keep a word the
+rule would otherwise write as figures.
+
+A rule of your own can write each character of what it finds in its own way, which one
+replacement cannot. `translate` stands in place of `replace`:
+
+```yaml
+rules:
+  - id: personal.wide-figures
+    match: { regex: "[０-９]+" }
+    translate: { "０": "0", "１": "1", "２": "2" }   # and so on; a character not listed stays
+```
 
 Only 在 is edited, so the rule works even where 明天 is a dictionary term.
 

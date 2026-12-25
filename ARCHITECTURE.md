@@ -413,6 +413,7 @@ rules:
     description: "..."               # for humans and for the "what changed" view
     match: { literal: "," }          # or { regex: "..." }
     replace: "，"                    # $1 templates available with regex
+    # translate: { "一": "1" }       # in place of replace: each character by its entry
     when:
       left: { script: han }
       right: { script: han }
@@ -434,6 +435,22 @@ a person's own files are read, so a file that lists the rule under `disable:` ha
 last word, and within one file off wins over on. `unlessWholeText` is there for it: an
 utterance that is only that sound is an answer, and dropping it would type nothing.
 
+Two more wait in the same way and for another reason, that each is a preference:
+`punctuation.final-full-stop` leaves the full stop off the end of a dictation, and
+`numbers.spoken-digits` writes four or more digits said one by one as figures.
+
+**`translate` is for what one replacement cannot say.** A code read out digit by digit
+is ten characters, each with a figure of its own; a pattern finds the run and no
+template can write it. A rule with a `translate` has no `replace`: each character of the
+match that has an entry is written as that entry, and the rest stay
+(`RuleEngine.translated`). It is the one thing `numbers.spoken-digits` needed that the
+schema did not have. What decides whether a run is digits said one by one is all in
+that rule's pattern: the whole stretch of numerals is matched or none of it, so a
+stretch with 十百千萬億兆 or 兩 in it or beside it is never divided, and a run across
+點 from a number, or touching a figure already written, is left. A figure one space off
+counts as touching, because the spacing rules that run afterwards put that space there,
+and what a first pass left a second must leave. `docs/measurements.md` section 53.
+
 **An edit is the characters that change, not the characters that matched.** A rule that
 corrects a word only in some company has to match the company: `(明天)在(見)` to
 `$1再$2`. Replacing the whole match would record 明天 and 見 as the rule's work, and
@@ -445,7 +462,9 @@ still judged on the whole match.
 **A rule file is checked when it is loaded.** A pattern that does not compile would throw
 on every sentence. A `$3` the pattern has no group for is replaced with nothing, and `\1`
 is read as the digit 1; neither is an error to the system's regular expressions, and each
-quietly damages text. `RuleLoader.fault` refuses all three and names the rule.
+quietly damages text. `RuleLoader.fault` refuses all three and names the rule. Of a
+`translate` it refuses an empty table, a key that is not one character, which would
+never be met and would do nothing, and a rule that has a `replace` as well.
 
 A profile layers over `default.yaml`. A redefined rule replaces the earlier one in place
 rather than being appended, so adjusting a default rule does not move where it runs in the

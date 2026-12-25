@@ -24,11 +24,11 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-22)
+## Status (2026-12-25)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 401 core tests in
-46 suites, 116 platform tests in 9, 77 interface tests in 10, 78 Qwen3-ASR engine tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 426 core tests in
+48 suites, 116 platform tests in 9, 78 interface tests in 10, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Fourteen of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -138,6 +138,32 @@ Built and covered by tests:
   changed. **It does not touch a full stop at a pause inside one hold**, and whether
   that is the break the user sees has not been answered. Nobody has dictated with it
   on; `docs/measurements.md` section 44
+- Digits said one by one, written as figures (2026-12-25, backlog 18k, at the user's
+  word; built in another session and reviewed in this one). They read out an error
+  code and got ten Chinese numerals, which is what Qwen3-ASR writes every time; Whisper
+  writes figures by itself. `numbers.spoken-digits` writes a run of four or more of
+  零〇一二三四五六七八九 as figures: 二零零三三二九三九六 is 2003329396 and 二零二六年
+  is 2026年. **It ships `enabled: false` because it is a preference**, asked for as the
+  other two are: the setting 一串數字寫成阿拉伯數字
+  (`AppSettings.writesDigitsAsFigures`), `--enable-rule`, or `enable:`. Four is the
+  user's choice over three, so 一零一, 九二一 and 二二八 stay as heard. **The whole
+  stretch of numerals is judged or none of it**: one with 十百千萬億兆 or 兩 in it or
+  touching it is a quantity or a saying (二十三, 一五一十, 三三兩兩, counting to ten)
+  and nothing in it changes. A run across 點 from a number is left (三點一四一五九),
+  and so is one that touches a figure already written or stands one space from it,
+  which is what keeps a second pass from writing what the first left. **Quantities are
+  not its work and were refused on purpose** (二十三 to 23, backlog 18l): that would
+  have to understand 一百多, 萬一 and 十分. A rule was a pattern and one replacement, which
+  cannot give each character a figure of its own, so the schema grew by `translate`, a
+  table from one character to what it is written as, checked by `RuleLoader.fault` and
+  usable from a person's own file. **What it writes that a person may not want, and
+  has no guard**: counting (倒數五四三二一 is 倒數54321), a saying made of digits
+  (七七八八 is 7788; a dictionary term keeps it), a list said without a pause, and a
+  number said in groups if the engine writes the pauses. Each guard would refuse a
+  code that looks the same. Of 25 recordings and 212 everyday sentences it changes
+  none, because none has such a run; where it writes was seen on fifteen sentences in
+  a synthetic voice. Nobody has dictated with it on; `docs/measurements.md` section
+  53, numbered past the two the `ios` branch holds
 - `Pipeline`, script then dictionary then rules, with modes raw/correct/polish
 - `TranscriptionEngine` and `WhisperKitEngine`. The engine itself has no tests, because it
   cannot run without a model; what it decides is in `docs/measurements.md` section 24. Its
@@ -551,6 +577,7 @@ swift run -c release sayingtype words                                        # w
 swift run sayingtype correct --no-user-dictionary --no-user-rules "text"     # shipped files only
 swift run sayingtype correct --enable-rule fillers.hesitation-clause --explain "嗯，text"   # a rule that waits to be asked for
 swift run sayingtype correct --enable-rule punctuation.final-full-stop "text。"             # and the other one
+swift run sayingtype correct --enable-rule numbers.spoken-digits "錯誤碼是二零零三"         # and the third
 swift run sayingtype bench-record                           # record yourself reading sentences
 swift run sayingtype bench --details                        # compare engines on those recordings
 ./Scripts/as-app.sh bench --models apple-speech,qwen3-asr   # the same as the app, which the built-in engine needs
@@ -681,7 +708,7 @@ Resolver semantics:
 
 ### Rule Engine
 
-Rules are YAML data in `rules/`, applied in file order, deterministic, and unit-tested as before/after pairs. A person's own rule files run after them. A rule's edit is only the characters it changes, whatever its pattern matched. Expected rule kinds: punctuation normalization (full-width in Chinese text, half-width in code), CJK/Latin spacing, optional filler removal (built for a clause that is only 嗯 or 哦, off until asked for; 那個 and 就是 cannot be told from words by a rule), number formatting, and conjunction normalization with structural context. A rule with `enabled: false` waits for `enable:` or a setting; a rule that removes text leaves a record of it. Rules may read dictionary spans and their categories. Rules may not modify text inside a dictionary span.
+Rules are YAML data in `rules/`, applied in file order, deterministic, and unit-tested as before/after pairs. A person's own rule files run after them. A rule's edit is only the characters it changes, whatever its pattern matched. Expected rule kinds: punctuation normalization (full-width in Chinese text, half-width in code), CJK/Latin spacing, optional filler removal (built for a clause that is only 嗯 or 哦, off until asked for; 那個 and 就是 cannot be told from words by a rule), number formatting, and conjunction normalization with structural context. A rule says what to write with `replace`, or with `translate`, a table from one character to what it is written as, for what one replacement cannot say. A rule with `enabled: false` waits for `enable:` or a setting; a rule that removes text leaves a record of it. Rules may read dictionary spans and their categories. Rules may not modify text inside a dictionary span.
 
 ### LLM (Polish mode only)
 

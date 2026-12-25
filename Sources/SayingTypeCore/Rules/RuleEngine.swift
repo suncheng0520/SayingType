@@ -87,6 +87,29 @@ public struct RuleEngine: Sendable {
     }
 
     private func candidates(for rule: Rule, in text: String) throws -> [Candidate] {
+        let found = try matches(for: rule, in: text)
+        guard let table = rule.translate, !found.isEmpty else { return found }
+        // What each match becomes is read off its own characters, not off a template.
+        let characters = Array(text)
+        return found.map { candidate in
+            Candidate(
+                offsets: candidate.offsets,
+                replacement: Self.translated(characters[candidate.offsets], by: table))
+        }
+    }
+
+    /// Each character written as the table says, and as it was where the table is silent.
+    static func translated(_ characters: some Sequence<Character>, by table: [String: String])
+        -> String
+    {
+        var written = ""
+        for character in characters {
+            written += table[String(character)] ?? String(character)
+        }
+        return written
+    }
+
+    private func matches(for rule: Rule, in text: String) throws -> [Candidate] {
         if let literal = rule.match.literal, !literal.isEmpty {
             return literalCandidates(literal, replacement: rule.replace, in: text)
         }

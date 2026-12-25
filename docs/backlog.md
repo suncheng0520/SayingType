@@ -293,6 +293,26 @@ none does with the rule, with no other character changed. Built at the person's 
 whether a full stop at the end of a hold is what they meant by a bad break has not been
 answered, and a full stop at a pause inside a hold is not touched. Section 44.
 
+**18k. Digits said one by one** `area:rules` **done as a rule to ask for, not yet dictated with**
+An error code read aloud came out as ten Chinese numerals, which is how Qwen3-ASR writes
+every digit; Whisper writes figures by itself. `numbers.spoken-digits` writes a run of
+four or more of 零〇一二三四五六七八九 as figures, off until asked for as the two rules
+above are: the setting 一串數字寫成阿拉伯數字, `--enable-rule`, or `enable:`. A stretch
+with 十百千萬億兆 or 兩 in it or beside it is left whole, so is a run across 點 from a
+number or touching a figure already written, and a dictionary term is never opened. Four is the person's choice, so that
+一零一 and 二二八 stay. It needed one addition to a rule file, `translate`, a table from
+a character to what it is written as, which a person's own rules may use. The 212
+everyday sentences and the 25 recordings have no such run and are unchanged by it; what
+it writes was seen on fifteen synthesised sentences. **Not settled, and the person has
+not seen them:** counting is written too (倒數54321), so is a saying made only of digits
+(七七八八 as 7788), and a number said in groups with marks between would have only its
+long groups in figures. Section 53.
+
+**18l. Quantities as figures** `area:rules`
+二十三 to 23, 三百五十 to 350. Asked about with 18k and left out: it would have to tell
+一百多, 萬一, 十分 and 一五一十 from numbers, which a pattern cannot. Whisper does it by
+itself. Not planned.
+
 **18i. The audio system took twelve seconds to answer, twice** `area:app`
 `the audio system answered in 12605 ms` and `12125 ms` in the log, both at a launch
 straight after another copy of the app was stopped; 803 ms at the launch between them.

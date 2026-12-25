@@ -2,8 +2,8 @@
 #
 # Every rule here corrects the FORM of what was recognised. None of them changes which words
 # the user chose; that belongs to the dictionary layer or to nothing at all. The one
-# exception is marked, and is off until somebody asks for it. One more is off for another
-# reason: it is a preference, and it is marked too.
+# exception is marked, and is off until somebody asks for it. Two more are off for another
+# reason: each is a preference, and they are marked too.
 #
 # Recognition really does return mixed punctuation widths: a measured run produced
 # "數義,我覺得卡妙對荒謬的處理,跟異鄉人有點不同。" with half-width commas beside a
@@ -119,6 +119,51 @@ rules:
     replace: ""
     when:
       unlessWholeText: "[。\\s]*"
+
+  # OFF UNLESS ASKED FOR, as the rule above is: a preference.
+  #
+  # A code, a year or a telephone number is read out one digit at a time, and an engine
+  # that writes what it hears writes ten Chinese numerals: 錯誤碼是二零零三三二九三九六.
+  # Qwen3-ASR does this every time; Whisper writes figures by itself
+  # (docs/measurements.md section 53). This writes such a run as figures, 2003329396,
+  # each character as its own figure, which is what `translate` is for.
+  #
+  # A run is four or more of 零〇一二三四五六七八九 and nothing else. Four, by the
+  # decision of the person this was built for, so that 一零一, 九二一, 二二八 and
+  # 一二三木頭人 stay as they were heard.
+  #
+  # It is the whole stretch of numerals that is judged. One with 十百千萬億兆 or 兩
+  # anywhere in it, or touching it, is a quantity or a saying and not digits said one by
+  # one: 二十三, 三百五十, 一五一十, 三三兩兩, and 一二三四五六七八九十 too. Nothing in
+  # such a stretch changes. Quantities are not this rule's work and no rule here does
+  # them: that would have to understand 一百多, 萬一 and 十分.
+  #
+  # And a run across 點 from a number is part of that number: 三點一四一五九 would come
+  # out as 三點14159, so it is left. 點 with no number before it is a word like any other.
+  #
+  # A run that touches a figure already written, 1 or １, is left too: A1二零二六 would
+  # come out A12026, the figures running on from the one that was there into a number
+  # nobody said.
+  #
+  # In both of those a figure may stand one space off and count the same. That is for
+  # the spacing rules below, which put a space between A1 and the Chinese after it: a
+  # run left because A1 touched it has A1 a space away when the text is read again, and
+  # would be written then. Whatever is left on a first reading is left on a second.
+  #
+  # A dictionary term is never opened, and a stretch that reaches into one is left whole.
+  # That is also how a person keeps a word this would write as figures: 七七八八, said of
+  # something nearly done, is 7788 to this rule until it is a term in their dictionary.
+  #
+  # It stands after the marks, so that a comma between two runs is still between Chinese
+  # characters when the comma rules look at it, and before the spacing, so that 一二三四A
+  # is set off as 1234A is when an engine wrote the figures. A bare number gets no space.
+  - id: numbers.spoken-digits
+    description: "four or more digits said one by one are written as figures"
+    enabled: false
+    match:
+      regex: "(?<![0-9０-９零〇一二三四五六七八九十百千萬億兆兩])(?<![0-9０-９] )(?<![0-9０-９零〇一二三四五六七八九十百千萬億兆兩] ?點)[零〇一二三四五六七八九]{4,}(?![0-9０-９零〇一二三四五六七八九十百千萬億兆兩])(?! [0-9０-９])(?!點 ?[0-9０-９零〇一二三四五六七八九十百千萬億兆兩])"
+    translate:
+      { "零": "0", "〇": "0", "一": "1", "二": "2", "三": "3", "四": "4", "五": "5", "六": "6", "七": "7", "八": "8", "九": "9" }
 
   # English inside Chinese is set off by a space on each side. The engines do not agree
   # about this: one writes "我在 university 上課" and the other "我在university上課", and

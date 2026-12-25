@@ -48,6 +48,8 @@ struct AppSettingsTests {
         #expect(!fresh.dropsHesitations)
         // And the full stop at the end is a preference nobody has stated yet.
         #expect(!fresh.dropsFinalFullStop)
+        // And so is how a run of digits is written.
+        #expect(!fresh.writesDigitsAsFigures)
         #expect(fresh.enabledRules.isEmpty)
         #expect(fresh.indicatorTransparency == AppSettings.usualTransparency)
         #expect(fresh.indicatorPlace == nil)
@@ -74,6 +76,7 @@ struct AppSettingsTests {
         before.opensMicrophoneEarly = false
         before.dropsHesitations = true
         before.dropsFinalFullStop = true
+        before.writesDigitsAsFigures = true
         before.indicatorTransparency = 0.55
         before.recordingMinutes = 5
         before.startsByMouse = true
@@ -94,7 +97,10 @@ struct AppSettingsTests {
         #expect(!after.opensMicrophoneEarly)
         #expect(after.dropsHesitations)
         #expect(after.dropsFinalFullStop)
-        #expect(after.enabledRules == [Rule.hesitationClause, Rule.finalFullStop])
+        #expect(after.writesDigitsAsFigures)
+        #expect(
+            after.enabledRules
+                == [Rule.hesitationClause, Rule.finalFullStop, Rule.spokenDigits])
         #expect(after.indicatorTransparency == 0.55)
         #expect(after.recordingMinutes == 5)
         #expect(after.startsByMouse)
@@ -286,6 +292,31 @@ struct AppSettingsTests {
         changing.dropsFinalFullStop = false
         #expect(changing.enabledRules == [Rule.hesitationClause])
         #expect(heard == [.rules, .rules, .rules])
+
+        changing.writesDigitsAsFigures = true
+        changing.writesDigitsAsFigures = true
+        #expect(changing.enabledRules == [Rule.hesitationClause, Rule.spokenDigits])
+        #expect(heard == [.rules, .rules, .rules, .rules])
+    }
+
+    @Test("the digits switch says what it leaves alone, and that it does nothing in Raw")
+    func digitsNote() {
+        let off = SettingsView.digitsNote(on: false, mode: .correct)
+        let on = SettingsView.digitsNote(on: true, mode: .correct)
+        #expect(off != on)
+        // What it writes, by an example, in both.
+        #expect(off.contains("2026"))
+        #expect(on.contains("2003"))
+        // And what it does not: quantities, short runs, a person's own terms.
+        #expect(on.contains("二十三"))
+        #expect(on.contains("一零一"))
+        // By the word the rest of the window uses for it.
+        #expect(on.contains("字典"))
+        #expect(!on.contains("詞典"))
+        #expect(SettingsView.digitsNote(on: true, mode: .raw).contains("原樣"))
+        #expect(
+            SettingsView.digitsNote(on: true, mode: .raw)
+                == SettingsView.digitsNote(on: false, mode: .raw))
     }
 
     @Test("the full stop switch says what it leaves alone, and that it does nothing in Raw")

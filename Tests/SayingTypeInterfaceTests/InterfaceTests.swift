@@ -842,9 +842,19 @@ struct SnapshotTests {
                 settings: settings, status: status, devices: [display, headphones],
                 systemInput: headphones, microphone: .granted, accessibility: .granted,
                 isLive: false),
-            named: "settings-4-history", dark: false, height: 1780)
+            named: "settings-4-history", dark: false, height: 1880)
         settings.keepsHistory = false
         status.keptHistory = .none
+
+        // The digits switch on, which says what it writes and what it leaves alone.
+        settings.writesDigitsAsFigures = true
+        _ = try draw(
+            SettingsView(
+                settings: settings, status: status, devices: [display, headphones],
+                systemInput: headphones, microphone: .granted, accessibility: .granted,
+                isLive: false),
+            named: "settings-5-digits", dark: false, height: 1500)
+        settings.writesDigitsAsFigures = false
 
         // Everything that can be wrong at once: the chosen microphone unplugged, a
         // permission missing, the model still loading, the key not yet watchable, and a

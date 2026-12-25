@@ -66,11 +66,23 @@ public enum RuleLoader {
     /// have is replaced with nothing, so the rule deletes the text it was meant to keep.
     /// And `\1`, which is how most other tools write a reference, is read here as the
     /// digit 1.
+    ///
+    /// A `translate` has its own: a key of two characters is never met in a text read one
+    /// character at a time, so the rule would do nothing and say nothing.
     public static func fault(in rule: Rule) -> String? {
         if let whole = rule.when?.unlessWholeText,
             (try? NSRegularExpression(pattern: whole)) == nil
         {
             return "its unlessWholeText is not a regular expression that can be read: \(whole)"
+        }
+        if let table = rule.translate {
+            if !rule.replace.isEmpty {
+                return "it has both a replace and a translate; a rule says one or the other"
+            }
+            if table.isEmpty { return "its translate is empty" }
+            if let key = table.keys.sorted().first(where: { $0.count != 1 }) {
+                return "its translate has the key \"\(key)\"; each key is one character"
+            }
         }
         let literal = rule.match.literal ?? ""
         guard literal.isEmpty else { return nil }
@@ -80,6 +92,8 @@ public enum RuleLoader {
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             return "its pattern is not a regular expression that can be read: \(pattern)"
         }
+        // The rest is about the template, which a rule with a `translate` does not have.
+        guard rule.translate == nil else { return nil }
         let template = Array(rule.replace)
         var index = 0
         while index < template.count {

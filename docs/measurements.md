@@ -3895,3 +3895,197 @@ fraction of a second. `UsageReportTests`, nine.
 on, deleting whatever the setting, and restoring only while it is on. One for the wording
 of the setting, and the first-launch and relaunch tests carry it. The drawing
 `settings-4-history` was looked at.
+
+## 53. Digits said one by one, written as figures
+
+2026-12-25, at the user's word. This is section 53 and not 51 because 51 and 52 are
+taken on the `ios` branch, by the phone's first build and by what a keyboard is allowed
+to do; numbered otherwise the two would collide when that branch is merged.
+
+They read an error code aloud and got ten Chinese numerals, 二零零三三二九三九六, and
+asked whether a run of digits could be written as figures. They were shown a table of
+what would change and what would not, agreed to it, and set the shortest run at four.
+Quantities, 二十三 to 23, they were told are not part of it.
+
+### What the engines write
+
+Fifteen invented sentences, each said once by the system's voice (`say -v Meijia`),
+through each engine with nothing sent to it and nothing done afterwards but script
+conversion. One voice and it is not a person's, so this says which way each engine
+leans and not how often:
+
+| | sentences with a figure in what was written |
+|---|---|
+| Qwen3-ASR | 0 of 15 |
+| Whisper large-v3-turbo | 13 of 15 |
+
+Qwen3-ASR wrote every digit as a Chinese numeral, in one unbroken run, including a
+telephone number said in three groups. Whisper wrote figures by itself, and quantities
+too: 23個, 12月31日, 3.14159. The two it left were 星期一二三四五 and 三三兩兩. So the
+rule is for the default engine, and has next to nothing to do after Whisper. The
+built-in recogniser was not run.
+
+One thing Qwen3-ASR did that matters to the rule: a list said without a pause,
+星期一二三四五, it wrote with a mark between each, 星期一、二、三、四、五, which is no
+run at all.
+
+### The rule
+
+`numbers.spoken-digits` in `rules/default.yaml`, with `enabled: false`: 二零二六 is not
+wrong, and which is wanted is a preference. It is switched on as the other two are
+(sections 40 and 44): the setting 一串數字寫成阿拉伯數字, `--enable-rule
+numbers.spoken-digits`, or `enable:` in a rule file of one's own, whose `disable:`
+still has the last word.
+
+| heard | typed |
+|---|---|
+| 錯誤碼是二零零三三二九三九六 | 錯誤碼是2003329396 |
+| 二零二六年 | 2026年 |
+| 零九一二三四五六七八 | 0912345678 |
+| 二〇二六年 | 2026年 |
+| 二零二六年十二月二十五日 | 2026年十二月二十五日 |
+| 一零一, 九二一, 二二八, 一二三木頭人 | as heard |
+| 二十三, 三百五十, 一五一十, 三三兩兩 | as heard |
+| 一二三四五六七八九十 | as heard |
+| 圓周率是三點一四一五九 | as heard |
+| 型號是一二三四A | 型號是 1234A |
+
+**A run is four or more of 零〇一二三四五六七八九 and nothing else, and it is the whole
+stretch of numerals that is judged.** One with 十百千萬億兆 or 兩 anywhere in it, or
+touching it, is a quantity or a saying, and nothing in it changes: counting to ten is
+not nine digits and a ten.
+
+**A run across 點 from a number is left**, which is the one case the design did not
+settle: 三點一四一五九 would have come out 三點14159. It stops a change and makes none.
+點 with nothing numeral before it is a word like any other, so 重點二零二六年 is
+重點2026年. The cost is a sentence such as 第三點二零二六年, where 點 is a word and a
+numeral happens to stand before it: left as heard.
+
+**A run that touches a figure already written is left**, half-width or full-width, on
+either side. The review found it: A1二零二六 came out A12026, the figures written
+running on from the one that was there into a number nobody said. Like the one for 點
+it stops a change and makes none. A letter beside a run is no figure: A二零二六B is
+A2026B.
+
+**In both of those guards a figure one space off counts as beside the run**, and that
+is for a second reading and not for the first. Mending the fault above showed another
+that had been there since the guard for 點 was written. The spacing rules run after
+this one and put a space between a word with a letter in it and the Chinese after it:
+A1二零二六 is left by this rule and comes out A1 二零二六, and read again the run has
+a space before it and not a figure, so the second pass wrote A1 2026. The same with
+A3點一四一五, 二零二六1A and 一二三四點5A, four of six such strings tried. Whatever
+is left on a first reading is now left on a second. A test makes four thousand strings
+out of runs, short runs, 十, 兩, 點, figures of both widths, letters, spaces and marks,
+and holds that a second pass of all the rules changes none of them; the same over three
+hundred thousand from another start, run once, found none either.
+
+A dictionary term is never opened, and a stretch that reaches into one is left whole:
+the engine refuses the edit, as it does any rule's.
+
+It stands after the punctuation rules and before the spacing rules. After, so that a
+half-width comma between two runs is still between Chinese characters when the comma
+rules look: 一九九九,二零二六. is 1999，2026。 Before, so that the spacing rules see
+figures: 一二三四A is set off as 1234A is when an engine wrote the figures itself, and
+a bare number gets no space, which is how one is left today.
+
+### What it takes in the rule file
+
+A rule was a pattern and one replacement, and no template can give each character of a
+match a figure of its own. `translate` is the addition: in place of `replace`, a table
+from one character to what it is written as, and a character with no entry stays. The
+schema only grew. `RuleEngine.change` still takes away what the match and what is
+written share at either end, so a rule that matches 第１２３號 to write the figures
+half-width records only the figures as its work. `RuleLoader.fault` refuses a rule with
+both a `replace` and a `translate`, an empty table, and a key that is not one
+character, which would never be met in a text read a character at a time and would do
+nothing without a word. Usable from a person's own rule file, and tested from one.
+
+In the history window the change is listed, 二零零三三二九三九六 to 2003329396, and
+not counted with the marks: it is how something a person said is written, and they
+should see it.
+
+### Measured
+
+| what | sentences | changed by the rule |
+|---|---|---|
+| `Tests/Fixtures/script/everyday-sentences.txt`, through the whole pipeline | 212 | 0 |
+| the 25 recordings through Qwen3-ASR, with this person's dictionary and rules | 25 | 0 |
+| the fifteen synthesised sentences as Qwen3-ASR wrote them | 15 | 10 |
+
+The first two say that the rule leaves alone what it should, and nothing about what it
+writes: neither has a run in it. Of the 212, 39 have a Chinese numeral and none has
+four digit characters together. Of the 25 as typed today, 12 have a numeral, 2 have
+十百千萬億兆 or 兩, 1 has two or three digit characters standing alone, none has four.
+The score is the same to the digit with the rule on and off, 15.4% of characters wrong
+and 7 of 25 exact.
+
+The fifteen are where it writes, and where what it writes can be judged:
+
+| said | Qwen3-ASR, then the rule |
+|---|---|
+| 錯誤碼是二零零三三二九三九六 | 錯誤碼是2003329396。 |
+| 我的電話是零九一二三四五六七八 | 我的電話是0912345678。 |
+| 這是二零二六年的計畫 | 這是2026年的計劃。 |
+| 驗證碼是四七一九 | 驗證碼是4719。 |
+| 訂單編號是七七八八五五六六 | 訂單編號是77885566。 |
+| 密碼是一二三四 | 密碼是1234。 |
+| 一九九九年十二月三十一號 | 1999年十二月三十一號。 |
+| 電話是零九一二，三四五，六七八 | 電話是0912345678。 |
+| 倒數五四三二一 | 倒數：54321。 |
+| 大概準備得七七八八了 | 大概準備得7788了。 |
+| 房間號碼是一零一 | as heard |
+| 我有二十三個蘋果 | as heard |
+| 圓周率是三點一四一五九 | as heard |
+| 星期一二三四五都要上班 | as heard, with the marks the engine put in |
+| 他們三三兩兩地走過來 | as heard |
+
+### What it writes that a person may not want
+
+Found by thinking of them and by the last two written rows above, and shown to nobody
+yet. The rule cannot tell any of these from a code, and no guard was built for them,
+because each guard would also refuse a code that looks the same:
+
+- **Counting, up or down.** 倒數五四三二一 is 倒數54321, and 一二三四 said as a beat
+  is 1234. Leaving alone every run that only counts would also leave 密碼是一二三四,
+  which is the first thing a person trying the switch is likely to say.
+- **A saying made only of digits.** 七七八八, of something nearly done, is 7788, and
+  三三五五 would be 3355. OpenCC's 49,270 phrases have no entry with four digit
+  characters together, so nothing shipped here lists such words. A person keeps one by
+  making it a dictionary term, which the rule will not open; then the same four said
+  as a code stay too.
+- **A list said without a pause**, 第一二三四五章, is 第12345章. Qwen3-ASR put marks
+  into the one such list it was given, which is one sentence by one voice.
+- **A number said in groups**, where the engine writes the pauses: 零九一二，三四五，
+  六七八 would be 0912，三四五，六七八, the first group in figures and the others not.
+  The engine wrote the one it was given as a single run.
+- **Two numbers in a sentence, one short**: 一零二四乘七六八 is 1024乘七六八.
+
+### What is not known
+
+- Nobody has dictated with it on. The switch is off for everybody, this person
+  included.
+- How a person's own voice has its digits written. The fifteen were one synthetic
+  voice, each said once; whether Qwen3-ASR writes a comma into a telephone number that
+  a person says in groups is exactly what that cannot show.
+- What the built-in recogniser writes for digits was not run.
+- 么 for one and 洞 for nought, as some say them in a telephone number, are not in the
+  table.
+
+### Tests
+
+711 in 75 suites, from 685 in 73. `SpokenDigitsRuleTests`, sixteen: off until asked
+for, written in nine shapes, left when short in eight, left in a stretch with a
+quantity's character in ten, left across 點 in five and written after a 點 that is a
+word, left beside a written figure in four, a dictionary term and a stretch reaching
+into one, its place among the marks and
+the spacing, on record and listed, a second pass, a second pass where the spacing rules
+moved what stood beside a run in six, and over four thousand made strings, with the
+other two rules, a person's
+own files asking and refusing, and the everyday sentences with the first acceptance
+case. `TranslateRuleTests`, nine: each character by its entry and only the changed ones
+recorded, with a literal, a match with nothing in the table, a dictionary term, from a
+file, as a person's own rule after the shipped ones, four faults, a rule with neither,
+and a rule that deletes with an empty `replace` as before. One for the wording of the
+setting, and the first-launch, relaunch and each-switch tests carry it. The drawings
+`settings-4-history`, given the height the new switch took from it, and
+`settings-5-digits`, with the switch on, were looked at.
