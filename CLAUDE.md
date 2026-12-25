@@ -499,11 +499,12 @@ in another session and reviewed in this one). The user said its shape on 2026-12
 app that is the place of control, and a keyboard inside it that is switched on in the
 system's keyboard settings. `iOS/` holds an Xcode project with two targets and no code of
 its own; its sources are the folders `iOS/App` and `iOS/Keyboard`, and everything else is
-this package. **It is on a phone and nobody has opened it there** (2026-12-25): signed
-with the user's free account from the command line and installed, and waiting for the
-person to trust the developer on the phone. Its screens were photographed in a simulator.
-A free account's build stops opening after seven days, this one on 2027-01-01, and is
-built and installed again.
+this package. **It is on a phone, and the user tried it once** (2026-12-25): signed with
+their free account from the command line and installed, and by their account `zh-TW`
+is recognised on the device, roughly right, and the keyboard is refused the microphone.
+Nothing was read from the phone; that is their word for one sentence. Its screens were
+photographed in a simulator. A free account's build stops opening after seven days,
+this one on 2027-01-01, and is built and installed again.
 
 - The app: one button, a tap to begin and a tap to end, `AppleSpeechEngine` unchanged with
   `zh-TW`, and `Pipeline` in Correct mode with the shipped dictionary and rules. What a
@@ -524,8 +525,20 @@ built and installed again.
   sentence**; keeping the sound on disk would mend it and is to be asked first. Copying
   is the ordinary pasteboard, which Universal Clipboard carries to a person's other
   devices; whether it should stay on the phone is backlog P10, the user's to answer.
-- `試鍵盤錄音` exists to answer whether a keyboard may listen, which Apple's documentation
-  says it may not. What the keyboard becomes depends on the answer.
+- **A keyboard may not listen**: `試鍵盤錄音` was refused on the user's phone, as Apple's
+  guide says it would be. They also find 貼上剛才那句 unnecessary, so the keyboard as
+  built does nothing they want, and on 2026-12-25 they asked for the kind with a
+  microphone key to be looked into before anything is built. `docs/measurements.md`
+  section 52 has what was read and three shapes: A, the key opens the app listening and
+  the sentence types itself when the person comes back by the system's arrow; B, the
+  app stands by with the microphone open off the screen; C, the keyboard records
+  through a hidden web view, which is no API. A is what was recommended, and **the user
+  has not chosen**. Until they have, the keyboard and 交給鍵盤 stay as they are. **B and
+  C each break something this product says** (a microphone open unseen; the pipeline and
+  a web engine inside the keyboard) and are not to be built without the user's word for
+  exactly that. Nothing brings a person back to the app they came from; do not promise
+  it. In a simulator the keyboard opened the app and typed a waiting sentence on return,
+  which is a simulator's answer: it did not even ask for Full Access.
 - `AudioResampler` moved to a target of its own, `SayingTypeAudio`, because
   `SayingTypePlatform` imports AppKit. Nothing in it changed.
 - **The user's bundle identifier and Apple team are in `iOS/Config/Local.xcconfig`, which
@@ -538,13 +551,14 @@ built and installed again.
   identifier; anything that registers something new with Apple is asked of them first.
   The main directory stays on `main`; the branch is checked out in a worktree beside it.
 
-Unknown until somebody has used it on the phone: whether `zh-TW` is recognised on the
-device, whether a keyboard may record, whether the app and the keyboard see the same
-folder (the signing grants both the group under a free account; that much is known), and
-what the recogniser answers when the phone is locked in the middle of a sentence: if it
-is `emptyResult`, `Absence` never tries again and needs one more case. **The phone's log
-cannot be collected from the Mac without root** (backlog P12), so a fault there is found
-by what the person reads from the screen. The system's own question about speech
+Still unknown on the phone: at which step and with what code the keyboard's recording
+was refused, which the user has not read out; whether the app and the keyboard see the
+same folder (the signing grants both the group under a free account; that much is
+known); and what the recogniser answers when the phone is locked in the middle of a
+sentence: if it is `emptyResult`, `Absence` never tries again and needs one more case.
+**The phone's log cannot be collected from the Mac without root** (backlog P12), so a
+fault there is found by what the person reads from the screen. The system's own question
+about speech
 recognition says the sound is sent to Apple, above our line that says it is not; the
 engine refuses when the device cannot do it alone. `iOS/README.md`,
 `docs/measurements.md` section 51.

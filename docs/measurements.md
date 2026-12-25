@@ -3909,7 +3909,8 @@ button that listens as the Mac's key does, and no logo yet.
 **Nothing in this section ran on a phone.** The phone was not here. What follows is what
 compiling and a simulator can say, and the questions they cannot answer are listed as
 questions. The one part written later is "Signed and installed", at the end: the build
-is on a phone since 17:52 on 2026-12-25, and nobody has opened it there yet.
+is on a phone since 17:52 on 2026-12-25. The user opened it later that day, and what
+they said of it is under "On the phone, by the user's account".
 
 ### What was built
 
@@ -4110,8 +4111,34 @@ identifier with their free account, done by command. The identifier and the team
   fixed `dev.sayingtype.SayingType` whatever the bundle identifier is, so the predicate
   the Mac uses still finds the lines once something can read them. Backlog P12.
 
-Not known: everything above under "What only a phone answers" and "What is not known",
-all of it. The app has not been opened on the phone.
+### On the phone, by the user's account
+
+2026-12-25, after the install. The user trusted the developer on the phone, opened the
+app and tried it, and said what happened in the other session, by dictation and through
+a dialog there. Nothing was read from the phone: its log cannot be collected from the
+Mac without root. So this is their word, for one try.
+
+1. **`zh-TW` is recognised on the device.** Asked whether the sentence they said in the
+   app came out as Chinese, they answered 有，大致正確. One sentence. Which characters
+   were wrong was not said.
+2. **A keyboard may not listen.** 試鍵盤錄音 answered with the line that begins
+   系統不讓鍵盤錄音. That line is shown only when the microphone's permission was not
+   what stopped it, so the probe was refused at a later step. **The step and the
+   system's error code were not read out**, and are still wanted. Apple's guide for
+   extensions says the same in general: a custom keyboard has no access to the
+   microphone.
+3. **The shared folder: not answered.** They did not say whether 貼上剛才那句 typed
+   the sentence. What they said is that it is not needed: the recording is made in the
+   app, and they would copy it there. (Their word was dictated and is read by its
+   sound.)
+
+With no recording and no pasting, the keyboard has nothing they want on it as it is.
+Asked what should become of it, they chose to have the kind of keyboard with a
+microphone key looked into before anything is built, and the keyboard and 交給鍵盤
+stay as they are until they have chosen a shape. Backlog P3.
+
+Not known still: everything under "What is not known" above, and whether the sentence
+left for the keyboard reaches it on a phone.
 
 ### Tests
 
@@ -4130,3 +4157,193 @@ waited too long. `MicrophoneOpeningsTests`, nine. `AbsenceTests`, seven: never a
 failure while away, a failure reported after returning, the second failure believed,
 leaving with nothing in hand, the next sentence, and leaving twice. Every sentence in
 them is invented.
+
+## 52. A keyboard with a microphone key: what the system allows
+
+2026-12-25, at the user's word. On the phone a keyboard was refused the microphone
+(section 51), and the user finds typing a sentence the app left unnecessary, so the
+keyboard as built does nothing they want. They asked for the kind of keyboard that has a
+microphone key to be looked into before anything is built. This is what was read that
+day, kept apart by who wrote it, and one trial in a simulator. **Nothing here ran on a
+phone, and nothing was built in the repository.**
+
+Everything was read through a fetch on 2026-12-25 and not in a browser. Apple's forum
+shows a post's month and not its day.
+
+### What Apple's engineers wrote
+
+- **A keyboard may open its own app, and App Review allows it.** Forum thread 812091,
+  "Activating a Container App from a Custom Keyboard Extension to Enable Continuous Voice
+  Input While Preserving the Original Typing Context", January 2026, the answer by Ziqiao
+  Chen, DTS Engineer, marked recommended. Of guideline 4.4.1, which says keyboards must
+  not "Launch other apps besides Settings": "Here the guideline uses "other apps,"
+  rather than simply "apps" or "any app." I believe that means to say that launching the
+  container app is allowed. To make sure my understanding is correct, I've reached out
+  my App Review colleague, and they've confirmed that launching the container app from a
+  keyboard extension (to do something like barcode scanning) is allowed." Before that:
+  "only the App Review team has the final answer". The way given is to go along the
+  responder chain to the application object and call its
+  `open(_:options:completionHandler:)` with the app's own URL scheme, which "works for
+  me". **This rests on one reading**: the reviewing session's own fetch of the thread
+  was refused. In thread 858612, November 2026, another DTS engineer answers the same
+  question with a link to this answer and nothing else.
+- **Nothing brings the person back.** The same answer: "There is no API for the
+  container app to bring the host app back to the foreground automatically. However,
+  after the container app is launched from a keyboard extension, the system shows a back
+  arrow on the screen's top-left corner, which a user can tap to go back to the host
+  app."
+- **Full Access is needed to open the app.** A developer in that thread reports the call
+  failing with error -54 on iOS 26 when Full Access is off, where it worked on iOS 18.
+  The engineer: "I am pretty sure the change is intentional, because if you'd use the
+  container app to gather information for a keyboard extension, you will most likely
+  need to go with an app group container, which requires the keyboard to have full
+  access."
+- **A keyboard cannot tell which app it is typing into.** Thread 826851, June 2026,
+  Quinn, DTS Engineer: "No." to whether a keyboard has a public way to identify its host
+  app, and "No." to whether the app can tell who opened it. That this stopped working in
+  iOS 26.4 is the poster's account and the thread's title, not the engineer's words.
+  Read twice, by both sessions.
+- **A keyboard has no microphone, still.** Thread 854736, November 2026: a DTS engineer
+  quotes the guide below, says it "was written for iOS 8, so its wording is dated", and
+  knows of no API since that changes it.
+
+### What Apple's documents say
+
+- The archived App Extension Programming Guide, on custom keyboards, updated 2017-10-19:
+  "Custom keyboards, like all app extensions in iOS 8.0, have no access to the device
+  microphone, so dictation input is not possible." And: "By default, a keyboard has no
+  network access and cannot share a container with its containing app."
+- `NSExtensionContext.open(_:completionHandler:)`: "Each extension point determines
+  whether to support this method, or under which conditions to support this method. In
+  iOS, the Today and iMessage app extension points support this method." So it is not
+  the way for a keyboard, and the answer above does not use it.
+- `AudioRecordingIntent`, iOS 18: "you must start a Live Activity when you begin the
+  audio recording and keep it active as long as you record audio. If you don't start a
+  Live Activity, the audio recording stops." Nothing says where it may be run from.
+- The `audio` background mode: "The app plays audible content in the background."
+  Recording is not mentioned.
+- App Review guideline 2.5.4: "Multitasking apps may only use background services for
+  their intended purposes: VoIP, audio playback, location, task completion, local
+  notifications, etc." The page came back cut short before 4.4.1, so that guideline is
+  quoted here only as the engineer quotes it.
+
+### What developers wrote
+
+None of this is Apple's word.
+
+- **An app in the background cannot begin a recording.** Thread 815725, February 2026:
+  an `AudioRecordingIntent` run from Shortcuts or the Action button fails with "Target is
+  not foreground", and a reply says a session has to be begun on the screen, after which
+  it can be paused and resumed. The open-source projects that keep the app listening all
+  make the first sentence a trip to the app, and one says in words that its session
+  cannot be begun in the background.
+- **So an app that is to record on demand keeps a session open.** The projects that do
+  it (ezra, stella, and verborra, which is a plan in an issue and not yet a program)
+  hold a recording session and the `audio` background mode for a time after the last
+  sentence: a minute by default and an hour at most in ezra, five minutes to an hour in
+  the other two. Ezra says the orange dot shows throughout. Ezra and the plan show a
+  Live Activity with a stop button. In
+  thread 800500, September 2025, a developer reports the app "sometimes paused or killed
+  after a few seconds"; nobody answered.
+- **A keyboard that tries to record is refused or ended.** Parakeet-keyboard gives the
+  system's words, "is an extension and doesn't have entitlements to record audio";
+  ios-keyboard-dictation says that the audio engine in a keyboard tends to get the
+  extension killed.
+- **A hidden web view records where the keyboard cannot.** Three projects
+  (ios-keyboard-dictation, parakeet-keyboard, muesli-ios) put a web view one or two
+  points across, all but transparent, in the keyboard; its page asks for the microphone
+  and WebKit captures under the app's permission. Parakeet-keyboard ran it on iOS 27.2
+  and measured about 177 MB allowed to the keyboard there; a forum post says 30 to
+  48 MB. Its stated weaknesses, all parakeet-keyboard's: a host app playing video can
+  hang the capture with no error, the system takes back the web view's process while the
+  keyboard is hidden, and "Not tested with App Review". Stella, which keeps the app
+  listening instead, left it out in so many words: "App Review risk".
+- A developer in thread 826851 says of the automatic return that "apps like letterly and
+  typeless are doing it". That is all that was found about that product.
+
+### What the press and a product's own pages say
+
+- Cult of Mac, 2026-11-22: Raycast shipped dictation inside the keyboard on 2026-11-19,
+  and Function, Aqua Voice, Superwhisper, Granola and Wispr Flow followed. It is done
+  with a "tiny, nearly invisible web view", is "not an official API", and could stop
+  working "with the next iOS update". And of iOS 26.4: Apple "stopped letting keyboards
+  see which app they're running in", so that "you had to swipe back to the app
+  yourself."
+- KeyboardKit, a library for keyboards, in its release note of 2026-01-09: "The keyboard
+  only opens the main app to start dictation, after which it keeps an active connection
+  and performs dictation in the background". An article on dev.to, 2026-11-21, says it
+  has since added the web view as an experiment with that kept behind it, and that its
+  announcement expects Apple may end it in a release or refuse keyboards that declare
+  the microphone. That announcement was not read; this is the article's account of it.
+- MacStories, undated, about 2016, giving Apple's reason: "not to allow microphone
+  access for extensions (like these keyboards) because iOS has no way to make it clear
+  that the phone is listening."
+- Wispr Flow's help, two pages: the keyboard normally "records in place"; with that off,
+  with the app already running in the background, or in Lockdown Mode, the key opens the
+  app, which sends the person back when it can tell where they came from, and otherwise
+  "shows manual return instructions", a swipe right along the bottom edge. A recording
+  goes on for three seconds after the keyboard is hidden and is typed only if the person
+  is back in the same app in that time.
+
+### The three shapes
+
+**A. A trip for each sentence.** The key opens the app, already listening. The person
+speaks and presses the system's back arrow; the sentence is recognised as the app leaves
+the screen and the keyboard types it. Two presses. It needs a URL scheme, the open call,
+and the keyboard typing a sentence that it asked for, with nobody pressing. Nothing
+listens off the screen and the keyboard holds nothing more than it does. Its costs: a
+URL that makes the app listen can be opened by anything, and a sentence typed without a
+press goes into whatever field has the keyboard on return.
+
+**B. The app stands by.** After one trip the app keeps the microphone open off the
+screen for some minutes, and the key starts and stops a sentence with no trip. Its cost
+is that: the microphone open while the app is not on the screen, the orange dot lit, a
+background mode documented for playing sound.
+
+**C. The keyboard records through a web view.** No trip and no app running. Its costs:
+it is no API and may end with any release; the recogniser and the whole pipeline move
+into the keyboard, which holds nothing of them now; and a web engine sits in a keyboard
+that has no network code. One sentence through the pipeline peaks at 26 MB on the Mac,
+by `/usr/bin/time -l` on the debug command-line build, so it would probably fit.
+
+The recommendation put to the user is A. Both of its doubtful steps have an Apple
+engineer's written word, it keeps every promise as it stands, and the products that
+record in the keyboard keep A for when they cannot. The choice is theirs.
+
+### In a simulator
+
+A copy of the sources outside the repository, changed for the trial: the app given a
+URL scheme and made to leave a fixed sentence, 這是試驗句, when opened by it; the
+keyboard made to open the app by the way above when a file asks, as nobody can press a
+key there, and to type that sentence by itself when it is waiting. A second app with one
+text field stood in for somebody else's. iPhone 17, iOS 27.3, twice, the same both
+times:
+
+- The application object was found eight steps along the responder chain from the
+  keyboard's view controller, and `open` answered true.
+- The app came to the front with the scheme in hand, and **the system drew its back
+  arrow with the other app's name at the top left**, as the engineer says.
+- Brought back to the other app, the keyboard was up in the field, the same process as
+  before, and typed the sentence once. Leaving and returning again typed nothing more.
+- The open call compiles in a target built with `APPLICATION_EXTENSION_API_ONLY`.
+
+**This is a simulator's answer.** It reported Full Access as off and opened the app and
+shared the folder all the same, which a phone is said not to do. The return was made
+from the Mac, not by the arrow, which nothing here can press. No sound was involved.
+
+### What could not be read
+
+Forum threads 836958 and 826462, refused for too many requests; thread 836168 and a
+Swift forums thread on the automatic return, gone. Apple's guidelines page past its
+first third. Nothing of Typeless's own.
+
+### What is not known
+
+- On a phone: whether the key opens the app, whether the arrow is drawn, whether the
+  keyboard is still up on return or the field has to be touched.
+- Whether a sentence is recognised once the app has left the screen. The app asks for
+  the time and tries again on return; nobody has seen it work.
+- For C: whether it works on this phone, whether the recogniser can be used from inside
+  a keyboard, and how much memory a keyboard is allowed here.
+- What Apple makes of B or of C. Nothing read has Apple saying either is allowed, or
+  that it is not.

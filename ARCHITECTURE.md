@@ -988,8 +988,41 @@ bring, and its source was left unread, so that there was nothing to blend.
 
 Typeless was named by the user on 2026-12-24 as the shape the phone app should have: an
 app that is the place of control, with a keyboard a person switches on in the system's
-settings. **Nothing of it has been looked at**: not the app, its screens or its code.
-What was taken is that sentence of the user's, and the phone section above is built from
-it and from Apple's documentation. If it is studied later, for how it gets from the
-keyboard to a microphone and back, what is learned goes here; its name, icon and look are
-not to be imitated.
+settings. **Nothing of it has been looked at**: not the app, its screens, its code or its
+own pages, and a search on 2026-12-25 found no page of theirs that says how its keyboard
+reaches a microphone. What was taken is that sentence of the user's, and the phone
+section above is built from it and from Apple's documentation. Its name, icon and look
+are not to be imitated.
+
+On 2026-12-25 the user asked for that kind of keyboard to be looked into, and the kind
+was read about, not the product. `docs/measurements.md` section 52 has the sources and
+the quotations. **No code of any of these was read**; what was read is prose: Apple's
+forum and documents, two help pages, three articles, a library's release note, and of
+seven open-source projects the READMEs of five, an issue of one and a pull request of
+one.
+
+- From Apple's engineers on its forum: that a keyboard may open its own app and how,
+  that nothing sends the person back but the system's own arrow, that opening needs Full
+  Access, and that a keyboard cannot learn which app it is in. The way to open the app is
+  a few lines an engineer posted there; what is written here will be this project's own.
+- From Wispr Flow's help pages: that a product which records inside the keyboard keeps
+  the trip to the app for when it cannot, that it types a sentence only if the person
+  is back within seconds, and that it returns the person itself only when it can tell
+  where they came from.
+- From ezra (MIT), stella and verborra, which keep the app listening off the screen: that
+  the app must hold a recording session for as long as it stands by, because one cannot
+  be begun from the background; that they bound it by minutes; and from stella, typing
+  at the cursor when the keyboard is still up and otherwise leaving the sentence behind
+  a key for ten minutes, which is what `HandoffStore` already does.
+- From ios-keyboard-dictation, parakeet-keyboard and muesli-ios (all MIT), which record
+  through a hidden web view in the keyboard: that it works where the keyboard's own
+  recording is refused, what it costs, and that none of them has put it before App
+  Review.
+- From voicetype-keyboard: nothing that could be used; its README does not say how it
+  records.
+- From KeyboardKit, a library, by its release note of 2026-01-09 and an article about it
+  of 2026-11-21, neither of them its code or its documentation: that it too began with
+  the app opened once and kept connected, and went to the hidden web view when that
+  appeared, marked as an experiment with the trip to the app kept behind it.
+
+Nothing is built from any of it yet. The user chooses the shape.
