@@ -29,7 +29,7 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 401 core tests in
 46 suites, 116 platform tests in 9, 77 interface tests in 10, 78 Qwen3-ASR engine tests in
-7, 13 built-in engine tests in 1 and 29 phone tests in 3 pass: 714 in 76 on the `ios`
+7, 13 built-in engine tests in 1 and 38 phone tests in 4 pass: 723 in 77 on the `ios`
 branch, where `main` has 685 in 73. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included, and in a worktree that has not
 run `Scripts/make-fixture-audio.sh`, because the recording they read is not in git. Fourteen of the interface tests draw the screens or show the real windows, and
@@ -511,7 +511,16 @@ and its screens were photographed in a simulator.
   code; keep it so.** It links `SayingTypePhone` and nothing else of the package.
 - **`HandoffStore` writes dictated text to disk, and only when 交給鍵盤 is pressed for
   that sentence**: one file, taken once, removed unread after ten minutes. It is not a
-  history and must not become one.
+  history and must not become one. "Once" is kept by removing the file, so a sentence
+  that cannot be removed is not typed (`Taken.stuck`). The file asks to be locked while
+  the phone is, which the simulator does not enforce.
+- The app leaving the screen ends a recording and recognises what was heard, with time
+  asked of the system for it. A failure that follows an absence is not believed the
+  first time (`Absence`): the sound is still in memory and is given to the engine again,
+  at once or when the app returns. **An app the system ends while it is away loses the
+  sentence**; keeping the sound on disk would mend it and is to be asked first. Copying
+  is the ordinary pasteboard, which Universal Clipboard carries to a person's other
+  devices; whether it should stay on the phone is backlog P10, the user's to answer.
 - `試鍵盤錄音` exists to answer whether a keyboard may listen, which Apple's documentation
   says it may not. What the keyboard becomes depends on the answer.
 - `AudioResampler` moved to a target of its own, `SayingTypeAudio`, because

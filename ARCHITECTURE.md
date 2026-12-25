@@ -753,8 +753,9 @@ SayingTypeAudio      AVFoundation. Resampling to the 16 kHz mono an engine takes
 SayingTypePlatform   SayingTypeCore + SayingTypeAudio + AppKit, AVFoundation, Core Audio.
                     Recording, keys, insertion.
 SayingTypePhone      Foundation. What a tap on the phone means, which opening of the
-                    microphone is live, the sentence left for the keyboard. The one
-                    target a keyboard extension links.
+                    microphone is live, what becomes of a sentence when the app leaves
+                    the screen, the sentence left for the keyboard. The one target a
+                    keyboard extension links.
 SayingTypeInterface  SayingTypeCore + SayingTypePlatform + SwiftUI. What is on screen.
 SayingTypeApp        All of the above. The menu, and the controller that joins them.
                     Started with `--command` it is no app: it runs one of the three
@@ -820,15 +821,23 @@ decisions are values in `SayingTypePhone`, tested on a Mac.
   screen all end a recording and recognise what was heard.
 - **Every opening of the microphone has a number** (`MicrophoneOpenings`), because the
   system's question, the first time, is answered whenever the person likes.
+- **A failure that follows an absence is not believed the first time** (`Absence`). A
+  phone stops an app that is not on its screen, and the engine with it; the sound is
+  still in memory and is given to the engine again. An app ended while away loses the
+  sentence, because the sound is nowhere else.
 - **The keyboard holds nothing of the pipeline.** No dictionary, no rules, no engine. It
-  links `SayingTypePhone` and the system's frameworks, and is 328 KB.
+  links `SayingTypePhone` and the system's frameworks, and is 340 KB.
 - **The keyboard reads nothing of what is typed around it** and has no network code,
   with Full Access or without. Full Access is asked for because without it a keyboard
   shares no folder with its app.
 - **One sentence crosses, when asked, once** (`HandoffStore`). Writing dictated text to
   disk is something a person asks for, on the Mac by a setting and here by a button
   pressed for that sentence. The file is its owner's alone, is removed by the keyboard
-  that reads it, and is removed unread after ten minutes by whichever program looks.
+  as it takes it, and is removed unread after ten minutes by whichever program looks. A
+  sentence that cannot be removed is not typed, or it would be typed at every press.
+- **What is copied is the system's to carry.** 複製 is the ordinary pasteboard, which
+  Universal Clipboard takes to a person's other devices. That is the one way a sentence
+  may leave the phone, by their own act, and whether it should is not decided.
 
 **What the keyboard becomes is not decided, because it depends on a fact not yet known:
 whether a keyboard may listen.** `MicrophoneProbe` tries and reports. If it may, the

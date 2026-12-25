@@ -587,6 +587,16 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   not: how the journey to the app and back is made short.
 - [ ] **P4. Before the system's question about speech recognition, say what it will say.**
   Its own words are that the sound is sent to Apple, and ours, under them, say it is not.
+- [ ] **P10. Should what is copied stay on the phone?** A question for the user. 複製
+  puts the sentence on the system's pasteboard, and with Universal Clipboard on, the
+  system carries it to their other devices through Apple. That may be what is wanted:
+  speak on the phone, paste on the Mac. `UIPasteboard`'s `localOnly` keeps it on the
+  phone. Until it is answered the copy is the system's ordinary one, and the README says
+  that what is copied is the one thing that may leave.
+- [ ] **P11. A sentence in hand when the system ends the app.** Leaving the screen no
+  longer loses one: time is asked for, and a failure after an absence is tried again
+  from memory. An app ended while away still loses it. Keeping the sound on disk until
+  the engine has answered would mend that, and is a thing to ask the user before doing.
 - [ ] **P5. Settings**: the profile, the limit, the two rules that wait to be asked for.
 - [ ] **P6. One's own dictionary and rules on the phone.** The pipeline already reads the
   folders; nothing puts a file in them.

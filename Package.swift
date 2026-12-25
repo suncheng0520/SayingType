@@ -88,9 +88,6 @@ let package = Package(
             name: "SayingTypeCLI",
             dependencies: ["SayingTypeCommands"]
         ),
-        // Microphone, hotkey, permissions and cursor insertion. Separate from the app so
-        // that the platform pieces can be exercised from the CLI, where they are far easier
-        // to test than through a menu bar.
         // Turning what a microphone gives into the 16 kHz mono an engine takes. On its own
         // because it is the one piece of audio code with nothing of the Mac in it, so the
         // phone app records through the same converter, and the same tests hold it.
@@ -98,6 +95,9 @@ let package = Package(
             name: "SayingTypeAudio",
             linkerSettings: [.linkedFramework("AVFoundation")]
         ),
+        // Microphone, hotkey, permissions and cursor insertion. Separate from the app so
+        // that the platform pieces can be exercised from the CLI, where they are far easier
+        // to test than through a menu bar.
         .target(
             name: "SayingTypePlatform",
             dependencies: ["SayingTypeCore", "SayingTypeAudio"],

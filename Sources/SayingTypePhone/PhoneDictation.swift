@@ -10,7 +10,8 @@ import Foundation
 /// **What was said is not thrown away by anything but the person.** A second tap while
 /// the microphone is still opening ends a recording that heard nothing, which is nothing
 /// lost. Once it is listening, the limit and an interruption, a telephone call or the app
-/// leaving the screen, both end it and recognise what was heard.
+/// leaving the screen, both end it and recognise what was heard. What is done when the
+/// app's leaving stops the engine as well is `Absence`'s to say.
 ///
 /// A value type with no clock, no microphone and no engine, so that every ordering of
 /// taps and answers can be tested without a phone.

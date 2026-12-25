@@ -54,13 +54,18 @@ final class KeyboardModel {
             Self.log.error("the shared folder is not available to the keyboard")
             return
         }
-        guard let handoff = store.take() else {
+        switch store.take() {
+        case .sentence(let handoff):
+            insert(handoff.text)
+            status = "已貼上。"
+            Self.log.notice("a sentence from the app was typed, \(handoff.text.count) characters")
+        case .nothing:
             status = "沒有等著的句子。先在 SayingType app 裡說一句，按「交給鍵盤」。"
-            return
+        case .stuck:
+            // Typed now, it would be typed again at every press until it grew too old.
+            status = "有一句等著，但鍵盤刪不掉它，所以沒有貼上。打開「允許完整取用」再試。"
+            Self.log.error("a waiting sentence could not be removed, and was not typed")
         }
-        insert(handoff.text)
-        status = "已貼上。"
-        Self.log.notice("a sentence from the app was typed, \(handoff.text.count) characters")
     }
 
     /// Tries whether this keyboard may listen, and says what happened.

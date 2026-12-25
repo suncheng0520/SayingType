@@ -228,7 +228,7 @@ Working today:
   thought in several holds of the key. Off until you ask.
 - Holding the key and saying nothing is answered with 沒有聽到內容, where it was called
   a failed recognition.
-- 714 tests in 76 suites pass. Acceptance cases 001 and 002 both pass.
+- 723 tests in 77 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

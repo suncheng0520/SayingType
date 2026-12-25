@@ -25,8 +25,13 @@ public struct Handoff: Codable, Equatable, Sendable {
 /// held to the least that carries a sentence across: one sentence and never a list, each
 /// one replacing the one before; taken once, and gone from the disk the moment it is
 /// taken; and thrown away unread when it has waited longer than `longestWait`, by
-/// whichever of the two programs looks next. The file is its owner's alone. It is not the
-/// history, and nothing reads it to count or to show.
+/// whichever of the two programs looks next. The file is its owner's alone, and is asked
+/// to be one the system keeps locked while the phone is. It is not the history, and
+/// nothing reads it to count or to show.
+///
+/// **A sentence that cannot be removed is not handed over** (`Taken.stuck`). "Once" is
+/// kept by removing the file, and a keyboard that may read the folder and not write to it
+/// would otherwise type the same sentence at every press for ten minutes.
 ///
 /// A value with no state of its own: the folder is the state, because two programs use it.
 /// Every function is safe to call from either, in any order; a file that is missing,
@@ -47,6 +52,19 @@ public struct HandoffStore: Sendable {
 
     public var file: URL { directory.appendingPathComponent(Self.fileName) }
 
+    /// What taking found.
+    public enum Taken: Equatable, Sendable {
+        /// The sentence, which is no longer on the disk.
+        case sentence(Handoff)
+        case nothing
+        /// A sentence is waiting and could not be removed, so it was not handed over.
+        case stuck
+
+        public var sentence: Handoff? {
+            if case .sentence(let handoff) = self { handoff } else { nil }
+        }
+    }
+
     /// Leaves a sentence for the keyboard, in place of whatever was waiting.
     ///
     /// Text that is empty or only spaces is not a sentence: nothing is left, and what was
@@ -61,16 +79,30 @@ public struct HandoffStore: Sendable {
                 at: directory, withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700])
         }
-        // Whole or not at all, so the keyboard never reads half a sentence.
-        try Self.encoder.encode(handoff).write(to: file, options: .atomic)
+        // Whole or not at all, so the keyboard never reads half a sentence; and locked
+        // while the phone is, which costs nothing here: the app writes it on the screen
+        // and a keyboard is only ever on the screen of a phone that is unlocked.
+        try Self.encoder.encode(handoff).write(
+            to: file, options: [.atomic, .completeFileProtection])
         try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
         return handoff
     }
 
     /// What is waiting, left where it is. A sentence that has waited too long, or a file
     /// that is not one, is removed and nothing is returned.
+    ///
+    /// A file that cannot be opened is not called rubbish: it may be one the system is
+    /// keeping locked, with a sentence in it that can be read in a moment. It is left,
+    /// until by its own date it has waited too long, and then it goes unread like any
+    /// other.
     public func waiting(at date: Date = Date()) -> Handoff? {
-        guard let data = try? Data(contentsOf: file) else { return nil }
+        guard let data = try? Data(contentsOf: file) else {
+            let written =
+                (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate]
+                as? Date
+            if let written, date.timeIntervalSince(written) > Self.longestWait { clear() }
+            return nil
+        }
         guard let handoff = try? Self.decoder.decode(Handoff.self, from: data),
             Self.isFresh(handoff, at: date)
         else {
@@ -80,16 +112,26 @@ public struct HandoffStore: Sendable {
         return handoff
     }
 
-    /// Takes the sentence: it is returned and removed, so that it is typed once.
-    public func take(at date: Date = Date()) -> Handoff? {
-        guard let handoff = waiting(at: date) else { return nil }
-        clear()
-        return handoff
+    /// Takes the sentence: it is removed and then returned, so that it is typed once.
+    /// One that will not be removed is not returned.
+    public func take(at date: Date = Date()) -> Taken {
+        guard let handoff = waiting(at: date) else { return .nothing }
+        guard clear() else { return .stuck }
+        return .sentence(handoff)
     }
 
     /// Removes whatever is waiting.
-    public func clear() {
-        try? FileManager.default.removeItem(at: file)
+    ///
+    /// - Returns: whether nothing is waiting now. The other program having removed it
+    ///   first is the same answer.
+    @discardableResult
+    public func clear() -> Bool {
+        do {
+            try FileManager.default.removeItem(at: file)
+            return true
+        } catch {
+            return !FileManager.default.fileExists(atPath: file.path)
+        }
     }
 
     /// A sentence dated in the future is not fresh either: a clock that was wrong is no

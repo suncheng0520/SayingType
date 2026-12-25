@@ -17,11 +17,17 @@ One app, and a keyboard inside it.
   types the sentence the app left for it, and in this build it tries whether it may
   listen by itself and says what the system answered.
 
-Nothing leaves the phone. The recogniser is used only when it can work on the device, the
-keyboard has no network code in it, and the log has what happened and never a word.
+Nothing is sent anywhere by this app. The recogniser is used only when it can work on the
+device, the keyboard has no network code in it, and the log has what happened and never
+a word. **One thing may leave the phone by the system's hand and the person's own act:
+what is copied.** 複製 puts the sentence on the system's pasteboard, and with Universal
+Clipboard on the system carries that to the person's other devices. Whether it should is
+not decided; `docs/backlog.md`, P10.
+
 Nothing dictated is written to disk except the one sentence a person hands to the
-keyboard by pressing the button that says so: one file, read once by the keyboard and
-removed, and removed unread after ten minutes.
+keyboard by pressing the button that says so: one file, removed by the keyboard as it
+takes it, never typed if it cannot be removed, removed unread after ten minutes, and
+asked to be kept locked while the phone is.
 
 ## What this build is for
 
@@ -126,7 +132,8 @@ SayingType.xcodeproj/      two targets and no code
 ```
 
 What a tap means (`PhoneDictation`), which opening of the microphone is the live one
-(`MicrophoneOpenings`) and the sentence left for the keyboard (`HandoffStore`) are in the
+(`MicrophoneOpenings`), what becomes of a sentence when the app leaves the screen
+(`Absence`) and the sentence left for the keyboard (`HandoffStore`) are in the
 package, in `Sources/SayingTypePhone/`, so that they are tested on a Mac by
 `./Scripts/test.sh` with no phone. The keyboard links that target and nothing else of the
 package: a keyboard is given little memory, and holds no dictionary, no rules and no

@@ -3940,10 +3940,10 @@ pass as they did.
 |---|---|
 | Simulator, debug | builds |
 | Device (arm64), debug and release, signed by nobody | builds |
-| The app, release, for a device | 4.4 MB, of which the keyboard is 328 KB |
+| The app, release, for a device | 4.4 MB, of which the keyboard is 340 KB |
 | What the keyboard links | Foundation, AVFAudio, SwiftUI, UIKit |
 | Networking symbols in either binary (`URLSession`, `CFNetwork`, `nw_`) | none |
-| Tests | 714 in 76 suites, from 685 in 73 |
+| Tests | 723 in 77 suites, from 685 in 73 |
 
 **The pipeline on the phone writes what the Mac's writes.** Given 我昨天读奥德赛跟鼠疫，
 重复看了两次。 as if the engine had written it, the simulator's screen showed 我昨天讀
@@ -3986,6 +3986,43 @@ Reading the code again before asking a person to install it found three.
 None of the three was seen to happen. They were found by reading, and only the first has
 tests.
 
+### What the review found
+
+The other session read the build the same day and found four things. None was seen to
+happen either.
+
+1. **A sentence could be lost by leaving the screen.** Leaving ends the recording and
+   gives what was heard to the engine, as it should. But a phone stops an app that is
+   not on its screen, the engine with it, and the engine's error was called 辨識失敗
+   with the sound already dropped: a sentence thrown away with nothing wrong with it.
+   Two things are done now. The app asks the system for time to finish the sentence in
+   hand, which is about half a minute and may be less. And a failure that follows an
+   absence is not believed the first time (`Absence`, seven tests): the sound is still
+   in memory, and it is given to the engine again at once if the app is back, or kept
+   until it is. A second failure is a failure. **What is not mended: an app the system
+   ends while it is away loses the sentence**, because the sound is only in memory, and
+   writing what was said to disk is something a person asks for. Whether the built-in
+   recogniser works at all off the screen is not known.
+2. **"Typed once" depended on the keyboard being able to remove the file.** A keyboard
+   that could read the shared folder and not write to it would have typed the same
+   sentence at every press for ten minutes. `take` removes first and hands over only
+   what it removed; a sentence that will not go is `stuck`, is not typed, and the
+   keyboard says why.
+3. **The file is asked to be one the system keeps locked while the phone is**
+   (`completeFileProtection`). A keyboard is only on the screen of an unlocked phone, and
+   the app writes it on the screen, so this should cost nothing. It brought one change
+   with it: a file that cannot be opened is no longer taken for rubbish and is left,
+   until by its own date it has waited ten minutes, and then it goes unread like any
+   other. **The simulator keeps no file locked, so none of this was seen to work**: the
+   tests make a file unreadable by its permissions, which is the same refusal from a
+   different cause.
+4. **複製 puts the sentence on the system's pasteboard, and with Universal Clipboard on
+   the system carries that to the person's other devices, through Apple.** It is the
+   person's own act, and speaking on the phone to paste on the Mac may be exactly what
+   is wanted, so nothing was changed. But "nothing leaves the phone" is not true of what
+   is copied, and the README says so now. Whether the copy should stay on the phone
+   (`UIPasteboard`'s `localOnly` does that) is a question for the user; backlog P10.
+
 ### Two things the simulator showed that nobody had asked
 
 - **The system's question about speech recognition says the sound is sent to Apple.** Its
@@ -4019,11 +4056,16 @@ tests.
 - How the built-in recogniser does on this voice through a phone's microphone. On the Mac
   it is the least accurate of the three, 21.5% of characters wrong; section 43.
 - How much memory the keyboard takes. It holds no dictionary, no rules and no engine.
+- Whether a sentence in hand survives the app leaving the screen: whether the time asked
+  for is given, whether the recogniser works off the screen, and whether the second
+  attempt on return succeeds. Locking the phone mid-sentence is the way to see.
+- Whether the file left for the keyboard can be read by it under the protection asked
+  for, in every state a keyboard is shown in.
 - Whether signing by a free account can be done from the command line at all.
 
 ### Tests
 
-714 in 76 suites, from 685 in 73. `PhoneDictationTests`, ten: a whole recording from tap
+723 in 77 suites, from 685 in 73. `PhoneDictationTests`, ten: a whole recording from tap
 to tap, an engine that is not ready, a second tap before the microphone answers, the
 answer to an opening that was given up, a microphone that will not open, an answer that
 comes twice, the limit, an interruption while listening and while opening, a tap while
@@ -4032,4 +4074,9 @@ the last sentence is being recognised, and an engine's answer when nothing was.
 taken once; looking leaves it there; a second sentence takes the place of the first; one
 that waited too long; one dated in the future; nothing left for empty text; a missing
 folder and a file that is no sentence; the permissions; and a program built without the
-group. `MicrophoneOpeningsTests`, nine. Every sentence in them is invented.
+group. Two more after the review: a sentence that cannot be removed is not handed over
+however often it is asked for, and a file that cannot be opened is left until it has
+waited too long. `MicrophoneOpeningsTests`, nine. `AbsenceTests`, seven: never away, a
+failure while away, a failure reported after returning, the second failure believed,
+leaving with nothing in hand, the next sentence, and leaving twice. Every sentence in
+them is invented.

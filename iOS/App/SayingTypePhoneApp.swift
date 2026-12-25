@@ -16,7 +16,12 @@ struct SayingTypePhoneApp: App {
                 .task { await model.start() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { model.leftTheScreen() }
+            switch phase {
+            case .background: model.leftTheScreen()
+            case .active: model.returnedToScreen()
+            // Neither here nor there: the system's own questions, the app switcher.
+            default: break
+            }
         }
     }
 }

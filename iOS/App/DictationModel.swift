@@ -69,6 +69,11 @@ final class DictationModel {
     @ObservationIgnored private var listeningSince: TimeInterval = 0
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var nextID = 1
+    @ObservationIgnored private var absence = Absence()
+    /// A recording the engine could not finish while the app was away, for its return.
+    /// In memory, like every other: if the app is ended meanwhile it is lost.
+    @ObservationIgnored private var kept: [Float]?
+    @ObservationIgnored private var backgroundTime = UIBackgroundTaskIdentifier.invalid
     @ObservationIgnored private let tapFeel = UIImpactFeedbackGenerator(style: .medium)
 
     var limit: TimeInterval { PhoneDictation.usualLimit }
@@ -138,9 +143,21 @@ final class DictationModel {
     }
 
     /// The app is no longer on the screen. Without a reason the system accepts for
-    /// listening in the background, the microphone goes with it.
+    /// listening in the background, the microphone goes with it; what was heard is
+    /// recognised, and `Absence` says what is done if the engine is stopped as well.
     func leftTheScreen() {
+        absence.left(
+            sentenceInHand: dictation.phase == .listening || dictation.phase == .recognising)
         apply(dictation.interrupted())
+    }
+
+    /// The app is on the screen again.
+    func returnedToScreen() {
+        absence.returned()
+        guard let samples = kept else { return }
+        kept = nil
+        Self.log.notice("back on the screen; recognising again what was kept")
+        Task { await self.recognise(samples, isSecondAttempt: true) }
     }
 
     private func apply(_ effects: [PhoneDictation.Effect]) {
@@ -149,6 +166,7 @@ final class DictationModel {
             case .openMicrophone(let take):
                 remark = nil
                 note = nil
+                absence.sentenceBegan()
                 Task { await self.openMicrophone(take: take) }
             case .discardRecording:
                 stopClock()
@@ -159,6 +177,8 @@ final class DictationModel {
             case .finishRecording:
                 stopClock()
                 tapFeel.impactOccurred()
+                // If the app is leaving the screen, time to finish this sentence first.
+                askForBackgroundTime()
                 Task {
                     let samples = await self.recorder.finish()
                     await self.recognise(samples)
@@ -231,12 +251,12 @@ final class DictationModel {
 
     // MARK: - Recognition
 
-    private func recognise(_ samples: [Float]) async {
-        defer { dictation.recognitionEnded() }
+    private func recognise(_ samples: [Float], isSecondAttempt: Bool = false) async {
         let recorded = Double(samples.count) / 16_000
         guard recorded >= Self.shortest else {
             Self.log.notice("a recording was too short to be speech")
             if remark == nil { remark = "錄音太短，沒有送去辨識。" }
+            sentenceEnded()
             return
         }
         do {
@@ -258,9 +278,51 @@ final class DictationModel {
             Self.log.notice("nothing was heard, peak \(loudest, privacy: .public)")
             if remark == nil { remark = "沒有聽到內容。" }
         } catch {
-            Self.log.error("recognition failed: \(Self.kind(of: error), privacy: .public)")
-            remark = "辨識失敗：\(Self.reason(for: error))"
+            let kind = Self.kind(of: error)
+            switch absence.afterFailure(isSecondAttempt: isSecondAttempt) {
+            case .tryAgainNow:
+                Self.log.notice(
+                    "failed after the app had been away (\(kind, privacy: .public)); trying again")
+                await recognise(samples, isSecondAttempt: true)
+                return
+            case .keepForReturn:
+                // Still recognising, as far as the button is concerned, until it is back.
+                kept = samples
+                endBackgroundTime()
+                Self.log.notice(
+                    "failed while the app was away (\(kind, privacy: .public)); kept for its return"
+                )
+                return
+            case .believeIt:
+                Self.log.error("recognition failed: \(kind, privacy: .public)")
+                remark = "辨識失敗：\(Self.reason(for: error))"
+            }
         }
+        sentenceEnded()
+    }
+
+    /// The sentence is done with, whatever became of it, and the button answers again.
+    private func sentenceEnded() {
+        absence.sentenceEnded()
+        dictation.recognitionEnded()
+        endBackgroundTime()
+    }
+
+    /// Asks the system for a little time after the app has left the screen, to finish
+    /// the sentence in hand. It gives about half a minute and may give less.
+    private func askForBackgroundTime() {
+        guard backgroundTime == .invalid else { return }
+        backgroundTime = UIApplication.shared.beginBackgroundTask(withName: "recognising") {
+            [weak self] in
+            // Out of time. The system stops the app here; `Absence` has the rest.
+            MainActor.assumeIsolated { self?.endBackgroundTime() }
+        }
+    }
+
+    private func endBackgroundTime() {
+        guard backgroundTime != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTime)
+        backgroundTime = .invalid
     }
 
     /// Puts what the engine wrote through the pipeline and onto the screen.
