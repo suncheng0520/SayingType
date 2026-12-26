@@ -507,10 +507,13 @@ microphone. Its screens were photographed in a simulator. A free account's build
 opening after seven days, this one on 2027-01-01, and is built and installed again.
 **What is on the phone since 2026-12-26, 21:42, is this branch's build, and the user
 tried it that evening**: by their account the orange dot came on and the words were
-typed where they were, with some of them wrong, and **with the window pushed off the
-edge of the screen the key still worked and the dot went out after the stop**. Each
-was tried once or a few times, they did not say how many, and nothing else of it has
-been tried.
+typed where they were, with some of them wrong; **with the window pushed off the
+edge of the screen the key still worked and the dot went out after the stop; and a
+sentence left without a stop was ended by itself, typed nowhere and kept in the app's
+list**, which is the case the fourth trial build failed. Each was tried once or a few
+times, they did not say how many, and nothing else of it has been tried. Whether the
+keyboard's cancel or the app's watch ended that recording is not known: the build
+keeps no record.
 They asked whether the window can be smaller: a person can pinch it and can push it
 off the edge, and an app with this kind of window is given no say over its size, only
 the shape of the picture (the headers were read; the video-call kind is the one that
@@ -626,9 +629,9 @@ Known from the trial builds: the app and the keyboard do share the folder under 
 account; a request is acted on with the app off the screen, and the microphone was
 listening 0.12 to 0.19 s after the key; the recogniser answers there too (19.7 s of
 sound in 0.91 s, 120 s in 2.58 s). Still unknown on the phone, and section 56 lists
-more: the watch, a cancel, a sentence that comes late and the limit reached through
-the key, none of which has happened there; the window closed by hand in the middle of
-a sentence;
+more: a sentence that comes late and the limit reached through the key, neither of
+which has happened there; the watch by itself, with no cancel arriving; the window
+closed by hand in the middle of a sentence;
 a phone that locks itself while a sentence is being said, which the app cannot prevent
 from off the screen (if the recogniser then answers `emptyResult`, `Absence` never
 tries again and needs one more case); music, a call or Bluetooth headphones with a

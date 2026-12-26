@@ -3,11 +3,13 @@
 A test build, begun on 2026-12-25 on the `ios` branch, for one person's phone. The first
 form of it ran there that day. The keyboard's key and the app standing by for it were
 built on 2026-12-26 and tried on that phone the same night. By the user's account the
-orange dot came on and the sentence was typed, with some words misheard; and with the
+orange dot came on and the sentence was typed, with some words misheard; with the
 window pushed off the edge of the screen the key still worked, and the dot went out
-after the stop. **Those two reports are all this build has behind it on a phone**: how
-many sentences, and leaving a field without stopping, were not reported. What is and is
-not known is in `docs/measurements.md`, sections 51, 52, 54 and 56.
+after the stop; and when they left a note for the home screen or another app without
+pressing stop, the dot went out, nothing was typed, and the sentence was in the app's
+list. **Those three reports are all this build has behind it on a phone**: how many
+sentences, how many times and how many seconds were not reported. What is and is not
+known is in `docs/measurements.md`, sections 51, 52, 54 and 56.
 
 ## What it is
 

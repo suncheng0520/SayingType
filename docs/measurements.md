@@ -4755,7 +4755,7 @@ the microphone open, was mended the same hour, and then worked; the user said to
 it. This is what the two trial builds did, read from the record each kept (times,
 steps and codes, never a word), and what is in the repository now. **The trial builds
 were never in the repository. What is in it went onto the phone that night and was
-tried, and the two things the user said of it are all that is known of that.**
+tried, and the three things the user said of it are all that is known of that.**
 Sections 53 and 55 are on `main`.
 
 ### The fourth trial build: the window went, and the microphone stayed open
@@ -4909,14 +4909,20 @@ then by the reviewing session, and nothing else.
 The build in the repository was installed over the fifth trial build at 21:41:59,
 built for release from the reviewed sources without `-allowProvisioningUpdates` and
 signed with the profiles already on the Mac, so nothing new was registered with Apple.
-The user tried it the same night and said two things of it, at two times:
+The user tried it the same night and said three things of it, at three times:
 
 - **The orange dot came on and the sentence was typed, with some words misheard.**
 - **With the window pushed off the edge of the screen the key still worked, and the
   orange dot went out after the stop.**
+- **Having pressed the key in a note and begun to speak, they went to the home screen
+  or another app without pressing stop: the orange dot went out, nothing was typed,
+  and the sentence was in the app's list.** This is the case the fourth trial build
+  failed.
 
-How many sentences either time, and leaving the field without stopping, were not
-reported. The build keeps no record, so there are no times.
+How many sentences, how many times, and how many seconds the dot took to go out were
+not reported. The build keeps no record, so there are no times, and **which of the
+two ended that last recording, the keyboard's cancel or the app's watch, nobody can
+know.**
 
 ### The window's size: read from the headers, not tried
 
@@ -4943,8 +4949,10 @@ pushed it off the edge, and the key still worked, as said above.
 
 ### What is not known
 
-- **More of the build in the repository on a phone than those two reports.** How many
-  sentences it typed and what leaving without stopping does were not reported.
+- **More of the build in the repository on a phone than those three reports.** How
+  many sentences, how many times and how many seconds were not reported.
+- **The watch by itself, with no cancel arriving.** A recording left without a stop
+  was ended, and whether the cancel or the watch ended it cannot be told.
 - Whether the window stays through a recording every time. Two of two.
 - The window's own buttons. Its button for going back to the app is answered that
   there is nothing to restore, and standing by ends when the system says the window

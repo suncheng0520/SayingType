@@ -617,14 +617,16 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
 - [ ] **P13. Standing by, tried by the person it is for.** What is in the repository
   ran on the user's phone on 2026-12-26. By their account the orange dot came on and
   the sentence was typed, with some words misheard; and with the window pushed off the
-  edge of the screen the key still worked, and the dot went out after the stop. How
-  many sentences, and leaving without stopping, were not reported. Still to be tried,
-  each one a thing nothing has shown: several sentences in a row; leaving the field
-  without pressing stop, which should end the recording within 3 s and keep the
-  sentence in the app; the window closed by hand while a sentence is being said; a
-  recording to its limit; five minutes with nothing said; the phone locking itself in
-  the middle of a sentence; music playing in another app, and Bluetooth headphones;
-  the battery over an evening.
+  edge of the screen the key still worked, and the dot went out after the stop; and
+  when they left a note for the home screen or another app without pressing stop, the
+  dot went out, nothing was typed, and the sentence was in the app's list. How many
+  sentences, how many times and how many seconds were not reported. Still to be tried,
+  each one a thing nothing has shown: several sentences in a row; the watch by itself,
+  with no cancel arriving, since whether the cancel or the watch ended that recording
+  cannot be told without a record; the window closed by hand while a sentence is being
+  said; a recording to its limit; five minutes with nothing said; the phone locking
+  itself in the middle of a sentence; music playing in another app, and Bluetooth
+  headphones; the battery over an evening.
 - [ ] **P14. What was chosen for the user, each theirs to change.** The key says 麥克風
   beside the symbol and nothing of state. One press begins and one ends. Standing by
   ends after five minutes with no sentence. A recording the key began has the app's
