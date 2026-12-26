@@ -701,8 +701,34 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   app is deleted from it.
 - [ ] **P5. Settings**: the profile, the limit, the two rules that wait to be asked for.
 - [ ] **P6. One's own dictionary and rules on the phone.** The pipeline already reads the
-  folders; nothing puts a file in them.
-- [ ] **P7. Qwen3-ASR on a phone**: whether 2.5 GB of model fits in what an app is given.
+  folders; nothing puts a file in them. **A dictionary there would reach recognition as
+  well as correction**: the app already hands the dictionary's terms to the built-in
+  recogniser (`DictationModel` makes the context from the pipeline's dictionary, and
+  `AppleSpeechEngine` sets them as `contextualStrings`). What that is worth is not
+  known: on the Mac's 25 recordings thirty terms changed nothing, 22.1% and 21.5% with
+  them and without (section 43). The correction is the part that is sure. Both sessions
+  would do this before P7, because a name that is misheard is the dictionary's work with
+  any engine; the reviewing session is putting that to the user, who has not answered.
+- [ ] **P7. A better engine on the phone: which, if any.** The user's word on 2026-12-26
+  was 「先量引擎」, after some words were misheard. It was read and measured on the Mac
+  that night, section 57, and nothing was done on a phone. **Qwen3-ASR as the Mac runs
+  it cannot recognise in the shape that is built**, with the app off the screen: Apple's
+  documentation refuses the graphics processor to an app that is not in front and states
+  no exception for a window, and MLX on the processor took 140 s for a 6 s sentence on
+  the Mac. It was not memory that settled it, which is what this entry used to ask.
+  **Not ruled out: Whisper's 626 MB model**, the best its makers list for this phone, on
+  the processor alone, or on the Neural Engine with the entitlement that iOS 27 asks for
+  in the background, which nobody is known to have been given on a free account and
+  which is the user's to ask Apple for. On the 25 recordings that model is about four
+  characters in a hundred better than the Mac's built-in recogniser, and it is slower.
+  Both engine targets compile for a phone as they stand. **What would settle the rest is
+  one trial on the phone, written out in section 57 and not to be made without the
+  user's word**: it downloads 627 MB to the Mac and takes the app's place on the phone
+  for an evening, and it says how long Whisper takes on the phone's processor behind the
+  window, whether the Neural Engine is refused there, whether Metal is, and how much
+  memory the app is given. More than about 3 s for a 6 s sentence, and Whisper is not
+  worth building. A Qwen3-ASR made for the Neural Engine exists in other people's
+  conversions; it would be an engine written anew, and it waits on the same entitlement.
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.
 - [ ] **P9. An icon**, when there is a logo.

@@ -182,9 +182,12 @@ retrofit. None is built until dictation itself is reliable.
   that night**: by the user's account the sentence was typed, and again with the
   window pushed off the edge of the screen, and a sentence left without a stop was
   ended and kept in the app. Then, in order: the settings a person needs; one's own
-  dictionary on the phone; and whether Qwen3-ASR fits in a phone's memory. The bundle
+  dictionary on the phone; and a better engine than the system's, if there is one. That
+  last was read and measured on the Mac on 2026-12-26: not Qwen3-ASR as the Mac runs it,
+  which needs the graphics processor, refused to an app that is off the screen, and
+  Whisper only if a trial on the phone, not yet asked for, says so. The bundle
   identifier, the logo, how it is distributed and the words about Full Access are the
-  user's and not decided. `docs/measurements.md` sections 51, 52, 54 and 56.
+  user's and not decided. `docs/measurements.md` sections 51, 52, 54, 56 and 57.
 
 ## Open decisions that need a human
 

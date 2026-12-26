@@ -4971,3 +4971,455 @@ pushed it off the edge, and the key still worked, as said above.
 - **What Apple makes of it.** A picture-in-picture window that shows no film, held up
   so that an app may listen, is not what the documentation describes the window for,
   and nothing here has been before App Review.
+
+## 57. A better engine on the phone: what may run off the screen
+
+2026-12-26, late in the evening, and nothing in it was done on a phone. Having tried
+what section 56 built, the user said that some words were misheard, and then, as the
+reviewing session relayed it, 「先量引擎」. The question, as that session put it: can a better
+engine than the system's recogniser run on the user's phone, an iPhone 15 Pro Max
+(`iPhone16,2`, 8 GB, iOS 27.3), **in the shape that is built**, where a sentence is
+recognised with the app off the screen behind its window? **This step was reading and
+the Mac only.** Nothing was installed or signed, no model was downloaded, nothing was
+added to the package, and the user's bench recordings were not read: the audio is three
+invented sentences in the fixture voice.
+
+**The answer. Qwen3-ASR as this repository runs it cannot recognise off the screen: on
+the graphics processor the system refuses it there, and on the processor it took 140 s
+for one sentence. Whisper is not ruled out, on the processor alone or, with an
+entitlement that iOS 27 newly asks for, on the Neural Engine. No phone has been asked,
+and the trial that would ask one is at the end, as a thing not done.**
+
+### How this was read, and what each kind of sentence here is worth
+
+Three kinds, kept apart in what follows.
+
+- **Measured or read here.** Run on this Mac by this session, or read by it in a file on
+  this Mac: the measurements, the phone SDK's headers, the packages' sources as pinned.
+  The Mac is an M4 Pro, ten fast cores and four slow, 64 GB, macOS 27.4, Xcode 27.3
+  (27C47) with Swift 6.4.4 and the iPhoneOS 27.3 SDK; mlx-swift 0.33.1 and
+  argmax-oss-swift 1.1.0.
+- **Fetched twice.** Apple's documentation pages are drawn by a script, and a plain
+  fetch of one returns its title and nothing else. One agent of this session read each
+  page through a tool that reported its text. A second, separately, fetched the JSON the
+  page is drawn from (`developer.apple.com/tutorials/data/documentation/` and the page's
+  path, with `.json`) and was asked of each sentence whether it was there word for word.
+  Every sentence below that is marked fetched twice came back so, and is written with
+  the page's own apostrophes and quotation marks. Nobody here saw the pages in a
+  browser.
+- **Only read.** Four agents read the web: Apple's other pages and its forum, the
+  makers' pages and data for WhisperKit, MLX and Qwen3-ASR, and what developers have
+  reported in public issue trackers. They were told to quote word for word, to give the
+  address, to say when a thing was not found, and to put no name of a person or of this
+  project in a search. What they brought is written below as a report, with where it was
+  read. Where a quotation is marked *(copy)*, this session found it afterwards in the
+  copy of the page that the agent had saved; the rest was not checked. A developer's
+  report is one person's account of one device.
+
+### The reviewing session's seven questions, in a line each
+
+1. How much memory the phone gives an app: Apple publishes no number; developers report
+   about 3.3 GB, and about 6 GB with an entitlement; off the screen nobody has measured.
+2. The graphics processor off the screen: refused, by Apple's documentation, with no
+   exception stated for a picture-in-picture window.
+3. Whisper: the best model its makers list for this phone is 627 MB; Core ML may use the
+   processor in the background, and from iOS 27 the Neural Engine only with an
+   entitlement.
+4. A smaller Qwen3-ASR: there is one, 1.0 GB at 8 bits, in a form this engine should
+   load; it meets the same refusal.
+5. Whether the two engine targets compile for a phone: both, as they stand.
+6. Time and memory on the Mac: the table below.
+7. How a model would reach the phone: in the bundle, copied from the Mac, or downloaded
+   by the app; 0.6 to 2.5 GB.
+
+### The graphics processor: refused to an app that is not in front
+
+Apple, "Preparing your Metal app to run in the background"
+(`developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background`),
+fetched twice:
+
+- "iOS and tvOS restrict a background app’s access to the GPU, to guarantee foreground
+  app performance. If a Metal command queue tries to schedule command buffers after the
+  app moves in the background, the system prevents those commands from executing."
+- "After your app moves into the background, if Metal sees a new command buffer from
+  your app, it returns an error, rather than scheduling the command buffer."
+
+The page names the error by what to check, a status of `error` and an error of
+`notPermitted`, whose own abstract is "An error code that indicates a process doesn’t
+have access to a GPU device." **It states no exception, for background audio, for
+picture in picture or for anything else, and it does not say that the app is ended.**
+Read here, in the SDK's `Metal.framework/Headers/MTLCommandBuffer.h`:
+`MTLCommandBufferErrorNotPermitted = 7`, "This process does not have access to use this
+device."
+
+MLX does its arithmetic in Metal. Its own page on iOS, read here in the pinned sources
+(`Source/MLX/Documentation.docc/Articles/running-on-ios.md`), speaks of memory and of
+the simulator, which MLX cannot use, and says nothing of an app that is not in front.
+
+Only read, what developers report:
+
+- MLX's examples, issue 230 (`github.com/ml-explore/mlx-swift-examples/issues/230`): a
+  crash on going to the background, "[METAL] Command buffer execution failed:
+  Insufficient Permission (to submit GPU work from background)
+  (00000006:kIOGPUCommandBufferCallbackErrorBackgroundExecutionNotPermitted)", and a
+  maintainer's advice to finish what is outstanding before the app leaves the screen.
+- Flutter, issue 158913 (`github.com/flutter/flutter/issues/158913`): a
+  picture-in-picture window with a view drawn by Metal in it, the app sent to the Home
+  Screen, and the same error "all the time"; a plain label in the same window went on
+  updating. That is drawing and not arithmetic, and whether the audio mode was on is not
+  said. **It is the one report found of Metal inside such a window.**
+- whisper.cpp, issue 3531, and llama.cpp, pull request 20306: going to the background
+  during Metal work aborted the program, on iOS 26.2.
+- Apple's forum, thread 765376: Apple's own sample for analysing sound "with background
+  modes set", and the same error when the phone locks or the app goes to the background.
+  The thread never says which mode.
+- A third party's notes on Qwen3-ASR on an iPhone
+  (`github.com/luokelabs/luoke-research`, notes LN-0008 of 2026-12-14 and LN-0019),
+  which this session read in the saved copy: a 12 GB iPhone 17 Pro Max on iOS 27.2.1,
+  the screen locked under a silent audio keep-alive, and MLX on the graphics processor
+  "Terminated after ~15 s", "on its first background GPU submission".
+
+**Not found, by anyone: Metal arithmetic tried under an audio session and a window of
+drawn frames, which is this app's shape. Nothing found says that it works.**
+
+`BGContinuedProcessingTask`, the one way Apple documents to the graphics processor in
+the background, does not fit a key on a keyboard. Read here, in the SDK's
+`BackgroundTasks.framework/Headers/BGTaskRequest.h`, of the resource `gpu`, iOS 26.0 and
+later: "Task submissions will be rejected if the submitting app does not have the
+correct entitlement. Background GPU execution is not supported on all devices." The
+entitlement it names is `com.apple.developer.background-tasks.continued-processing.gpu`.
+Fetched twice, that resource's page: "Not all devices support background GPU use." Only
+read: the request's page, "The app submits this request from the foreground. Submission
+needs to occur as a result of a person's action, such as tapping a button."; and Apple's
+forum, threads 801229 and 797538, where an engineer of Apple's says it is for iPads with
+an M3 or newer and no iPhone, and thread 816774, where a developer found it unsupported
+on every iPhone tried.
+
+### The processor instead: measured, and it is no way out
+
+MLX has a processor device as well, and nothing above speaks against that. It was tried
+on the Mac, from a copy of the sources outside the repository, with the engine's loading
+and its decoding each wrapped in `Device.withDefaultDevice(.cpu)`. (`Device.setDefault`,
+tried first, did not take: the line that names the device in use still said `gpu`.)
+
+| Qwen3-ASR 1.7B at 8 bits, the 5.9 s sentence | to load | to recognise | processor time | peak footprint |
+|---|---|---|---|---|
+| graphics processor, as built | 0.4 s | 0.25 s | 0.5 s | 3.25 GB |
+| processor | 41.5 s | 140.7 s | 182 s | 2.77 GB |
+
+One run of the second row. 182 s of processor time in 183 s by the clock is one core of
+fourteen. The text was the same to the character. **A phone's processor is slower than
+this one, so MLX on the processor is no way for this model to take dictation on a
+phone.** Not tried: a model that is not quantised, whose arithmetic may take another
+path through MLX, and the smaller model below. Neither is on this Mac.
+
+### Core ML: the processor is allowed; the Neural Engine, from iOS 27, by entitlement
+
+Whisper runs through Core ML, which uses the processor, the graphics processor or the
+Neural Engine as it is told for each part of the model.
+
+- **The graphics processor**: as above. Our engine puts the feature extraction and the
+  encoder there (`WhisperKitEngine.swift`, `ModelComputeOptions(audioEncoderCompute:
+  .cpuAndGPU)`, which is section 24's choice), and WhisperKit's own default puts the
+  feature extraction there (`melCompute: .cpuAndGPU`, read here in
+  `Sources/WhisperKit/Core/Models.swift`). So neither as it stands may recognise off the
+  screen. The change is to what Core ML is told, a few lines. Only read: WhisperKit's
+  issue 194, where a contributor says in August 2024, "It's true that CoreML cannot run
+  on GPU in the background", of an error reported in the feature extraction.
+- **The processor**: Apple, `MLComputeUnits`
+  (`developer.apple.com/documentation/coreml/mlcomputeunits`), fetched twice: "Use
+  MLComputeUnits.cpuOnly to restrict the model to the CPU, if your app might run in the
+  background or runs other GPU intensive tasks." Only read, the same contributor: "You
+  can also limit it to just CPU, but since our models are optimized to ANE, the CPU
+  accuracy may be degraded." On the Mac the processor wrote the same text, below.
+- **The Neural Engine**: allowed in the background until iOS 27, by reports only. The
+  same contributor: "I'd recommend using the ANE compute unit, which is allowed to
+  submit work in the background." Apple's forum, thread 832048, a developer in June
+  2026: "In iOS 26, Core ML reliably submits inference requests targeting the Neural
+  Engine in the background. In iOS 27 Seed 1, this capability is currently broken."
+  **iOS 27 changed it, and the user's phone is on 27.3.**
+
+Fetched twice, the iOS and iPadOS 27 release notes
+(`developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-27-release-notes`),
+under Core AI, New Features, two items:
+
+- "iOS 27 includes Neural Engine improvements for Apple Intelligence capable devices.
+  The system now restricts background access to the Neural Engine, similar to GPU usage
+  restrictions. Large model loading (over 1 GB) performance is improved on the Neural
+  Engine. Neural Engine memory usage is now attributed to your app process instead of
+  the system, and appears in the Allocations instrument. (174796039)"
+- "Access to the Neural engine when your app is in the background requires the new
+  entitlement: “com.apple.developer.background-tasks.continued-processing.inference”."
+
+The first item opens with the devices that can run Apple Intelligence and does not say
+whether the restriction is theirs alone. An iPhone 15 Pro Max is one of them by Apple's
+lists, which were not read again for this.
+
+And the entitlement's own page, Background Inference, a boolean, 27.0 and later, fetched
+twice: "This entitlement works with BGContinuedProcessingTask, which lets your app’s
+critical inference work finish on the Neural Engine even when your app moves to the
+background before the task completes." "The system also requires the entitlement for any
+Neural Engine access while your app is in the background, regardless of whether it’s
+running a continued background task. You can perform inference with Core AI, Core ML, or
+Metal Performance Shaders Graph."
+
+Not found: whether a free personal team may have that entitlement; which devices it
+works on; what becomes of a prediction that is refused, an error or the processor
+instead; anyone who has run with it on a phone. **Asking for it would register a
+capability with Apple, which is the user's to say.** Two reports do not fit and are not
+explained. The third party's notes above have their own Neural Engine build of Qwen3-ASR
+running for a minute and a half with the screen locked, on iOS 27.2.1 under "personal
+signing", and name no entitlement for it. And an issue of a dictation app
+(`github.com/getdictus/dictus-ios/issues/635`, only read) says that on an iPhone 15 Pro
+Max "WhisperKit background transcription works on recent chips despite the mel model's
+`.cpuAndGPU` default", which is from before iOS 27.
+
+### Memory
+
+Only read, all of it; the quotations marked *(copy)* were found in the saved copies.
+
+- Apple gives no number for any iPhone, in front or not. "The memory limit that triggers
+  the exception depends on the device, and once an app exceeds this limit, iOS
+  terminates it."
+  (`developer.apple.com/documentation/xcode/reducing-your-app-s-memory-use`.) Of
+  `os_proc_available_memory`: "Memory limits can change during the app life cycle and
+  don't necessarily correspond to the amount of physical memory available on the
+  device." Of the entitlement that raises the limit,
+  `com.apple.developer.kernel.increased-memory-limit`: "An increased memory limit is
+  only available on some device models."
+- Apple's kernel source (`bsd/kern/kern_memorystatus.c` in
+  `github.com/apple-oss-distributions/xnu`): "Some devices give entitled apps a higher
+  memory limit" and "Currently the default active and inactive limits are always the
+  same." *(copy)* The figures themselves come from the device and are not published.
+- Developers, by `os_proc_available_memory()`. On an iPhone 15 Pro Max on iOS 27.0 it
+  "returns about 3.3 GB", and with the entitlement the app "gets about 6 GB"
+  (`github.com/SideStore/SideStore/issues/1616`) *(copy)*. On an iPhone 16 Pro Max on
+  27.2.1, under a free personal team in Xcode, 3.29 GiB and 5.99 GiB
+  (`github.com/seedds/nxnative/issues/3506`) *(copy)*. Two more reports give 6 GB with
+  the entitlement on phones of 8 GB.
+- A free personal team: four reports from September to December 2026 say that a free
+  team was given the increased limit, and one says its profile lacked it and the build
+  for the device failed (`github.com/MrP42/local-voice-ai/issues/829`) *(copy)*.
+  Extended virtual addressing, which is address space and not memory, Xcode refuses such
+  a team in so many words: "do not support the Extended Virtual Addressing capability"
+  *(copy)*. Apple's table of capabilities has no row for the increased limit; on its
+  forum (thread 858620) an engineer of Apple's calls that table often out of date and
+  says the way to know is to try.
+- **Off the screen nobody has measured**, with audio, with a window or with neither.
+
+Against that, Qwen3-ASR 1.7B measured 3.25 to 3.74 GB of footprint on the Mac for one
+sentence, which is at or over the default reported for this phone. It no longer matters,
+the model being ruled out another way. Whisper's models are far under it.
+
+### Whisper for this phone
+
+Read here, in WhisperKit's sources as pinned (`Models.swift`, the table it uses when its
+makers' list cannot be fetched): for the chips "A16, A17 Pro, A18" and identifiers that
+begin `iPhone16`, the default model is `openai_whisper-base` and fourteen are supported,
+of which the best is `openai_whisper-large-v3-v20240930_626MB`, OpenAI's large-v3-turbo
+compressed. **The full turbo that the Mac uses, 1.5 GB, is not among them.** The makers'
+published list says the same, with A19 added *(copy)*, and the summary of their own run
+on this model of phone says "Skipping model openai_whisper-large-v3-v20240930, disabled
+for iPhone16,2." *(copy)*
+
+Only read, the makers' data (`huggingface.co/argmaxinc/whisperkit-coreml` and their
+benchmark sets):
+
+| folder | size | their figures on an iPhone 15 Pro Max |
+|---|---|---|
+| `openai_whisper-base`, the default | 147 MB | |
+| `openai_whisper-small` | 487 MB | |
+| `openai_whisper-large-v3-v20240930_626MB`, which they recommend | 627 MB | 3.5 to 5.6 times as fast as the audio; peak 302 MB |
+| `openai_whisper-large-v3-v20240930_turbo_632MB` | 646 MB | failed in their run of June 2025 |
+| `openai_whisper-large-v3_947MB` | 948 MB | long recordings about half wrong, in both their runs |
+
+Those figures are from June 2025: iOS 18.5, English, the app in front; the peak is the
+agent's reading of their raw file. **No Chinese figure measured on any phone was found,
+from anyone.** For Chinese the makers have 400 clips of Common Voice run on a Mac and
+scored by the character, with the language given: 27.2 for the 626 MB model against 25.3
+for the full turbo.
+
+On the user's own 25 recordings, on this Mac: the 626 MB model 18.2% as recognised and
+17.8% corrected, and `small` 28.3% and 27.1% (section 24); the Mac's built-in recogniser
+22.1% and 21.5% (section 43). **Like with like, the 626 MB model is about four
+characters in a hundred better than the built-in engine, and `small` is worse than it.**
+The two sections were measured on different days, and the phone's own recogniser has not
+been run on those recordings. Section 18 has two more things about these models from the
+Mac: the 626 MB one took 211 s to load the first time, and the `_turbo_632MB` one
+returned nothing when it was given a prompt.
+
+In the app's size, measured here as objects compiled for a phone before any linking:
+WhisperKit 2.0 MB and its core 1.6 MB; MLX 28.5 MB and 2.1 MB, with a bundle of shaders
+of 5.2 MB. The app is 5.0 MB now.
+
+### A smaller Qwen3-ASR
+
+Only read; the three rows of figures were checked in the saved copy of the makers' page.
+
+- It exists: `Qwen/Qwen3-ASR-0.6B`, Apache-2.0, released with the 1.7B. By its
+  `config.json` it has an encoder of 18 layers 896 wide against 24 of 1024, and a
+  language model 1024 wide against 2048, of 28 layers both: 0.94 thousand million
+  parameters against 2.35.
+- In MLX's form: `mlx-community/Qwen3-ASR-0.6B-4bit`, `-5bit`, `-6bit`, `-8bit` and
+  `-bf16`, with 0.71, 0.78, 0.86, 1.01 and 1.56 GB of weights and the same set of files
+  as the model this engine loads. The engine reads a model's dimensions from
+  `config.json` and pins a download by size and SHA-256, so it should load one, given a
+  manifest for it. **Not tried: none is on this Mac.**
+- The makers' Mandarin figures, errors in a hundred by their own tests:
+
+| | Whisper large-v3 | Qwen3-ASR 0.6B | Qwen3-ASR 1.7B |
+|---|---|---|---|
+| WenetSpeech, net | 9.86 | 5.97 | 4.97 |
+| AISHELL-2 | 5.06 | 3.15 | 2.71 |
+| Common Voice, zh-TW | 7.84 | 5.59 | 3.77 |
+
+- Quantised, by a third party's card
+  (`huggingface.co/felixfu824/Qwen3-ASR-0.6B-MLX-mixed-6-8bit`): on Common Voice zh-TW,
+  5.85 unquantised against 11.22 for the 4-bit conversion. A Mandarin figure at 8 bits
+  was not found; for English another third party found 8 bits the same as unquantised.
+- On a phone, by the third party's notes above *(copy)*: the 8-bit 0.6B through MLX on a
+  12 GB iPhone, in front, 1.29 GB at its peak and 234 ms a clip. On a phone of 8 GB: not
+  found.
+- Others have converted the 0.6B model for Core ML and the Neural Engine. That would be
+  an engine written anew or a dependency, not a model `Qwen3ASREngine` can load, and off
+  the screen it meets the Neural Engine's entitlement.
+
+### Whether the engines compile for a phone
+
+Measured here. From a copy of the worktree outside the repository, with no `iOS/` folder
+and no `Local.xcconfig` in it: `xcodebuild -scheme WhisperKitEngine`, and again with
+`-scheme Qwen3ASREngine`, each with `-configuration Release -destination
+'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`. Both `BUILD SUCCEEDED`, in 18 s and 40
+s, **with no source changed**. One warning came from these sources, in
+`WhisperKitEngine.swift`, and the Mac's build has it as well. Compiled, and no more:
+nothing was linked into an app or run on a phone. Resolving the packages may have asked
+GitHub about the versions already pinned, as every build that day did.
+
+The products were looked through for the two private values before they were deleted:
+none in 5,601 files, and none in the 2,789 of the command-line tool built for the Mac
+from the same copy, also signed by nobody. The simulator build of the same day carried
+the team in its simulated entitlements (`iOS/README.md`); these two, which sign nothing
+and have no entitlements, did not. That is two builds, and the rule that no product is
+shared stands as it was.
+
+### On the Mac: time and memory
+
+Measured here. Three invented sentences said by the fixture voice (`say -v Meijia`, 16
+kHz), of 5.9, 14.4 and 20.3 s. `sayingtype transcribe --mode raw` with no personal
+files, a process for each sentence, two runs of each after the model's file had been
+read once. The time is what the command prints as `recognised in`; the memory is the
+peak memory footprint that `/usr/bin/time -l` prints. Where two runs differed by more
+than 0.03 s both are given.
+
+| | 5.9 s | 14.4 s | 20.3 s | peak footprint |
+|---|---|---|---|---|
+| Qwen3-ASR 1.7B at 8 bits | 0.25 s | 0.53, 0.70 s | 0.76 s | 3.25 to 3.74 GB |
+| Whisper large-v3-turbo, 1.5 GB, as built | 1.10 s | 1.39 s | 1.61 s | 0.41 GB |
+| the same, Neural Engine only | 1.13 s | 1.42, 1.47 s | 1.65 s | 0.11 GB |
+| the same, processor only | 1.47 s | 1.87 s | 2.14 s | 0.18 GB |
+| Whisper small, as built | 1.13 s | 1.40 s | 1.67 s | 0.64 GB |
+| the same, Neural Engine only | 0.59 s | 0.87 s | 1.12 s | 0.09 GB |
+| the same, processor only | 1.15 s | 1.67 s | 2.05 s | 0.09 GB |
+
+- Qwen3-ASR was run with the tool built from `main` on 2026-12-25. Whisper's rows are
+  from a tool built from the copy, signed by nobody, with one switch added for what Core
+  ML is told. "As built" is the feature extraction and the encoder on the graphics
+  processor and the decoder on the Neural Engine; the other two tell Core ML the one
+  thing for all three parts.
+- **The text was the same to the character in all three ways, for both models and all
+  three sentences.** That is three sentences in a synthetic voice.
+- Processor only took 3.5 to 5.3 s of processor time a sentence, against about one
+  second as built. It is quick by the clock because this Mac has ten fast cores, where
+  the phone's chip is described as having two, which was not read again for this. **The
+  Mac's processor-only figure is a floor for the phone, and no estimate of it.**
+- The first load for the Neural Engine alone took 28 s for the turbo model and 15 s for
+  `small`, once, while Core ML made each ready for it, and under half a second after
+  that. Core ML keeps what it made in a cache of its own, which is on this Mac now.
+- The Mac's footprint leaves out what the Neural Engine holds. The release note quoted
+  above says that on iOS 27 it is counted against the app.
+- Section 24 has 0.83 s as this model's median over the 25 recordings, inside one
+  process. Why the first sentence of a process takes 1.1 s here was not looked into.
+
+### How a model would reach the phone
+
+Three ways, none of them tried.
+
+- **Inside the app's bundle.** The phone downloads nothing and contacts nobody, and the
+  app grows by the model.
+- **Copied from the Mac into the app's container.** `xcrun devicectl device copy to`
+  takes `--domain-type appDataContainer` or `appGroupDataContainer` with
+  `--domain-identifier`, by its own help, read here. It needs the phone on a cable and
+  an app installed for development.
+- **Downloaded by the app**, as the Mac's is on first use: one connection from the phone
+  to Hugging Face, which learns the phone's address and which model, and nothing that
+  was said or typed. It is the only way for a person without this Mac, and the words
+  about nothing leaving the phone would have to say it, as the Mac's say that a model
+  already there is loaded without the network.
+
+Storage: 627 MB for Whisper's 626 MB model, 1.01 GB for Qwen3-ASR 0.6B at 8 bits, 2.47
+GB for the 1.7B, and whatever Core ML keeps ready for the Neural Engine beside it, whose
+size was not found.
+
+### The trial that would settle the rest, not done
+
+**None of this has been asked of the user, and none of it is to be done without their
+word.** It is written down so that what is asked is this and nothing wider.
+
+- **What**: Whisper's 626 MB model through the engine already in the repository,
+  recognising behind the window.
+- **Downloaded, to the Mac, once**: the folder `openai_whisper-large-v3-v20240930_626MB`
+  of `argmaxinc/whisperkit-coreml`, 627 MB. Hugging Face learns this Mac's address and
+  which files, and nothing of the user's. Its tokenizer should be the one already on
+  this Mac for the full turbo; that was not verified.
+- **Installed**: what is in the repository with a trial screen and the Whisper engine
+  added, built from a copy outside it, signed with the profiles already on the Mac and
+  without `-allowProvisioningUpdates`, so that nothing new is registered with Apple and
+  no entitlement is added. It has the same identifiers, so it takes the app's place on
+  the phone as the trial builds of section 56 did, with the keyboard in it as it is, so
+  that nothing the user set up on the phone has to be done again, and what is in the
+  repository goes back afterwards. The model is inside the bundle, about 635 MB in all,
+  and the phone contacts nobody.
+- **Measured**, on the three invented sentences, which are in the bundle, with the
+  microphone never opened. In front: the processor alone, then the Neural Engine: the
+  time to load, the seconds a sentence takes, and whether the text is the Mac's. Then
+  behind the window, with the user in another app: the processor alone, which is the
+  question; then the Neural Engine with no entitlement, to see whether it is refused,
+  moved to the processor or run, and the error's words; then one empty Metal command
+  buffer, to see `notPermitted` with the window up. At each step
+  `os_proc_available_memory()` and the footprint. The results are figures and error
+  texts on the trial screen, for a photograph, and nothing is fetched from the phone.
+- **The user's part**: the phone on its cable for the install; then standing by switched
+  on, one button, the Home Screen for a few minutes, and a photograph of the screen.
+- **Where it would be dropped**: the built-in engine typed 1.0 s and 0.5 s after the
+  stop in section 56's fifth trial. If Whisper on the processor behind the window takes
+  more than about 3 s for the 6 s sentence, it is not worth building.
+
+**What both sessions would do first is not this.** The prize is about four characters in
+a hundred, for an engine that is slower and that loses words across a pause (backlog
+18e). A name that is misheard is the dictionary's work with any engine, and the phone
+has no dictionary of the person's own yet (backlog P6). That is what the reviewing
+session is putting to the user, who has not answered.
+
+### What is not known
+
+- **Anything about a phone.** Every figure here is from the Mac or from somebody else's
+  page.
+- How long Whisper takes on the phone's processor alone, in front or behind the window,
+  and whether it writes the same text there.
+- Whether the Neural Engine is in fact refused behind a window with audio running on iOS
+  27.3, what a refusal looks like, and whether a free personal team may have the
+  entitlement.
+- Whether Metal is refused behind this app's window. The documentation says so and
+  states no exception; this app's shape has not been tried by anyone found.
+- How much memory this phone gives the app, in front and off the screen.
+- How the phone's own recogniser does on the 25 recordings. The built-in figure here
+  is the Mac's recogniser.
+- Qwen3-ASR 0.6B on the user's voice, and whether this engine loads it. It could only
+  recognise with the app in front, which is the trip for each sentence that section 52
+  has the user trying and not liking.
+- MLX on the processor with weights that are not quantised.
+- Most of what developers reported: read by an agent and not checked, except where
+  marked.
+
+The copy with the two trial switches is in this session's scratch folder and nowhere
+else, and goes when that is cleared.

@@ -610,6 +610,22 @@ until the app is deleted; the user has not been told what to do with it.
   on return, six times of six. **The keyboard that types it may be a new process** (four
   in one evening), so nothing may be kept in the keyboard's memory that a sentence
   depends on across a trip. Nothing of A is in the repository.
+- **The phone's engine is the system's recogniser, and Qwen3-ASR as the Mac runs it
+  cannot take its place in the shape that is built** (read and measured on the Mac on
+  2026-12-26, at the user's word after some words were misheard; nothing was done on a
+  phone; section 57). A sentence is recognised with the app off the screen, and Apple's
+  documentation refuses the graphics processor to an app that is not in front, with no
+  exception stated for a window; MLX on the processor took 140 s for a 6 s sentence on
+  the Mac. Whisper's 626 MB model is not ruled out, on the processor alone, or on the
+  Neural Engine with an entitlement iOS 27 newly asks for in the background, which
+  would be registered with Apple and is the user's to say. It is about four characters
+  in a hundred better than the built-in recogniser on the 25 recordings, and slower.
+  **The trial on the phone that would settle it is written out in section 57 and is
+  not made without the user's word.** Both engine targets compile for a phone as they
+  stand; the keyboard must never link either. A person's own dictionary on the phone
+  (backlog P6) is what was recommended first: the app already hands the dictionary's
+  terms to the recogniser, **which measured as no help on the Mac** (section 43), so
+  what is sure of a dictionary is the correction and not the hearing.
 - `AudioResampler` moved to a target of its own, `SayingTypeAudio`, because
   `SayingTypePlatform` imports AppKit. Nothing in it changed.
 - **The user's bundle identifier and Apple team are in `iOS/Config/Local.xcconfig`, which
@@ -646,7 +662,7 @@ system's own question
 about speech
 recognition says the sound is sent to Apple, above our line that says it is not; the
 engine refuses when the device cannot do it alone. `iOS/README.md`,
-`docs/measurements.md` sections 51, 52, 54 and 56.
+`docs/measurements.md` sections 51, 52, 54, 56 and 57.
 
 Not built: Polish mode.
 

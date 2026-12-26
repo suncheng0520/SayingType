@@ -133,9 +133,16 @@ placeholder identifier, carried the team identifier 64 times: as the prefix of
 `Entitlements-Simulated.plist`, and the keyboard's), and inside the app's and the
 keyboard's binaries, where those entitlements are embedded. Its log, with the private
 names taken out, had none. `DEVELOPMENT_TEAM` is empty in `Shared.xcconfig`; where Xcode
-took the team from was not established. What follows: **no product is ever shared or
-attached, whatever it was built for**, only photographs and logs with the names taken
-out, and a product is deleted when it is done with.
+took the team from was not established. One thing points somewhere. A simulator build
+made on the morning of 2026-12-25, whose newest file was of 11:01, 449 MB, had neither
+private value in it; it was made before Xcode's preferences held a team for the account,
+which they did from about 17:39 that day (`docs/measurements.md` section 51). The build
+of 2026-12-26 was made the same way, for a simulator from sources with no
+`Local.xcconfig`, and carried the team. That points to the team Xcode holds for the
+account that is signed in, and proves nothing: it is one build before and one after.
+What follows: **no product is ever shared or attached, whatever it was built for**, only
+photographs and logs with the names taken out, and a product is deleted when it is done
+with.
 
 Then, in the app, the keyboard symbol at the top right has the steps for switching the
 keyboard on and a field to try it in. After that: 鍵盤待命 on the main screen, another
@@ -202,8 +209,12 @@ engine.
 
 ## What it does not do
 
-- No Qwen3-ASR. Whether a phone has the memory for it is a later question; the built-in
-  recogniser is the one on the Mac that measured least accurate.
+- No Qwen3-ASR, and not as the Mac runs it for as long as a sentence is recognised with
+  the app off the screen: an app that is not in front is refused the graphics processor,
+  and on the processor it took 140 s for one sentence on the Mac. The built-in recogniser
+  is the one on the Mac that measured least accurate. Whether Whisper's 626 MB model
+  would do better on a phone is backlog P7; nothing has been tried on one.
+  `docs/measurements.md` section 57.
 - No settings, no dictionary of one's own on the phone, no teaching a word, no history
   kept past the app being closed.
 - No letters on the keyboard. The person's own keyboard is one press of the globe away.
