@@ -988,11 +988,11 @@ bring, and its source was left unread, so that there was nothing to blend.
 
 Typeless was named by the user on 2026-12-24 as the shape the phone app should have: an
 app that is the place of control, with a keyboard a person switches on in the system's
-settings. **Nothing of it has been looked at**: not the app, its screens, its code or its
+settings. **Nothing of it was looked at then**: not the app, its screens, its code or its
 own pages, and a search on 2026-12-25 found no page of theirs that says how its keyboard
-reaches a microphone. What was taken is that sentence of the user's, and the phone
-section above is built from it and from Apple's documentation. Its name, icon and look
-are not to be imitated.
+reaches a microphone. One was found the next day, and is below. What was taken is that
+sentence of the user's, and the phone section above is built from it and from Apple's
+documentation. Its name, icon and look are not to be imitated.
 
 On 2026-12-25 the user asked for that kind of keyboard to be looked into, and the kind
 was read about, not the product. `docs/measurements.md` section 52 has the sources and
@@ -1025,4 +1025,45 @@ one.
   the app opened once and kept connected, and went to the hidden web view when that
   appeared, marked as an experiment with the trip to the app kept behind it.
 
-Nothing is built from any of it yet. The user chooses the shape.
+On 2026-12-26 the user, having made the trip to the app on their phone and not liked
+it, asked how the product they had named has a microphone where its keyboard is, and
+for that to be tried. **One page of Typeless's own was read that day and nothing else
+of it**: the entry in its release notes for its picture-in-picture mode. Section 54 of
+`docs/measurements.md` has the quotations, and what was read around them. **No code of
+any of these was read either**: a pull request's or an issue's description, a README,
+Apple's pages and one header of Apple's SDK.
+
+- From Typeless's release notes: that the app stays off the screen behind a
+  picture-in-picture window, and that the microphone is on only while the person
+  speaks. That second sentence is the promise here already, and is why the shape was
+  worth looking at.
+- From type4me, by a pull request's description: that on a real iPhone the microphone
+  opened from the background in under a tenth of a second with such a window up, the
+  orange dot lit only while recording, with public calls. And that a private call tried
+  before it crashed the phone's home screen, which is one more reason for public calls
+  only.
+- From dictus-ios, by an issue and a pull request: what the system's log shows of the
+  audio session at rest and on a press, which is where setting it for playback and
+  leaving it inactive between sentences comes from; that keeping the input open and
+  muted instead quietens other apps' music for as long as it lasts; and that a refused
+  start gives the same code the keyboard here was given.
+- From utter, by a pull request: that without the window the app is suspended within
+  seconds, and with it lasts its five idle minutes; and that another app's window takes
+  this one's place.
+- From chirp, by a pull request not run on a device: that the window can show a card of
+  the app's own drawing in place of film, and that the system starts it only from a
+  tap.
+- From Apple's SDK header: that the video-call kind of window "must only be used when
+  a video call is active". So the kind drawn from the app's own frames comes first,
+  and the other is never used without the user's word for exactly that.
+- From an Apple engineer's reply to a keyboard refused a recording: the question
+  whether the keyboard was "indicating dictation support", which this one never did.
+
+What this project adds that none of them describes: the app acts only on a request
+that the keyboard left in the folder the two share, a few seconds old at most and good
+for once, because a notification can be posted by any app; the keyboard goes on saying
+that it is in front of somebody, and the app stops listening when it stops saying so;
+and the window says what it is.
+
+Nothing is built from any of it yet. A probe was built outside the repository and has
+run in a simulator only. The user chooses the shape.

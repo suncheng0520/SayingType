@@ -4123,8 +4123,9 @@ Mac without root. So this is their word, for one try.
    were wrong was not said.
 2. **A keyboard may not listen.** 試鍵盤錄音 answered with the line that begins
    系統不讓鍵盤錄音. That line is shown only when the microphone's permission was not
-   what stopped it, so the probe was refused at a later step. **The step and the
-   system's error code were not read out**, and are still wanted. Apple's guide for
+   what stopped it, so the probe was refused at a later step. The step and the
+   system's error code were not read out then; a later build's record has them, the
+   start of the audio engine and 2003329396, in section 52. Apple's guide for
    extensions says the same in general: a custom keyboard has no access to the
    microphone.
 3. **The shared folder: not answered.** They did not say whether 貼上剛才那句 typed
@@ -4164,8 +4165,10 @@ them is invented.
 (section 51), and the user finds typing a sentence the app left unnecessary, so the
 keyboard as built does nothing they want. They asked for the kind of keyboard that has a
 microphone key to be looked into before anything is built. This is what was read that
-day, kept apart by who wrote it, and one trial in a simulator. **Nothing here ran on a
-phone, and nothing was built in the repository.**
+day, kept apart by who wrote it, and one trial in a simulator. **Nothing was built in
+the repository.** A trial on the phone followed the same evening and is at the end; it
+was stopped the next morning, at the user's word, and section 54 has what was looked
+into after it.
 
 Everything was read through a fetch on 2026-12-25 and not in a browser. Apple's forum
 shows a post's month and not its day.
@@ -4331,6 +4334,134 @@ times:
 shared the folder all the same, which a phone is said not to do. The return was made
 from the Mac, not by the arrow, which nothing here can press. No sound was involved.
 
+### On a phone: the trip, tried
+
+2026-12-25, the evening. The user chose A, and agreed to a trial build on their phone
+that would be replaced afterwards. It was built from a copy of the sources outside the
+repository, with the same identifiers and the same two profiles as the first build, so
+nothing new was registered with Apple. What it adds: a URL scheme; two keys on the
+keyboard, 試驗一, which opens the app and has it leave a fixed sentence, and 麥克風,
+which opens the app already listening; the app leaving a sentence for the keyboard with
+nobody pressing 交給鍵盤, marked as asked for, when the keyboard was what opened it;
+the keyboard typing such a sentence when it comes up; and a record that both programs
+write, of times, counts and codes and never a word.
+
+**The record could not be fetched from where it was first written.** `devicectl device
+copy from` reaches the shared container, and answered that the folder the sentence
+waits in is outside what the container's access policy allows (error 11007). `Library`
+in that container, and what is under it, may be copied. A second trial build wrote the
+record under `Library/Caches` and moved what the first had written, and it was read
+whole. Two things follow that outlast the trial: a paired Mac cannot fetch the waiting
+sentence with that command, and a program here can leave a record that is read without
+root, which the system's log cannot be (backlog P12).
+
+#### The fixed sentence, three times
+
+By the user's account the app came up, the arrow was there, and the sentence appeared
+by itself. By the record, the same each time:
+
+- Full Access on, the shared folder there. The application object was found eight
+  steps along, as in the simulator, and `open` answered true.
+- The sentence was typed at the moment the keyboard came up again in the other app,
+  0.3 to 0.4 s before the system told the keyboard that its host was active.
+- **The keyboard is not one process.** The first time the user stayed in the app 23 s,
+  and the keyboard that came up afterwards was a new one. It typed the sentence all the
+  same, because that it had been asked for was in the file and not in the keyboard's
+  memory. Over the evening the keyboard was four processes. Nothing A needs may be kept
+  in the keyboard's memory.
+- The system does tell a keyboard about the app it is in: that it will resign, has gone
+  to the background, will come forward and is active all arrived, not every one every
+  time and some of them twice.
+- The app's own word that it has left the screen comes 0.5 to 0.7 s after the keyboard
+  is already up in the other app, five times of five. Anything timed from it is late by
+  that much.
+
+#### A sentence said, twice, and what was not tried
+
+| | short | long |
+|---|---|---|
+| from the app being opened to listening | 148 ms | 113 ms |
+| recorded | 5.6 s | 61.1 s |
+| recognised in | 0.49 s | 2.20 s |
+| characters | 6 | 216 |
+| the app when the engine answered | on the screen | on the screen |
+| attempt | first | first |
+| from the sentence being left to typed | 1.7 s | 7.9 s |
+
+Both were typed by themselves when the keyboard came up, with nobody pressing 交給鍵盤,
+which the user confirmed for each. From a cold start the app was listening 234 ms after
+it was opened and 0.7 s after the key was pressed; that recording was 6.2 s with a
+loudest sample of 0.0037, the engine answered that it heard nothing, and nothing was
+typed.
+
+**Neither was the two-press journey.** In both the recording had ended, and the engine
+had answered, while the app was still on the screen: the recording ended about 2 s and
+10 s before the keyboard was back. The limit did not end them, at 5.6 and 61.1 s of 120, and leaving
+did not. The record has no line for what ends a recording, which is a gap in the
+trial; the times fit the app's own button, pressed before the arrow. So what was tried
+is three presses, and **whether a sentence is recognised once the app has left the
+screen is as open as it was.** Every time the app left the screen in this record it
+was idle.
+
+Of the long one the user said some characters seemed to be missing, and not where. The
+record cannot say: it has counts and no times within a recording. 216 characters in
+61 s is 3.5 a second, which settles nothing. What would tell is where each piece the
+recogniser reported lay in the recording, and the gaps between words.
+
+#### A keyboard recording, nine times
+
+試鍵盤錄音, pressed nine times, answered the same each time: permission granted, the
+audio session's category set, the session made active, an input found, and then
+refused at the start of the audio engine with code 2003329396, which is the four
+characters `what`, the audio session's unspecified error. No frame arrived. This is
+the step and code section 51 was waiting for.
+
+#### The rest of that evening's record
+
+Fifty-seven lines were written after the record was first copied, at 19:30, and were
+read the next morning.
+
+- 試鍵盤錄音 five more times, the same step and the same code: fourteen of fourteen.
+- 試驗一 once more. The sentence was typed 0.1 s after the app left it and 0.3 s
+  before the keyboard went away, with the app already coming to the front: six typed of
+  six, and this one at the start of the trip, not at its end, where the person does not
+  see it go in.
+- 麥克風 once more: listening 125 ms after the app was opened, and ended 2.5 s later
+  with the app on the screen. The engine answered that it heard nothing, the loudest
+  sample 0.0022, and nothing was typed. **Three dictations were begun by the key, and
+  none was recognised with the app off the screen.**
+- **The trial build writes a line with the time whenever the keyboard comes up or goes
+  away**, in any app, for as long as it is on the phone. Two such pairs later that
+  evening have nothing to do with a trial. The line has no word in it and no app's
+  name. The user was told the next morning.
+
+#### A third build, and the trial stopped
+
+The record had no line for what ends a recording, and none for where in a recording
+the recogniser's pieces lay. A third trial build writes both: the button, the limit, an
+interruption and a change of the way in each leave a line, and so do the times of the
+pieces and the longest gaps between them, as figures. It was installed on 2026-12-26 at
+10:34 and has not been run.
+
+What the user said that morning, having made the trip the evening before:
+
+- **They pressed the app's button before the arrow because they took it for the way to
+  finish.** The screen the key opens is the app's ordinary one, with its large button,
+  and it reads as "stop first, then go back". That is the third press, and it is the
+  screen's fault and not theirs. A screen opened by the key needs no button that looks
+  like the way to finish: one line that points at the system's arrow, and a small way
+  to discard.
+- They asked for a return button of the app's own in place of the arrow. There is
+  none to make: the engineers' answers above are that nothing brings the host app back
+  and that the app cannot learn who opened it. In A the arrow already is the one press
+  that ends the sentence and returns.
+- They do not find the trip good, and asked why the microphone cannot be had where
+  the keyboard is when another product has it.
+
+**The trial is stopped until they have chosen what they want, and nothing more is
+installed meanwhile.** The two-press journey, 麥克風 and then the arrow with nothing
+else touched, has still not been made by anybody.
+
 ### What could not be read
 
 Forum threads 836958 and 826462, refused for too many requests; thread 836168 and a
@@ -4339,11 +4470,280 @@ first third. Nothing of Typeless's own.
 
 ### What is not known
 
-- On a phone: whether the key opens the app, whether the arrow is drawn, whether the
-  keyboard is still up on return or the field has to be touched.
 - Whether a sentence is recognised once the app has left the screen. The app asks for
-  the time and tries again on return; nobody has seen it work.
+  the time and tries again on return; nobody has seen it work, and the trial on a phone
+  did not come to it in three dictations.
+- Whether a sentence typed at the start of a trip, as the sixth fixed one was, is a
+  thing A would ever do: there it is typed on return, and this was a sentence left the
+  moment the app opened.
+- Where the long dictation lost characters, if it did.
+- Whether the field ever has to be touched on return. In six trips the keyboard was up
+  again each time, and the user said of each sentence that it appeared by itself; the
+  record cannot say what was touched.
 - For C: whether it works on this phone, whether the recogniser can be used from inside
   a keyboard, and how much memory a keyboard is allowed here.
 - What Apple makes of B or of C. Nothing read has Apple saying either is allowed, or
   that it is not.
+
+## 54. An app that stands by behind a picture-in-picture window
+
+2026-12-26, at the user's word. Having made the trip of section 52 they said it is not
+good, and asked why another product has the microphone where the keyboard is. A page of
+that product's own says how, in its own words, and they asked for it to be tried. This
+is what was read that day, kept apart by who wrote it; a probe built outside the
+repository; and what the probe did in a simulator. **Nothing here ran on a phone, and
+nothing was built in the repository.** Section 53 is on `main`.
+
+Everything was read through a fetch and not in a browser. **Apple's forum refused every
+fetch from this session that day**, as too many requests: threads 841057, 836168,
+843118, 793010, 120038, 762705 and 776124 were not read. Of threads 815566, 855269,
+821235 and 23355 only what a search tool said of them was seen, a title or a sentence,
+and nothing is taken from that here. One thread, 775077, was read by the reviewing
+session through a fetching agent and is given below as it was passed on.
+
+### What the product says of itself
+
+Typeless's release notes, the entry dated "June 8, 2026", "iOS app V1.9.0", under
+Picture in picture:
+
+- "With Picture in picture mode, you can start speaking right away without switching
+  apps to turn on your microphone."
+- "Typeless stays off-screen, and your microphone only turns on when you speak to save
+  battery."
+- The steps it gives: "Tap the toggle on the Home tab to turn on Skip app switching."
+  "Drag Typeless off the left or right edge of the screen to tuck it away." "Open any
+  app and tap a text field to show Typeless keyboard." "Tap the Speak button, and your
+  mic turns on only when you're speaking."
+
+This page is all of Typeless that was read: not the app, its screens or its code.
+
+### What Apple's documents say
+
+Apple's reference pages on picture in picture, read as the text the documentation site
+serves. Every quotation but the first was found again word for word by the reviewing
+session's own fetch; the first is on a page that fetch did not read, and was fetched a
+second time from here.
+
+- The class's own page, `AVPictureInPictureController`, in its overview: "To use
+  Picture in Picture, you need to configure your app to support background audio
+  playback."
+- "Adopting Picture in Picture in a custom player": "To participate with PiP in iOS and
+  tvOS, customize your app's audio playback capabilities by configuring its audio
+  session and background modes." And: "The system supports displaying content from an
+  AVPlayerLayer or AVSampleBufferDisplayLayer in a PiP window." And, in a note marked
+  important: "Only begin PiP playback in response to user interaction and never
+  programmatically. The App Store review team rejects apps that fail to follow this
+  requirement."
+- "Adopting Picture in Picture for video calls": "In iOS 15 and later, AVKit provides
+  PiP support for video-calling apps, which enables you to deliver a familiar
+  video-calling experience that behaves like FaceTime." "The PiP window doesn't receive
+  touch events when you use AVPictureInPictureVideoCallViewController, so you can't
+  customize the window's user interface by adding buttons." "By default, PiP starts
+  when a user moves to the background if your source view is full-screen, or you set
+  canStartPictureInPictureAutomaticallyFromInline to true."
+- That property's page, `canStartPictureInPictureAutomaticallyFromInline`: "Only set
+  this value to true for content that you intend to be the user's primary focus."
+- The video-call page again, not quoted: an entitlement is asked only for the camera,
+  and only where the app is built for a system before iOS 16.
+- **No page read says that an app goes on running while its window is up**, which is
+  what the whole shape rests on. Two pages guessed at were not there: the audio
+  session's error for a recording that cannot start, and the interface guidelines on
+  picture in picture.
+
+The SDK's own header on this Mac, `AVPictureInPictureController_VideoCallSupport.h` in
+the iOS 27.3 SDK, says more than the pages do:
+
+- Of the video-call view controller: "This class must only be used when a video call is
+  active. When a video call ends, set `AVPictureInPictureController.contentSource` to
+  `nil` or to another content source."
+- "Note that even when Picture in Picture is active, the device may be locked or Picture
+  in Picture may be stashed off screen. In such cases, the camera will be unavailable
+  until the device is unlocked or Picture in Picture is unstashed." It says this of the
+  camera and nothing of the microphone.
+- Of the start as the app is left: "This property must only be set to YES for content
+  intended to be the user's primary focus."
+
+App Review's guidelines, read the same day:
+
+- 2.5.4: "Multitasking apps may only use background services for their intended
+  purposes: VoIP, audio playback, location, task completion, local notifications, etc."
+- 2.5.14: "Apps must request explicit user consent and provide a clear visual and/or
+  audible indication when recording, logging, or otherwise making a record of user
+  activity." "This includes any use of the device camera, microphone, screen
+  recordings, or other user inputs."
+- 4.4.1, which section 52 had only as an engineer quoted it, in full. Keyboard
+  extensions must: "Provide keyboard input functionality (such as typed characters);"
+  "Follow Sticker guidelines if the keyboard includes images or emoji;" "Provide a
+  method for progressing to the next keyboard;" "Remain functional without full network
+  access and without requiring full access;" "Collect user activity only to enhance the
+  functionality of the user's keyboard extension on the iOS device." They must not:
+  "Launch other apps besides Settings; or" "Repurpose keyboard buttons for other
+  behaviors (such as holding down the "return" key to launch the camera)."
+- How far these three can be trusted to the letter: this session's fetch read the
+  first 79,870 characters of the page's 114,387 word for word, and by its report all
+  three were in that part. The reviewing session's fetch found 2.5.4 word for word and
+  got 2.5.14 and 4.4.1 only as a summary, which agreed. So 2.5.14 and 4.4.1 rest on one
+  word-for-word reading.
+- Neither "Picture in Picture" nor "PiP" is in the part read word for word. The rest
+  of the page, about the last third, came back only as a summary, which had neither.
+
+### What Apple's engineers wrote
+
+One thread, **as passed on by the reviewing session, which read it through a fetching
+agent**. Thread 775077, "Error 561145187 - Recording audio from keyboard extension";
+that code is the four characters `!rec`. Two replies carry Apple's badge, "Apple Staff,
+Engineer", neither marked DTS:
+
+- February 2025: "Are you configuring open access and indicating dictation support?"
+  and "If you are already doing the above and are still getting a `!rec` error, then
+  please use Feedback Assistant to submit a bug report and please post here the FB
+  number for my reference."
+- April 2025: "Are you setting the value of `RequestsOpenAccess` in your Info.plist to
+  true?"
+
+**That reads as though a keyboard with open access, saying it has dictation, were
+expected to record**, which goes against the guide of 2017 and the engineer of thread
+854736 (section 52). The keyboard here had open access and was refused fourteen times
+of fourteen, with a different code, `what`, and it never said it has a dictation key.
+The one public way to say so is `UIInputViewController.hasDictationKey`, whose header
+says only that the system's own dictation key is then disabled. The probe below has a
+switch for it.
+
+Nothing was read in which Apple says an app behind a picture-in-picture window may
+start a recording, or that it may not.
+
+### What developers wrote
+
+None of this is Apple's word, and of every one only prose was read: a pull request's
+or an issue's description, a README. **No code.**
+
+- **type4me, pull request 403**, dated 2026-10-31, on an iPhone 17 Pro with iOS 27.0.1:
+  the public video-call source with an empty view controller of 300 by 0.1 points;
+  "every press opens the mic from the background in 72–99 ms with no jump"; "The orange
+  indicator shows only while recording."; "No private API is involved." An earlier
+  attempt through a private call crashed the phone's home screen.
+- **dictus-ios, issue 430**: the maintainer's reading of the system's log while
+  Typeless ran, 2026-10-24, iOS 27.0.1. The same process throughout and no relaunch;
+  the screen never leaves Notes. At rest the audio session's category is for playback,
+  its mode for film, the session not active, no orange dot. On a press it becomes
+  play-and-record and is active in about 85 ms; input starts from the background with
+  no `!rec`, about 0.3 s from press to input. On stop it is made inactive and the dot
+  goes. One log line names "com.apple.pegasus.pictureinpicture". The issue says of its
+  own account that the architecture "is not confirmed".
+- **dictus-ios, pull request 799**, another way altogether: the engine and the session
+  kept running for ten minutes with the input muted by
+  `AVAudioApplication.setInputMuted`. "The input I/O stays powered for the 10 idle
+  minutes, muted". "Not done, on purpose: no PiP, no `splitEngines`, no session
+  category change." Ten starts of ten in 47 to 113 ms; other ways it tried were
+  refused at the start of the audio unit with `what`, the code the keyboard here got.
+  **Issue 809** has its cost: other apps' music stays quieter the whole time. It says
+  of Typeless that "every recording start makes a small, unpleasant audio artifact".
+- **utter, pull request 121**, on an iPad mini with iPadOS 27.2: "control without PiP
+  suspends within seconds while PiP stays alive for the full five-minute idle." Another
+  app's window takes the place of this one.
+- **chirp, pull request 371**: a status card drawn into the window through
+  `AVSampleBufferDisplayLayer`; "iOS starts PiP only straight from a tap". By its own
+  account not run on a device.
+- Read as well, and none of them saw a recording begin in the background on a real
+  iPhone: justspeaktoit issue 1469, avibe pull request 3978, yet-another-dictator-ios
+  pull request 9, and the README of local-typeless.
+- Of App Review and this window used for something that is not film: Pop Out Timer,
+  by a blog's account of 2020-09-30, was refused "for undocumented and arbitrary
+  reasons", and was in the store on 2021-01-04 after "a stressful 4 months".
+
+### The shape, and what it costs
+
+The app puts up a picture-in-picture window, which the system keeps on the screen over
+other apps, and by the two developers' reports the system then leaves the app running.
+The keyboard's key asks the app to listen; the app opens the microphone, and closes it
+when the key is pressed again. Between sentences nothing listens. It is shape B of
+section 52 without B's cost, the microphone open the whole time.
+
+- **It is a window made for film, used for something else.** Apple's pages say what it
+  is for and nothing about this. It may be refused if the app is ever sent to the
+  store, and it may stop working with a release.
+- The first sentence is still a trip, or a visit to the app to switch it on.
+- A window stands on the screen in every app while it lasts. It can be pushed off the
+  edge; whether the microphone still opens then is not known, and the header says the
+  camera does not.
+- **What asks the app to listen must be something only the keyboard can make.** A
+  notification between processes can be posted by any app on the phone. So it says
+  only "look", and what the app acts on is a request in the folder the two share: a
+  few seconds old at most, and removed before it is acted on, so that it is good once.
+  The same holds for A's address, which anything can open.
+- **A keyboard is not always told that it has gone.** The app it is in can be ended
+  under it. So while the app listens for a keyboard, the keyboard says every second
+  that it is still in a window, and the app ends the recording three seconds after the
+  last such word, keeping the sentence in the app and typing it nowhere.
+
+`HandoffStore` is as it was: one sentence, taken once.
+
+### The probe
+
+Built from a copy of the sources outside the repository, on top of the third trial
+build, with public calls only. It was signed for the phone with the same two profiles
+and **not installed**; `audio` as a background mode is in that copy's Info.plist and
+nowhere else.
+
+- 開始待命 in the app puts up the window, which reads SayingType and 待命中, 聆聽中 or
+  辨識中: it is shown for what it is. After a trip made by the keyboard's key the
+  window goes up by itself as the app is left.
+- Two ways to make the window. The first draws its own frames into a sample-buffer
+  layer. The second is the video-call source, which the header says is only for a
+  call: it is behind a switch that is off, is off again at every start, and is for
+  when the first fails. The record says which was in use.
+- Between sentences the audio session is set for playback and is not active. For a
+  recording it is made active, first as record with the measurement mode and then, if
+  that is refused, as play-and-record; afterwards it is made inactive.
+- A request is honoured only from the shared folder, at most five seconds old, removed
+  first, and only while the window is up. The address listens only with such a
+  request.
+- It ends itself five minutes after the last sentence, or after it began.
+- A switch, off, for the keyboard to say it has a dictation key, after which the
+  keyboard's own recording is tried as in section 52.
+- A record of times, steps and codes, with a line every thirty seconds while it stands
+  by. No word.
+
+### In a simulator
+
+The iPhone simulator answers that picture in picture is not supported. An iPad mini's
+does, iOS 27.3, and there:
+
+- The window was up 0.6 s after it was asked for, by either way, and was photographed
+  over another app with the sentence in that app's field.
+- From the key to the keyboard knowing that the app is listening: 8 to 17 ms, five
+  runs. The request was at most 5 ms old when taken. On the second press the sentence
+  was left and typed in place within 0.1 s.
+- Refused, each with its line in the record: the address opened with no request; a
+  fresh request with no window up; a notification with no request; a request 10 s old.
+  One 2 s old was taken, as meant.
+- Left alone it wrote a line every thirty seconds and ended itself at 300 s.
+- With the app under the keyboard ended while the app listened, the recording was
+  ended 3.9 s after the keyboard's last word, and nothing was typed. Before that check
+  was written the app went on listening with nobody to stop it.
+
+**None of that is the question.** An iPad shows both apps as windows, so the app was on
+the screen throughout. The words were given to the app and not recognised, and the
+microphone was never opened.
+
+**A slip, and what was done.** A simulator has no recogniser, so the app was given its
+words in order that the rest could run. That took it one step further than any
+simulator run before, to the microphone, which in a simulator is the Mac's: macOS put
+its question about the microphone on the screen of the person at the Mac, who was out.
+It was not answered from here; the simulated apps were stopped, and with words given
+the app no longer asks for the microphone at all. Nothing was recorded.
+
+### What is not known
+
+All of it is the phone's to answer:
+
+- Whether a request is acted on with the app off the screen and its window up.
+- Whether the microphone opens then, by which of the two ways, and how long it takes.
+- Whether the recogniser answers off the screen, which section 52 left open as well.
+- Whether it works with the window pushed off the edge.
+- Whether the orange dot is lit only while a sentence is said, whether a start makes
+  a sound, and what music playing in another app does.
+- Whether the system starts the first kind of window at all for frames that are not
+  film, and whether the second is needed.
+- Whether a keyboard that says it has a dictation key may record.
+- What Apple makes of any of it.

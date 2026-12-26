@@ -583,15 +583,30 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   certificate and the phone on 2026-12-25, and the build was signed with their free
   account from the command line and installed that day. It expires on 2027-01-01. They
   tried it the same day, by their account: `zh-TW` is recognised on the device, roughly
-  right, for one sentence; a recording from the keyboard is refused, at a step and with
-  a code not yet read out. Still to come: that step and code; whether the app and the
-  keyboard share the folder under a free account, which they did not say; and what the
-  recogniser answers when the phone is locked in the middle of a sentence.
+  right, for one sentence; a recording from the keyboard is refused when the audio
+  engine starts, with the audio session's unspecified error, fourteen times of fourteen.
+  The app and the keyboard do share the folder under a free account: a sentence left by
+  the one was typed by the other six times of six. Still to come: what the recogniser
+  answers when the phone is locked in the middle of a sentence, and whether it answers
+  at all once the app has left the screen.
 - [ ] **P3. The keyboard's real shape.** It may not listen, and the user finds
   貼上剛才那句 unnecessary, so as it stands the keyboard does nothing they want. On
   2026-12-25 they asked for the kind of keyboard that has a microphone key to be looked
   into before anything is built. Until they have chosen a shape, the keyboard and
-  交給鍵盤 stay as they are.
+  交給鍵盤 stay as they are. They chose a trip to the app for each sentence the same
+  day, and a trial build showed the trip working on their phone: the key opens the app
+  listening, the arrow is drawn, and the sentence is typed by itself on return. What the
+  trial did not come to is a sentence recognised after the app has left the screen.
+  Nothing of it is in the repository yet; section 52. **On 2026-12-26 they said the
+  trip is not good**: they had pressed the app's button before the arrow, taking it for
+  the way to finish, and asked why the microphone cannot be had where the keyboard is.
+  The trial was stopped. If A is built, the screen the key opens has no button that
+  looks like the way to finish, and the address listens only for a request the keyboard
+  has just left. The same day they asked for the other shape to be tried: the app
+  standing by behind a picture-in-picture window, with the microphone opened only
+  while they speak. What was read, and a probe that ran in a simulator and is built
+  for the phone and not installed, are in section 54. **Which shape, if either, is
+  theirs to say, and nothing is built here before that.**
 - [ ] **P4. Before the system's question about speech recognition, say what it will say.**
   Its own words are that the sound is sent to Apple, and ours, under them, say it is not.
 - [ ] **P10. Should what is copied stay on the phone?** A question for the user. 複製
@@ -606,7 +621,13 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   the engine has answered would mend that, and is a thing to ask the user before doing.
 - [ ] **P12. Read the phone's log without a password.** `log collect` from a connected
   phone needs root. Until there is another way, a fault on the phone is found by what
-  the person reads out from the screen.
+  the person reads out from the screen. One other way was found in the trial of section
+  52: a file a program writes under `Library/Caches` of the shared container can be
+  copied to the Mac with `devicectl device copy from`, where the folder the sentence
+  waits in cannot. A record kept there on purpose, of times and codes and no words, is
+  a thing to ask the user before building. The trial's record wrote a line whenever the
+  keyboard came up, in any app; a record that is kept must not, or it is a diary of
+  when the person typed.
 - [ ] **P5. Settings**: the profile, the limit, the two rules that wait to be asked for.
 - [ ] **P6. One's own dictionary and rules on the phone.** The pipeline already reads the
   folders; nothing puts a file in them.

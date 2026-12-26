@@ -499,12 +499,15 @@ in another session and reviewed in this one). The user said its shape on 2026-12
 app that is the place of control, and a keyboard inside it that is switched on in the
 system's keyboard settings. `iOS/` holds an Xcode project with two targets and no code of
 its own; its sources are the folders `iOS/App` and `iOS/Keyboard`, and everything else is
-this package. **It is on a phone, and the user tried it once** (2026-12-25): signed with
-their free account from the command line and installed, and by their account `zh-TW`
-is recognised on the device, roughly right, and the keyboard is refused the microphone.
-Nothing was read from the phone; that is their word for one sentence. Its screens were
-photographed in a simulator. A free account's build stops opening after seven days,
-this one on 2027-01-01, and is built and installed again.
+this package. **It is on a phone, and the user has tried it** (2026-12-25 and 26): signed
+with their free account from the command line and installed, and by their account
+`zh-TW` is recognised on the device, roughly right, and the keyboard is refused the
+microphone. Its screens were photographed in a simulator. A free account's build stops
+opening after seven days, this one on 2027-01-01, and is built and installed again.
+**What is on the phone now is a trial build and not what this branch holds**: it was
+made from a copy of the sources outside the repository, it writes a line with the time
+whenever the keyboard comes up, and it is to be replaced by the repository's build when
+the trials end.
 
 - The app: one button, a tap to begin and a tap to end, `AppleSpeechEngine` unchanged with
   `zh-TW`, and `Pipeline` in Correct mode with the shipped dictionary and rules. What a
@@ -525,20 +528,43 @@ this one on 2027-01-01, and is built and installed again.
   sentence**; keeping the sound on disk would mend it and is to be asked first. Copying
   is the ordinary pasteboard, which Universal Clipboard carries to a person's other
   devices; whether it should stay on the phone is backlog P10, the user's to answer.
-- **A keyboard may not listen**: `試鍵盤錄音` was refused on the user's phone, as Apple's
-  guide says it would be. They also find 貼上剛才那句 unnecessary, so the keyboard as
-  built does nothing they want, and on 2026-12-25 they asked for the kind with a
-  microphone key to be looked into before anything is built. `docs/measurements.md`
-  section 52 has what was read and three shapes: A, the key opens the app listening and
-  the sentence types itself when the person comes back by the system's arrow; B, the
-  app stands by with the microphone open off the screen; C, the keyboard records
-  through a hidden web view, which is no API. A is what was recommended, and **the user
-  has not chosen**. Until they have, the keyboard and 交給鍵盤 stay as they are. **B and
-  C each break something this product says** (a microphone open unseen; the pipeline and
-  a web engine inside the keyboard) and are not to be built without the user's word for
-  exactly that. Nothing brings a person back to the app they came from; do not promise
-  it. In a simulator the keyboard opened the app and typed a waiting sentence on return,
-  which is a simulator's answer: it did not even ask for Full Access.
+- **A keyboard may not listen**: `試鍵盤錄音` was refused on the user's phone fourteen
+  times of fourteen, at the start of the audio engine, with the audio session's
+  unspecified error (`what`), as Apple's guide says it would be. They also find
+  貼上剛才那句 unnecessary, so the keyboard as built does nothing they want, and on
+  2026-12-25 they asked for the kind with a microphone key to be looked into before
+  anything is built. `docs/measurements.md` section 52 has what was read and three
+  shapes: A, the key opens the app listening and the sentence types itself when the
+  person comes back by the system's arrow; B, the app stands by with the microphone
+  open off the screen; C, the keyboard records through a hidden web view, which is no
+  API. **B and C each break something this product says** (a microphone open unseen;
+  the pipeline and a web engine inside the keyboard) and are not to be built without
+  the user's word for exactly that. Nothing brings a person back to the app they came
+  from, and the app cannot learn which app that was; do not promise it.
+- **The user chose A, tried it, and did not like the trip** (2026-12-25 and 26). A trial
+  build showed it working on their phone: the key opens the app listening within a
+  quarter of a second, the system draws its arrow, and the sentence is typed by itself
+  on return, six times of six. **The keyboard that types it may be a new process** (four
+  in one evening), so nothing A needs may be kept in the keyboard's memory. **A sentence
+  recognised after the app has left the screen has never been seen**: each time they
+  pressed the app's button before the arrow, taking it for the way to finish. If A is
+  built, the screen the key opens has no button that looks like the way to finish, and
+  the app's address listens only for a request the keyboard has just left.
+- **The other shape they asked to have tried** (2026-12-26): the app stands by behind a
+  picture-in-picture window and opens the microphone only while the person speaks, which
+  is how the product they named says it works. Section 54 has what was read: other
+  developers report it working on real iPhones, and Apple says nothing either way about
+  a window made for film used for this, so it may be refused by App Review or stop
+  working with a release. A probe was built outside the repository, ran in a simulator
+  only, and is signed for the phone and not installed. **Nothing of either shape is in
+  the repository, and which one is built is the user's to say.** What is settled for
+  whichever is built: what the app acts on is a request in the folder the two share, a
+  few seconds old at most and removed before it is acted on, because a notification or
+  an address can be made by any app; while the app listens for a keyboard, the keyboard
+  goes on saying it is still there and the app stops when it stops saying so; the
+  window says what it is; public calls only; and **the video-call kind of window, which
+  Apple's header keeps for a call that is active, is not shipped without the user's
+  word for exactly that**.
 - `AudioResampler` moved to a target of its own, `SayingTypeAudio`, because
   `SayingTypePlatform` imports AppKit. Nothing in it changed.
 - **The user's bundle identifier and Apple team are in `iOS/Config/Local.xcconfig`, which
@@ -551,17 +577,22 @@ this one on 2027-01-01, and is built and installed again.
   identifier; anything that registers something new with Apple is asked of them first.
   The main directory stays on `main`; the branch is checked out in a worktree beside it.
 
-Still unknown on the phone: at which step and with what code the keyboard's recording
-was refused, which the user has not read out; whether the app and the keyboard see the
-same folder (the signing grants both the group under a free account; that much is
-known); and what the recogniser answers when the phone is locked in the middle of a
-sentence: if it is `emptyResult`, `Absence` never tries again and needs one more case.
-**The phone's log cannot be collected from the Mac without root** (backlog P12), so a
-fault there is found by what the person reads from the screen. The system's own question
+Still unknown on the phone: whether the recogniser answers at all once the app has left
+the screen; what it answers when the phone is locked in the middle of a sentence (if it
+is `emptyResult`, `Absence` never tries again and needs one more case); where a
+dictation of a minute lost characters, if it did; and everything about the standing-by
+window, which section 54 lists. Known now: the app and the keyboard do share the folder
+under a free account. **The phone's log cannot be collected from the Mac without root**
+(backlog P12), so a fault there is found by what the person reads from the screen, or
+by a file a program writes under `Library/Caches` of the shared container, which
+`devicectl device copy from` can fetch and the folder the sentence waits in cannot be.
+**A record kept that way is asked of the user first, has no words in it, and must not
+write when the keyboard comes up**, or it is a diary of when the person typed. The
+system's own question
 about speech
 recognition says the sound is sent to Apple, above our line that says it is not; the
 engine refuses when the device cannot do it alone. `iOS/README.md`,
-`docs/measurements.md` section 51.
+`docs/measurements.md` sections 51, 52 and 54.
 
 Not built: Polish mode.
 
