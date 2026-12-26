@@ -24,13 +24,14 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-25)
+## Status (2026-12-26)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 401 core tests in
 46 suites, 116 platform tests in 9, 77 interface tests in 10, 78 Qwen3-ASR engine tests in
-7, 13 built-in engine tests in 1 and 38 phone tests in 4 pass: 723 in 77 on the `ios`
-branch, where `main` has 685 in 73. Five of the Qwen3-ASR tests run the real model and
+7, 13 built-in engine tests in 1 and 96 phone tests in 9 pass: 781 in 82 on the `ios`
+branch. `main` has gone on since the branch was cut and has what this one lacks (digits
+written as figures, the settings' closed explanations). Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included, and in a worktree that has not
 run `Scripts/make-fixture-audio.sh`, because the recording they read is not in git. Fourteen of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -504,23 +505,75 @@ with their free account from the command line and installed, and by their accoun
 `zh-TW` is recognised on the device, roughly right, and the keyboard is refused the
 microphone. Its screens were photographed in a simulator. A free account's build stops
 opening after seven days, this one on 2027-01-01, and is built and installed again.
-**What is on the phone now is a trial build and not what this branch holds**: it was
-made from a copy of the sources outside the repository, it writes a line with the time
-whenever the keyboard comes up, and it is to be replaced by the repository's build when
-the trials end.
+**What is on the phone since 2026-12-26, 21:42, is this branch's build, and nobody has
+opened it there yet.** Five trial builds went before it, made from copies of the
+sources outside the repository; the fifth is the one the user tried and liked, and its
+way is what was written again here, not its code. The trials' record of times and
+codes, with no words in it, is still in the app group's `Library/Caches` on the phone
+until the app is deleted; the user has not been told what to do with it.
 
 - The app: one button, a tap to begin and a tap to end, `AppleSpeechEngine` unchanged with
   `zh-TW`, and `Pipeline` in Correct mode with the shipped dictionary and rules. What a
-  tap means, which opening of the microphone is the live one, and the sentence left for
-  the keyboard are values in `SayingTypePhone`, tested on the Mac.
-- The keyboard types the one sentence the app left for it and has no letters. **It holds
-  nothing of the pipeline, reads nothing of what is typed around it and has no network
-  code; keep it so.** It links `SayingTypePhone` and nothing else of the package.
-- **`HandoffStore` writes dictated text to disk, and only when 交給鍵盤 is pressed for
-  that sentence**: one file, taken once, removed unread after ten minutes. It is not a
-  history and must not become one. "Once" is kept by removing the file, so a sentence
-  that cannot be removed is not typed (`Taken.stuck`). The file asks to be locked while
-  the phone is, which the simulator does not enforce.
+  tap means, which opening of the microphone is the live one, the sentence left for the
+  keyboard, what is done with a request from the keyboard's key (`KeySignal`,
+  `KeyAnswer`, `KeyWatch`, `StandingBy`) and what that key does (`KeyDictation`) are
+  values in `SayingTypePhone`, tested on the Mac. **`DictationModel`, `Standby`,
+  `KeyboardModel` and `KeyboardViewController`, which join those values to the
+  microphone, the window and the text field, have no tests**: they are read, by the
+  builder and then by the reviewer, and tried on a phone.
+- The keyboard is one key with a microphone on it and the word 麥克風, a stop symbol
+  while the app listens, and the four keys without which a keyboard is a trap. It has
+  no letters and no words of state: the window says those, and one line above the keys
+  says what the window cannot. **It holds nothing of the pipeline, reads nothing of
+  what is typed around it, has no network code and nothing that opens an app; keep it
+  so.** It cannot listen and no longer says it wants to: the microphone's description
+  is gone from its plist with `MicrophoneProbe`. It links `SayingTypePhone` and nothing
+  else of the package.
+- **Standing by is built, at the user's word** (2026-12-26). They tried the fifth trial
+  build, said it seems to work and to build it now without waiting, and asked for the
+  key to say 麥克風 or show a microphone, since the small window shows the state. 鍵盤待命
+  on the app's screen puts up the system's picture-in-picture window with a picture the
+  app draws: its name and 待命中, 聆聽中 or 辨識中 (`Standby`). While it is up the
+  system leaves the app running, and the keyboard's key can ask it to listen without
+  anybody leaving the field they type in. **The window goes up only at that tap**, never
+  by itself, and comes down at the switch, at its own close button, when the system
+  takes it, or after five minutes with no sentence. **It is a window made for film**:
+  Apple says nothing either way about this use, so App Review may refuse it and a
+  release may end it. Public calls only, the window says what it is, and **the
+  video-call kind of window, which Apple's header keeps for a call that is active, is
+  not shipped without the user's word for exactly that**. Five minutes, the window
+  shown, and a press to begin and a press to end were chosen for the user and are
+  theirs to change (backlog P14).
+- **The audio session is play-and-record from the moment the app starts and is never
+  another kind** (`PhoneRecorder.settleSession`). A recording makes it active and the
+  end of one makes it inactive. **Do not set another category for a recording**: a
+  record-only session took the window down 0.7 s later on the user's phone, four times
+  of four. Two recordings is all that "play-and-record keeps the window" rests on.
+- **A stop or a cancel is obeyed whenever a recording is in hand, whatever its age and
+  whatever has become of the window. Only a start asks for the window**, and for a
+  request at most 2 s old, an idle app and a recogniser that is ready (`KeyAnswer`).
+  The fourth trial build asked for the window before a stop; the system had taken the
+  window; **the microphone stayed open for the two minutes of the limit and 117
+  characters were typed that nobody asked for**. A recording the key began is watched
+  by a clock that belongs to that recording and not to the window, and ended when the
+  keyboard has said nothing for 3 s (`KeyWatch`); the keyboard sends a cancel when it
+  leaves the field. **How a build closes the microphone is read before the build goes
+  on anybody's phone.**
+- What the app acts on is a request in the folder the two share, removed before it is
+  acted on. The notification that goes with it says only "look", because any program on
+  the phone can post one. Nothing in the app answers an address.
+- **`HandoffStore` writes dictated text to disk, and only for a press of the keyboard's
+  key**: one file, marked with the press it answers, left only while that keyboard is
+  still saying it is on the screen, taken once, and removed by the app 7 s later if it
+  was not; anybody who finds one over 30 s old removes it unread, where that was ten
+  minutes while a person carried a sentence across by hand. **A sentence is typed only
+  where it was asked for**: by the keyboard whose press it answers, within 6 s of the
+  stop, while that keyboard is on the screen (`KeyDictation`). One that comes later is
+  removed and stays in the app. It is not a history and must not become one. "Once" is
+  kept by removing the file, so a sentence that cannot be removed is not typed
+  (`Taken.stuck`). The file asks to be locked while the phone is, which the simulator
+  does not enforce. 交給鍵盤 and 貼上剛才那句 are gone; 複製 stays, and a sentence said
+  with the app's own button is written nowhere.
 - The app leaving the screen ends a recording and recognises what was heard, with time
   asked of the system for it. A failure that follows an absence is not believed the
   first time (`Absence`): the sound is still in memory and is given to the engine again,
@@ -528,43 +581,24 @@ the trials end.
   sentence**; keeping the sound on disk would mend it and is to be asked first. Copying
   is the ordinary pasteboard, which Universal Clipboard carries to a person's other
   devices; whether it should stay on the phone is backlog P10, the user's to answer.
-- **A keyboard may not listen**: `試鍵盤錄音` was refused on the user's phone fourteen
-  times of fourteen, at the start of the audio engine, with the audio session's
-  unspecified error (`what`), as Apple's guide says it would be. They also find
-  貼上剛才那句 unnecessary, so the keyboard as built does nothing they want, and on
-  2026-12-25 they asked for the kind with a microphone key to be looked into before
-  anything is built. `docs/measurements.md` section 52 has what was read and three
-  shapes: A, the key opens the app listening and the sentence types itself when the
-  person comes back by the system's arrow; B, the app stands by with the microphone
-  open off the screen; C, the keyboard records through a hidden web view, which is no
-  API. **B and C each break something this product says** (a microphone open unseen;
-  the pipeline and a web engine inside the keyboard) and are not to be built without
-  the user's word for exactly that. Nothing brings a person back to the app they came
-  from, and the app cannot learn which app that was; do not promise it.
+- **A keyboard may not listen**: a trial control in the keyboard was refused on the
+  user's phone fourteen times of fourteen, and again in a later trial build, at the
+  start of the audio engine, with the audio session's unspecified error (`what`), as
+  Apple's guide says it would be. `docs/measurements.md` section 52 has what was
+  read and three shapes: A, the key opens the app listening and the sentence types
+  itself when the person comes back by the system's arrow; B, the app stands by with
+  the microphone open off the screen; C, the keyboard records through a hidden web
+  view, which is no API. **B and C each break something this product says** (a
+  microphone open unseen; the pipeline and a web engine inside the keyboard) and are
+  not to be built without the user's word for exactly that. What is built is neither:
+  the app stands by with the microphone shut. Nothing brings a person back to the app
+  they came from, and the app cannot learn which app that was; do not promise it.
 - **The user chose A, tried it, and did not like the trip** (2026-12-25 and 26). A trial
   build showed it working on their phone: the key opens the app listening within a
   quarter of a second, the system draws its arrow, and the sentence is typed by itself
   on return, six times of six. **The keyboard that types it may be a new process** (four
-  in one evening), so nothing A needs may be kept in the keyboard's memory. **A sentence
-  recognised after the app has left the screen has never been seen**: each time they
-  pressed the app's button before the arrow, taking it for the way to finish. If A is
-  built, the screen the key opens has no button that looks like the way to finish, and
-  the app's address listens only for a request the keyboard has just left.
-- **The other shape they asked to have tried** (2026-12-26): the app stands by behind a
-  picture-in-picture window and opens the microphone only while the person speaks, which
-  is how the product they named says it works. Section 54 has what was read: other
-  developers report it working on real iPhones, and Apple says nothing either way about
-  a window made for film used for this, so it may be refused by App Review or stop
-  working with a release. A probe was built outside the repository, ran in a simulator
-  only, and is signed for the phone and not installed. **Nothing of either shape is in
-  the repository, and which one is built is the user's to say.** What is settled for
-  whichever is built: what the app acts on is a request in the folder the two share, a
-  few seconds old at most and removed before it is acted on, because a notification or
-  an address can be made by any app; while the app listens for a keyboard, the keyboard
-  goes on saying it is still there and the app stops when it stops saying so; the
-  window says what it is; public calls only; and **the video-call kind of window, which
-  Apple's header keeps for a call that is active, is not shipped without the user's
-  word for exactly that**.
+  in one evening), so nothing may be kept in the keyboard's memory that a sentence
+  depends on across a trip. Nothing of A is in the repository.
 - `AudioResampler` moved to a target of its own, `SayingTypeAudio`, because
   `SayingTypePlatform` imports AppKit. Nothing in it changed.
 - **The user's bundle identifier and Apple team are in `iOS/Config/Local.xcconfig`, which
@@ -577,12 +611,18 @@ the trials end.
   identifier; anything that registers something new with Apple is asked of them first.
   The main directory stays on `main`; the branch is checked out in a worktree beside it.
 
-Still unknown on the phone: whether the recogniser answers at all once the app has left
-the screen; what it answers when the phone is locked in the middle of a sentence (if it
-is `emptyResult`, `Absence` never tries again and needs one more case); where a
-dictation of a minute lost characters, if it did; and everything about the standing-by
-window, which section 54 lists. Known now: the app and the keyboard do share the folder
-under a free account. **The phone's log cannot be collected from the Mac without root**
+Known from the trial builds: the app and the keyboard do share the folder under a free
+account; a request is acted on with the app off the screen, and the microphone was
+listening 0.12 to 0.19 s after the key; the recogniser answers there too (19.7 s of
+sound in 0.91 s, 120 s in 2.58 s). Still unknown on the phone, and section 56 lists
+more: the watch, a cancel, a sentence that comes late and the limit reached through
+the key, none of which has happened there; the window pushed off the edge of the
+screen, which is how it will be kept, and closed by hand in the middle of a sentence;
+a phone that locks itself while a sentence is being said, which the app cannot prevent
+from off the screen (if the recogniser then answers `emptyResult`, `Absence` never
+tries again and needs one more case); music, a call or Bluetooth headphones with a
+play-and-record session; battery over an evening; where a dictation of a minute lost
+characters, if it did. **The phone's log cannot be collected from the Mac without root**
 (backlog P12), so a fault there is found by what the person reads from the screen, or
 by a file a program writes under `Library/Caches` of the shared container, which
 `devicectl device copy from` can fetch and the folder the sentence waits in cannot be.
@@ -592,7 +632,7 @@ system's own question
 about speech
 recognition says the sound is sent to Apple, above our line that says it is not; the
 engine refuses when the device cannot do it alone. `iOS/README.md`,
-`docs/measurements.md` sections 51, 52 and 54.
+`docs/measurements.md` sections 51, 52, 54 and 56.
 
 Not built: Polish mode.
 
@@ -703,7 +743,8 @@ Sources/
   SayingTypePhone/            # the phone's decisions as values; Foundation only
 iOS/                          # the phone app: an Xcode project, App/, Keyboard/, Config/
 Tests/
-  SayingTypePhoneTests/       # taps, openings of the microphone, the handed-over sentence
+  SayingTypePhoneTests/       # taps, openings of the microphone, the handed-over sentence,
+                              #   the keyboard's key and its requests
   SayingTypeCoreTests/
   SayingTypePlatformTests/    # the recorder with a scripted device, the key policies,
                               #   what is done with what an app says about its focus

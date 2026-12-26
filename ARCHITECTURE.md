@@ -787,8 +787,10 @@ package: OpenCC's phrase table, Apache-2.0, unmodified, with its licence beside 
 
 ## The phone: an app, and a keyboard inside it
 
-Begun on 2026-12-25, on the `ios` branch, in `iOS/`. A first test build; nothing of it has
-run on a phone. `docs/measurements.md` section 51 has what was checked and what was not.
+Begun on 2026-12-25, on the `ios` branch, in `iOS/`. The first build ran on the user's
+phone that day; the keyboard's shape was tried three ways outside the repository and
+built on 2026-12-26, and **that last has not itself run on a phone**.
+`docs/measurements.md` sections 51, 52, 54 and 56 have what was checked and what was not.
 
 On a Mac one program hears, corrects and writes at another program's cursor. iOS lets
 only a keyboard write there, and gives a keyboard little memory and, by Apple's
@@ -796,12 +798,12 @@ documentation, no microphone. So the work is divided in two, and the division is
 user's: **the app is the place of control, and the keyboard is what types.**
 
 ```
-the app        microphone → AppleSpeechEngine → Pipeline (SayingTypeCore) → the screen
-                                                     │  「交給鍵盤」, asked for each time
-                                                     ▼
-                                        one file in the folder both can read
-                                                     │
-the keyboard                         takes it once → the cursor of whatever app is in front
+the keyboard   the key ── a request, and a "look" ──┐          ┌─ types it, once, at the
+                                                    ▼          │  cursor of the app in front
+               the folder both can read:  request · state · one sentence
+                                                    │          ▲
+the app        standing by → microphone → AppleSpeechEngine → Pipeline (SayingTypeCore)
+               behind a small window                           └→ its own screen, always
 ```
 
 What carries over from the Mac unchanged is everything the hard rule keeps in
@@ -826,24 +828,63 @@ decisions are values in `SayingTypePhone`, tested on a Mac.
   still in memory and is given to the engine again. An app ended while away loses the
   sentence, because the sound is nowhere else.
 - **The keyboard holds nothing of the pipeline.** No dictionary, no rules, no engine. It
-  links `SayingTypePhone` and the system's frameworks, and is 340 KB.
+  links `SayingTypePhone` and the system's frameworks, and is half a megabyte.
 - **The keyboard reads nothing of what is typed around it** and has no network code,
   with Full Access or without. Full Access is asked for because without it a keyboard
   shares no folder with its app.
 - **One sentence crosses, when asked, once** (`HandoffStore`). Writing dictated text to
-  disk is something a person asks for, on the Mac by a setting and here by a button
-  pressed for that sentence. The file is its owner's alone, is removed by the keyboard
-  as it takes it, and is removed unread after ten minutes by whichever program looks. A
-  sentence that cannot be removed is not typed, or it would be typed at every press.
+  disk is something a person asks for, on the Mac by a setting and here by the press of
+  the keyboard's key that the sentence answers. The file is its owner's alone, is
+  removed by the keyboard as it takes it, by the app seven seconds after it was left if
+  it was not taken, and unread after thirty seconds by whichever program looks. A
+  sentence that cannot be removed is not typed, or it would be typed at every look.
 - **What is copied is the system's to carry.** 複製 is the ordinary pasteboard, which
   Universal Clipboard takes to a person's other devices. That is the one way a sentence
   may leave the phone, by their own act, and whether it should is not decided.
 
-**What the keyboard becomes is not decided, because it depends on a fact not yet known:
-whether a keyboard may listen.** `MicrophoneProbe` tries and reports. If it may, the
-keyboard dictates and the handoff is a fallback. If it may not, the keyboard sends the
-person to the app to speak and types what comes back, and how that journey is made short
-is the design question after this one.
+### The keyboard's key, and the app standing by
+
+A keyboard may not listen: the phone refused it fourteen times of fourteen (section
+52). A trip to the app for every sentence was tried and the user did not want it. What
+is built is the third shape, at their word on 2026-12-26: **the app stays alive behind
+a picture-in-picture window, and the keyboard's key asks it for a sentence.**
+
+- **The window is what keeps the app running, and it is put up only by a person's
+  tap** (`Standby`). It is a layer the app draws its own frames into: its name and one
+  word, 待命中, 聆聽中 or 辨識中. The system starts such a window only for a tap and
+  nothing here asks it to start one otherwise. It ends at the switch, at the person's
+  hand, when the system takes it, and by itself after five minutes with no sentence
+  (`StandingBy`).
+- **The audio session is one kind for the life of the app**: play-and-record, made
+  active for a recording and inactive after it (`PhoneRecorder.settleSession`). A
+  record-only session took the window down 0.7 to 0.8 s after it went active, four of
+  four times; with one kind the window stood through the two recordings tried.
+- **A press is a request in a file, and a notification that says only "look"**
+  (`KeySignal`). Any program on the phone can post the notification, so it carries
+  nothing and proves nothing: what is acted on is the request, taken once and removed
+  first. The app writes what it is doing to a second file, with the press it is doing
+  it for.
+- **A start has conditions and a stop has none** (`KeyAnswer`). A start is acted on
+  only if it is at most two seconds old, the app is idle, the window is up and the
+  recogniser is ready. A stop or a cancel is obeyed whenever a recording is in hand,
+  whatever its age and whatever has become of the window. **Do not make a stop depend
+  on anything the system can take away**: the trial that did left the microphone open
+  for two minutes.
+- **A recording the key began is held by the keyboard saying it is there**
+  (`KeyWatch`). Twice a second the keyboard writes that it is on the screen; when it
+  has not for three seconds the app ends the recording and keeps the sentence. The
+  clock that asks belongs to that recording alone, so that nothing else ending can
+  stop it.
+- **The key's decisions are a value** (`KeyDictation`), tested on a Mac: what a press
+  means in each state, which of the app's words it believes (only those about its own
+  press), when it types (only the sentence that answers its press, in time, on the
+  screen), and what it sends when it leaves the field (a cancel).
+- **Nothing in the app answers an address, and the keyboard has nothing that opens an
+  app.** The keyboard has no network code, nothing of the pipeline, and no claim on
+  the microphone.
+
+What none of this has is a test of the lines that join it to the microphone, the
+window and the text field: `DictationModel`, `Standby`, `KeyboardModel`.
 
 The Xcode project is the one exception to "do not add a `.xcodeproj`". It has two targets
 and no code: its sources are two folders it reads from disk, and everything else is the
@@ -1013,7 +1054,8 @@ one.
   the app must hold a recording session for as long as it stands by, because one cannot
   be begun from the background; that they bound it by minutes; and from stella, typing
   at the cursor when the keyboard is still up and otherwise leaving the sentence behind
-  a key for ten minutes, which is what `HandoffStore` already does.
+  a key for ten minutes, which is what `HandoffStore` did until the key's sentence was
+  typed where it was asked for.
 - From ios-keyboard-dictation, parakeet-keyboard and muesli-ios (all MIT), which record
   through a hidden web view in the keyboard: that it works where the keyboard's own
   recording is refused, what it costs, and that none of them has put it before App

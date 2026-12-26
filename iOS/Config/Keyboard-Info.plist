@@ -4,8 +4,6 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>SayingType</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>SayingType 鍵盤試著用麥克風聽你說的話。聲音不會離開手機，也不會存下來。</string>
 	<key>SayingTypeAppGroup</key>
 	<string>$(APP_GROUP)</string>
 	<key>NSExtension</key>

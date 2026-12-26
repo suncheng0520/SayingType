@@ -12,6 +12,15 @@ import SayingTypePhone
 /// What is heard is held in memory until `finish` hands it over or `giveUp` drops it.
 /// Nothing is written anywhere.
 ///
+/// **The audio session has one kind, set at launch and never changed: one that may play
+/// and record.** A recording makes it active and the end of a recording makes it
+/// inactive, and that is all that is ever done to it. It was a record-only session, made
+/// for each recording, until the app stood by behind a window: the system judges whether
+/// such a window may stand against the kind of session the app has, and took the window
+/// down 0.7 to 0.8 s after a record-only one went active, four times of four. With one kind
+/// throughout it stood through both recordings that were tried; `docs/measurements.md`
+/// section 56. Nothing is ever played.
+///
 /// **Every opening has a number, and one that was given up is never opened.** The
 /// question to the person, the first time, can take as long as they like, and a tap that
 /// gives the recording up meanwhile closes a microphone that is not open yet. Which
@@ -50,6 +59,22 @@ final class PhoneRecorder: @unchecked Sendable {
     // Touched only on `queue`.
     private var engine: AVAudioEngine?
     private var openings = MicrophoneOpenings()
+
+    /// Gives the audio session its one kind, and does not make it active: no microphone
+    /// is open for it and nothing of anybody's is interrupted.
+    ///
+    /// - Returns: the system's code when it refused, nil otherwise.
+    @discardableResult
+    static func settleSession() -> Int? {
+        let session = AVAudioSession.sharedInstance()
+        if session.category == .playAndRecord, session.mode == .default { return nil }
+        do {
+            try session.setCategory(.playAndRecord, mode: .default)
+            return nil
+        } catch {
+            return (error as NSError).code
+        }
+    }
 
     /// Asks for the microphone, the first time with the system's question, and listens.
     ///
@@ -120,10 +145,11 @@ final class PhoneRecorder: @unchecked Sendable {
         close()
         _ = takeSamples()
 
+        // It has its kind since launch. Asked again here, which changes nothing when it
+        // has, so that a recording never depends on what ran before it.
+        if let code = Self.settleSession() { throw Refusal.session(code) }
         let session = AVAudioSession.sharedInstance()
         do {
-            // Measurement, so that the system does nothing to the sound on its way in.
-            try session.setCategory(.record, mode: .measurement)
             // A tap on the glass is the sound that says "now" here, and the system keeps
             // those quiet during a recording unless it is told otherwise.
             try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
@@ -171,7 +197,8 @@ final class PhoneRecorder: @unchecked Sendable {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         self.engine = nil
-        // So that whatever was playing before, in another app, is told it may go on.
+        // So that whatever was playing before, in another app, is told it may go on, and
+        // the orange dot goes out. The session keeps its kind.
         try? AVAudioSession.sharedInstance().setActive(
             false, options: .notifyOthersOnDeactivation)
     }

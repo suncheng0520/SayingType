@@ -154,6 +154,26 @@ struct HandoffStoreTests {
         #expect(!manager.fileExists(atPath: store.file.path))
     }
 
+    @Test("a sentence carries the press it answers across the folder, or none when none asked")
+    func carriesThePress() throws {
+        let press = UUID()
+        let left = try #require(try store.leave("回答這一次按鍵。", answering: press, at: noon))
+        #expect(left.answers == press)
+        #expect(store.waiting(at: noon)?.answers == press)
+        #expect(store.take(at: noon).sentence?.answers == press)
+
+        try store.leave("沒有人問的。", at: noon)
+        #expect(store.waiting(at: noon)?.answers == nil)
+    }
+
+    @Test("a sentence both programs lost track of lies in the folder for half a minute at most")
+    func backstop() throws {
+        #expect(HandoffStore.longestWait == 30)
+        try store.leave("沒有人回來拿。", answering: UUID(), at: noon)
+        #expect(store.waiting(at: noon.addingTimeInterval(31)) == nil)
+        #expect(!FileManager.default.fileExists(atPath: store.file.path))
+    }
+
     @Test("a program built without the group has no shared folder, and says so with nil")
     func noGroup() {
         // The test runner's own bundle names no group.

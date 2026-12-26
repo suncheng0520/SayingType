@@ -2,8 +2,8 @@ import SwiftUI
 
 /// How to switch the keyboard on, which only the person can do, in the system's settings.
 ///
-/// The words about Full Access are a first draft for a test build. What they should say
-/// to someone who was not here is the user's to decide, and is not decided.
+/// The words about Full Access are a first draft. What they should say to someone who
+/// was not here is the user's to decide, and is not decided.
 struct KeyboardSteps: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -16,7 +16,11 @@ struct KeyboardSteps: View {
                 Section("打開鍵盤") {
                     step(1, "打開「設定」→「一般」→「鍵盤」→「鍵盤」→「加入新鍵盤…」，選 SayingType。")
                     step(2, "回到鍵盤列表，點 SayingType，打開「允許完整取用」。")
-                    step(3, "在任何可以打字的地方，長按鍵盤左下角的地球，切到 SayingType。")
+                    step(3, "回到這個 app，打開「鍵盤待命」。畫面上會留一個小視窗。")
+                    step(
+                        4,
+                        "在任何可以打字的地方，長按鍵盤左下角的地球，切到 SayingType，"
+                            + "按麥克風鍵說話，說完再按一次。")
                 }
                 Section("在這裡試試") {
                     // Somewhere to try the keyboard without leaving for another app. What
@@ -27,8 +31,8 @@ struct KeyboardSteps: View {
                 }
                 Section("為什麼要完整取用") {
                     Text(
-                        "鍵盤和這個 app 是兩個程式。打開完整取用，鍵盤才讀得到 app 交給它的那一句，"
-                            + "也才能試它能不能自己錄音。"
+                        "鍵盤和這個 app 是兩個程式，而且系統不讓鍵盤自己錄音。打開完整取用，"
+                            + "鍵盤才叫得到這個 app 替它聽，也才讀得到 app 交回來的那一句。"
                     )
                     Text("系統會警告鍵盤可以把你打的字傳出去。SayingType 不連網路，聲音和文字都不離開這支手機。")
                 }

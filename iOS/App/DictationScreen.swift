@@ -1,7 +1,8 @@
 import SayingTypePhone
 import SwiftUI
 
-/// The app's one screen: what was said, newest first, above the button that listens.
+/// The app's one screen: the switch for standing by, what was said, newest first, and
+/// the button that listens.
 struct DictationScreen: View {
     let model: DictationModel
     @State private var showsKeyboardSteps = Demo.screen != nil
@@ -9,6 +10,12 @@ struct DictationScreen: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                // Not in what scrolls: the window grows out of the card in it, and the
+                // system puts no window up for a picture that is not on the screen.
+                StandingByControl(model: model)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 4)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         warnings
@@ -62,9 +69,12 @@ struct DictationScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("點下面的按鈕開始說話，說完再點一下。")
                 .font(.title3)
-            Text("文字會出現在這裡，可以複製，或交給 SayingType 鍵盤打進別的 app。聲音和文字都留在這支手機上。")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            Text(
+                "文字會出現在這裡，可以複製。要在別的 app 裡直接說，打開上面的「鍵盤待命」，"
+                    + "再用 SayingType 鍵盤的麥克風鍵。聲音和文字都留在這支手機上。"
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
         }
         .padding(.vertical, 24)
     }
@@ -115,13 +125,8 @@ private struct NewestSentence: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
-            HStack(spacing: 12) {
-                Button("複製", systemImage: "doc.on.doc") { model.copy(sentence) }
-                    .buttonStyle(.borderedProminent)
-                Button("交給鍵盤", systemImage: "keyboard") { model.handToKeyboard(sentence) }
-                    .buttonStyle(.bordered)
-                    .disabled(model.sharedFolder == nil)
-            }
+            Button("複製", systemImage: "doc.on.doc") { model.copy(sentence) }
+                .buttonStyle(.borderedProminent)
             if let note = model.note {
                 Text(note)
                     .font(.footnote)
@@ -131,6 +136,53 @@ private struct NewestSentence: View {
         .padding(16)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 14))
     }
+}
+
+/// The switch that puts the small window up, with a line that says what it does.
+///
+/// A switch and not something that happens by itself: the window is the system's and
+/// stays on the screen in every app, and Apple's rule for it is that it goes up at a
+/// person's tap and never otherwise.
+private struct StandingByControl: View {
+    let model: DictationModel
+
+    var body: some View {
+        let standby = model.standby
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(
+                "鍵盤待命",
+                isOn: Binding(
+                    get: { standby.isUp },
+                    set: { $0 ? model.standBy() : model.endStandingBy() })
+            )
+            .font(.headline)
+            .disabled(!standby.isSupported)
+            HStack(alignment: .top, spacing: 12) {
+                if standby.isSupported {
+                    // The window as it will look, and what it grows out of.
+                    StandbyCard(standby: standby)
+                        .frame(width: 112, height: 42)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .accessibilityHidden(true)
+                }
+                Text(
+                    "打開後，畫面上會留一個小視窗，SayingType 鍵盤的麥克風鍵就能在別的 app 裡直接用。"
+                        + "麥克風只在你說話的時候打開。\(Self.minutes) 分鐘沒有說話，小視窗會自己收起來。"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+            if let problem = standby.problem {
+                Text(problem)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private static let minutes = Int(StandingBy.longestIdle / 60)
 }
 
 /// The button, with the level and the clock above it while it listens.
@@ -258,6 +310,7 @@ private struct TestFacts: View {
                 fact("辨識引擎", engine)
                 fact("字典和規則", model.pipelineProblem == nil ? "已載入" : "有問題")
                 fact("和鍵盤共用的資料夾", model.sharedFolder == nil ? "沒有" : "有")
+                fact("鍵盤待命", model.standby.isUp ? "待命中" : "沒有待命")
                 if let newest = model.sentences.first, newest.recorded > 0 {
                     fact(
                         "上一句",

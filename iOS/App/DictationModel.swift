@@ -10,14 +10,25 @@ import os
 /// the microphone, the engine and the text pipeline.
 ///
 /// What a tap means is `PhoneDictation`'s to say, and what is done to the text is
-/// `Pipeline`'s, the same one the Mac runs with the same dictionary and rules. This only
-/// carries out what they decide.
+/// `Pipeline`'s, the same one the Mac runs with the same dictionary and rules. What is
+/// done with a request from the keyboard's key is `KeyAnswer`'s to say, and whether a
+/// recording that key began goes on is `KeyWatch`'s. This only carries out what they
+/// decide.
 ///
 /// **Nothing here leaves the phone, and nothing is written to disk unasked.** The sound is
 /// held in memory and dropped when it has been recognised; the sentences are a list in
 /// memory, gone when the app is; the log has counts, kinds and codes and never a word.
-/// The one thing written is the sentence a person hands to the keyboard, by pressing the
-/// button that says so; see `HandoffStore`.
+/// The one thing written is the sentence that answers a press of the keyboard's
+/// microphone key, for the keyboard that pressed it and for a few seconds; see
+/// `HandoffStore`.
+///
+/// **The microphone is open only for a sentence.** The app's own button opens it, or the
+/// keyboard's key while the app stands by behind its window (`Standby`). A recording the
+/// key began is closed by a second press, by the keyboard leaving its field, by the
+/// keyboard going quiet for three seconds, by the limit and by an interruption; and a
+/// request to stop is obeyed whenever a recording is in hand, window or no window. A
+/// trial build that asked for the window first left the microphone open for two minutes;
+/// `docs/measurements.md` section 56.
 @MainActor
 @Observable
 final class DictationModel {
@@ -46,7 +57,11 @@ final class DictationModel {
     private static let capacity = 100
 
     private(set) var dictation = PhoneDictation()
-    private(set) var engineStatus: EngineStatus = .preparing
+    private(set) var engineStatus: EngineStatus = .preparing {
+        // Whether a request to begin would be listened to is part of what the keyboard
+        // is told.
+        didSet { if engineStatus != oldValue { sayState() } }
+    }
     /// The loudest recent sample, 0 to 1, while listening.
     private(set) var level: Float = 0
     private(set) var elapsed: TimeInterval = 0
@@ -60,6 +75,8 @@ final class DictationModel {
     private(set) var pipelineProblem: String?
     /// The folder shared with the keyboard, or nil when this build has none.
     let sharedFolder = SharedContainer.directory()
+    /// The window that keeps the app within the keyboard's reach.
+    let standby = Standby()
 
     @ObservationIgnored private let recorder = PhoneRecorder()
     @ObservationIgnored private let engine: any TranscriptionEngine = AppleSpeechEngine(
@@ -75,6 +92,22 @@ final class DictationModel {
     @ObservationIgnored private var kept: [Float]?
     @ObservationIgnored private var backgroundTime = UIBackgroundTaskIdentifier.invalid
     @ObservationIgnored private let tapFeel = UIImpactFeedbackGenerator(style: .medium)
+    /// The press of the keyboard's key that the sentence in hand answers. Nil when the
+    /// app's own button began it, when the keyboard has gone, and when nothing is in hand.
+    @ObservationIgnored private var keyPress: UUID?
+    @ObservationIgnored private var keyAskedAt: TimeInterval = 0
+    /// Asks `KeyWatch` about a recording the key began. See `watchTheKey`.
+    @ObservationIgnored private var keyClock: Timer?
+    /// The microphone would not open for this press, said to the keyboard until then.
+    @ObservationIgnored private var refusal: (press: UUID, until: Date)?
+    /// The sentence left in the shared folder and not yet removed from it by this app.
+    @ObservationIgnored private var left: (id: UUID, answers: UUID)?
+    @ObservationIgnored private var handoverTime = UIBackgroundTaskIdentifier.invalid
+
+    private var signal: KeySignal? { sharedFolder.map { KeySignal(directory: $0) } }
+    private var isRecording: Bool {
+        dictation.phase == .opening || dictation.phase == .listening
+    }
 
     var limit: TimeInterval { PhoneDictation.usualLimit }
 
@@ -85,11 +118,11 @@ final class DictationModel {
         hasStarted = true
         loadPipeline()
         watchForInterruptions()
+        prepareToStandBy()
         if let demo = Demo.text {
             // Drawn for a photograph: the system is asked nothing.
             show(recognised: demo, recorded: 0, took: 0)
             engineStatus = .ready
-            if Demo.handsOver, let sentence = sentences.first { handToKeyboard(sentence) }
             return
         }
         do {
@@ -139,16 +172,38 @@ final class DictationModel {
 
     func tap() {
         tapFeel.prepare()
-        apply(dictation.tap(engineIsReady: engineStatus == .ready))
+        let isReady = engineStatus == .ready
+        change { $0.tap(engineIsReady: isReady) }
+    }
+
+    /// Every change to what the button is doing goes through here, so that the window
+    /// and the keyboard are told of each one before anything is done about it.
+    private func change(_ body: (inout PhoneDictation) -> [PhoneDictation.Effect]) {
+        var next = dictation
+        let effects = body(&next)
+        let phaseChanged = next.phase != dictation.phase
+        dictation = next
+        if phaseChanged {
+            // Nothing in hand answers a press. A sentence for the keyboard was left
+            // before this, so that idle with nothing waiting means none is coming.
+            if next.phase == .idle { keyPress = nil }
+            standby.show(next.phase)
+            sayState()
+        }
+        apply(effects)
     }
 
     /// The app is no longer on the screen. Without a reason the system accepts for
     /// listening in the background, the microphone goes with it; what was heard is
     /// recognised, and `Absence` says what is done if the engine is stopped as well.
+    ///
+    /// Standing by changes none of that. A recording begun on this screen ends when the
+    /// screen is left, as it always did; one the keyboard's key begins is begun after
+    /// the app has left, and this is not called for it.
     func leftTheScreen() {
         absence.left(
             sentenceInHand: dictation.phase == .listening || dictation.phase == .recognising)
-        apply(dictation.interrupted())
+        change { $0.interrupted() }
     }
 
     /// The app is on the screen again.
@@ -170,6 +225,7 @@ final class DictationModel {
                 Task { await self.openMicrophone(take: take) }
             case .discardRecording:
                 stopClock()
+                keyPress = nil
                 Self.log.notice("a recording ended before anything was heard")
                 // Only an opening can be discarded, and it is still the one counted.
                 let take = dictation.take
@@ -200,24 +256,34 @@ final class DictationModel {
             opened = false
             let kind = (error as? PhoneRecorder.Refusal)?.kind ?? "an unknown error"
             Self.log.error("the microphone did not open: \(kind, privacy: .public)")
+            if take == dictation.take, let keyPress {
+                // For the keyboard that asked, which reads it a moment from now.
+                refusal = (keyPress, Date().addingTimeInterval(3))
+            }
             if error as? PhoneRecorder.Refusal == .notPermitted {
                 // Said here, because the remark for a refusal cannot know which it was.
-                apply(dictation.microphoneAnswered(take: take, opened: false))
+                change { $0.microphoneAnswered(take: take, opened: false) }
                 if dictation.phase == .idle {
                     remark = "還沒允許使用麥克風。到「設定」→ SayingType 打開麥克風。"
                 }
                 return
             }
         }
-        apply(dictation.microphoneAnswered(take: take, opened: opened))
+        change { $0.microphoneAnswered(take: take, opened: opened) }
         guard opened else { return }
         guard dictation.phase == .listening, dictation.take == take else {
             // Given up while the answer was on its way here.
             await recorder.giveUp(take: take)
             return
         }
-        let waited = Int((ProcessInfo.processInfo.systemUptime - asked) * 1000)
-        Self.log.notice("listening \(waited) ms after the tap")
+        let now = ProcessInfo.processInfo.systemUptime
+        let waited = Int((now - asked) * 1000)
+        if keyPress == nil {
+            Self.log.notice("listening \(waited) ms after the tap")
+        } else {
+            let sinceKey = Int((now - keyAskedAt) * 1000)
+            Self.log.notice("listening \(sinceKey) ms after the keyboard's request was taken")
+        }
         tapFeel.impactOccurred()
         startClock()
     }
@@ -236,7 +302,7 @@ final class DictationModel {
                 self.elapsed = ProcessInfo.processInfo.systemUptime - self.listeningSince
                 if self.elapsed >= self.limit {
                     Self.log.notice("the recording reached its limit")
-                    self.apply(self.dictation.limitReached())
+                    self.change { $0.limitReached() }
                 }
             }
         }
@@ -249,6 +315,236 @@ final class DictationModel {
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
+    // MARK: - Standing by for the keyboard
+
+    /// Once, at launch. Nothing here puts the window up: that is the person's tap.
+    private func prepareToStandBy() {
+        // Nothing a keyboard asked of an app that was not running is acted on by one
+        // that is, and no sentence left by the app that ran before waits for anybody.
+        signal?.clear()
+        removeLeftSentence()
+        if let code = PhoneRecorder.settleSession() {
+            Self.log.error("the audio session would not take its kind: \(code, privacy: .public)")
+        }
+        standby.onBeat = { [weak self] in self?.sayState(quietly: true) }
+        standby.onChange = { [weak self] in
+            guard let self else { return }
+            if !self.standby.isUp, self.isRecording, self.keyPress != nil {
+                // It goes on until it is stopped, cancelled or left unheld: the clock
+                // that watches it is its own, and a stop needs no window.
+                Self.log.notice("the window went while the app was listening for the keyboard")
+            }
+            self.sayState()
+        }
+        standby.prepare()
+        KeySignal.watch(.request) { [weak self] in
+            MainActor.assumeIsolated { self?.requestArrived() }
+        }
+        sayState()
+    }
+
+    /// The person switched standing by on, with a tap.
+    func standBy() {
+        standby.start()
+    }
+
+    /// The person switched it off.
+    func endStandingBy() {
+        standby.end("switched off in the app")
+    }
+
+    /// Somebody said "look". That is nothing by itself, because any program on the phone
+    /// can say it: what is acted on is a request in the shared folder, taken once, and
+    /// what is done with it is `KeyAnswer`'s to say.
+    private func requestArrived() {
+        guard let signal else { return }
+        switch signal.take() {
+        case .nothing:
+            return
+        case .stuck:
+            Self.log.error("a request from the keyboard could not be removed: not acted on")
+        case .request(let request, let age):
+            let action = KeyAnswer.action(
+                for: request.what, age: age, phase: dictation.phase,
+                isStandingBy: standby.isUp, engineIsReady: engineStatus == .ready)
+            let what = request.what.rawValue
+            switch action {
+            case .begin:
+                removeLeftSentence()
+                refusal = nil
+                keyPress = request.id
+                keyAskedAt = ProcessInfo.processInfo.systemUptime
+                Self.log.notice("the keyboard's key asked for a sentence")
+                tap()
+                watchTheKey()
+            case .finish:
+                Self.log.notice("the keyboard's key ended the recording")
+                tap()
+            case .finishKeeping:
+                // The field is no longer in front of anybody: the sentence stays here.
+                keyPress = nil
+                Self.log.notice("the keyboard left its field: the recording is ended and kept")
+                tap()
+            case .keep:
+                keyPress = nil
+                sayState()
+                Self.log.notice("the keyboard left its field: the sentence on its way is kept")
+            case .withdraw:
+                if left?.answers == request.id { removeLeftSentence() }
+            case .nothing(let reason):
+                Self.log.notice(
+                    "a request to \(what, privacy: .public) was not acted on: \(Self.words(for: reason), privacy: .public)"
+                )
+                sayState()
+            }
+        }
+    }
+
+    /// What the app is doing, written where the keyboard reads it, with a "look".
+    ///
+    /// - Parameter quietly: with no "look": the keyboard reads it when it next does.
+    private func sayState(quietly: Bool = false) {
+        guard let signal else { return }
+        let now = Date()
+        var doing: StandbyState.Doing
+        switch dictation.phase {
+        case .idle: doing = .idle
+        case .opening: doing = .opening
+        case .listening: doing = .listening
+        case .recognising: doing = .recognising
+        }
+        var press = keyPress
+        if doing == .idle, let refusal {
+            if now < refusal.until {
+                doing = .refused
+                press = refusal.press
+            } else {
+                self.refusal = nil
+            }
+        }
+        signal.say(
+            StandbyState(
+                date: now, standing: standby.isUp && engineStatus == .ready, doing: doing,
+                press: press))
+        if !quietly { KeySignal.post(.state) }
+    }
+
+    /// Starts the clock that asks `KeyWatch`, twice a second, whether a recording the
+    /// keyboard's key began goes on.
+    ///
+    /// **It belongs to nothing else.** It is made when such a recording is begun, and the
+    /// one place it is ended is `askTheWatch`, when no such recording is in hand. The
+    /// window going, the app leaving or returning to the screen and the button's own
+    /// clock do not touch it. In the trial build that left the microphone open it was
+    /// asked from the window's clock, and stopped with the window.
+    private func watchTheKey() {
+        // One left by a recording that ended within the last half second.
+        keyClock?.invalidate()
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.askTheWatch() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        keyClock = timer
+    }
+
+    private func askTheWatch() {
+        // A recording the app's own button began is not the keyboard's to be watched for.
+        let isTheKeys = isRecording && keyPress != nil
+        let age = signal?.thereAge()
+        switch KeyWatch.verdict(isRecording: isTheKeys, thereAge: age) {
+        case .over:
+            keyClock?.invalidate()
+            keyClock = nil
+        case .goOn:
+            // So that the keyboard knows the app is still there, window or no window; and
+            // a stop whose "look" was lost is obeyed within half a second all the same.
+            sayState(quietly: true)
+            requestArrived()
+        case .endForSilence:
+            keyPress = nil
+            let silent = age.map { String(format: "%.1f s", $0) } ?? "ever"
+            Self.log.notice(
+                "no word from the keyboard for \(silent, privacy: .public): the recording is ended and kept"
+            )
+            tap()
+        }
+    }
+
+    /// Leaves the sentence for the keyboard whose key asked for it, with nobody pressing
+    /// anything. **The one place dictated text is written to disk.**
+    ///
+    /// Only for a keyboard that is still saying it is on the screen, and marked with the
+    /// press it answers, so that no other keyboard and no later press types it. It is
+    /// removed again a moment after the keyboard would no longer type it, and the system
+    /// is asked for the time to do that, because an app whose window has gone is stopped
+    /// within seconds and the sentence would lie there. It is on the app's list either
+    /// way.
+    ///
+    /// - Parameter sentence: what this recording put on the list, or nil when it put
+    ///   nothing there. Without that the newest sentence is an earlier one, which is not
+    ///   to be typed again.
+    private func leaveForKeyboard(_ sentence: Sentence?) {
+        guard let press = keyPress else { return }
+        keyPress = nil
+        guard let sentence, let sharedFolder else { return }
+        guard KeyWatch.isThere(signal?.thereAge()) else {
+            Self.log.notice("the keyboard that asked has gone: the sentence is kept in the app")
+            return
+        }
+        do {
+            let store = HandoffStore(directory: sharedFolder)
+            guard let handoff = try store.leave(sentence.text, answering: press) else { return }
+            Self.log.notice(
+                "a sentence was left for the keyboard that asked, \(sentence.text.count) characters"
+            )
+            removeUnlessTaken(handoff.id, answering: press)
+        } catch {
+            Self.log.error(
+                "the sentence was not left for the keyboard: \(Self.kind(of: error), privacy: .public)"
+            )
+        }
+    }
+
+    private func removeUnlessTaken(_ id: UUID, answering press: UUID) {
+        endHandoverTime()
+        left = (id, press)
+        handoverTime = UIApplication.shared.beginBackgroundTask(withName: "handing over") {
+            [weak self] in
+            // Out of time: it goes now, sooner than was meant.
+            MainActor.assumeIsolated { self?.removeLeftSentence() }
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(KeyDictation.longestSentence + 1))
+            // One left after it is not this wait's to remove.
+            guard self.left?.id == id else { return }
+            self.removeLeftSentence()
+        }
+    }
+
+    /// Removes whatever the app left in the shared folder, taken or not: the app is the
+    /// only one that leaves anything there. Asked without reading the file, which a
+    /// locked phone would refuse.
+    private func removeLeftSentence() {
+        if let sharedFolder {
+            let store = HandoffStore(directory: sharedFolder)
+            let wasThere = FileManager.default.fileExists(atPath: store.file.path)
+            let isGone = store.clear()
+            if wasThere, left != nil {
+                Self.log.notice(
+                    "the sentence left for the keyboard was not taken; removed: \(isGone ? "yes" : "no", privacy: .public)"
+                )
+            }
+        }
+        left = nil
+        endHandoverTime()
+    }
+
+    private func endHandoverTime() {
+        guard handoverTime != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(handoverTime)
+        handoverTime = .invalid
+    }
+
     // MARK: - Recognition
 
     private func recognise(_ samples: [Float], isSecondAttempt: Bool = false) async {
@@ -259,6 +555,9 @@ final class DictationModel {
             sentenceEnded()
             return
         }
+        // The second attempt is made when the app is on the screen again, long after
+        // the keyboard that asked: its sentence stays here.
+        if isSecondAttempt { keyPress = nil }
         do {
             let vocabulary = pipeline?.resolver.dictionary
             let context =
@@ -271,7 +570,9 @@ final class DictationModel {
             let took = String(format: "%.2f", transcript.duration)
             Self.log.notice(
                 "recognised \(seconds, privacy: .public) s in \(took, privacy: .public) s")
-            show(recognised: transcript.text, recorded: recorded, took: transcript.duration)
+            let sentence = show(
+                recognised: transcript.text, recorded: recorded, took: transcript.duration)
+            leaveForKeyboard(sentence)
         } catch TranscriptionError.emptyResult {
             let peak = samples.reduce(Float(0)) { max($0, abs($1)) }
             let loudest = String(format: "%.4f", peak)
@@ -288,6 +589,9 @@ final class DictationModel {
             case .keepForReturn:
                 // Still recognising, as far as the button is concerned, until it is back.
                 kept = samples
+                keyPress = nil
+                standby.sentenceSetAside()
+                sayState()
                 endBackgroundTime()
                 Self.log.notice(
                     "failed while the app was away (\(kind, privacy: .public)); kept for its return"
@@ -304,7 +608,10 @@ final class DictationModel {
     /// The sentence is done with, whatever became of it, and the button answers again.
     private func sentenceEnded() {
         absence.sentenceEnded()
-        dictation.recognitionEnded()
+        change {
+            $0.recognitionEnded()
+            return []
+        }
         endBackgroundTime()
     }
 
@@ -326,7 +633,12 @@ final class DictationModel {
     }
 
     /// Puts what the engine wrote through the pipeline and onto the screen.
-    private func show(recognised: String, recorded: TimeInterval, took: TimeInterval) {
+    ///
+    /// - Returns: the sentence, or nil when there was nothing in it to show.
+    @discardableResult
+    private func show(recognised: String, recorded: TimeInterval, took: TimeInterval)
+        -> Sentence?
+    {
         var text = recognised
         if let pipeline {
             do {
@@ -338,14 +650,14 @@ final class DictationModel {
         }
         guard !text.allSatisfy(\.isWhitespace) else {
             if remark == nil { remark = "沒有聽到內容。" }
-            return
+            return nil
         }
-        sentences.insert(
-            Sentence(
-                id: nextID, text: text, recognised: recognised, recorded: recorded, took: took),
-            at: 0)
+        let sentence = Sentence(
+            id: nextID, text: text, recognised: recognised, recorded: recorded, took: took)
+        sentences.insert(sentence, at: 0)
         nextID += 1
         if sentences.count > Self.capacity { sentences.removeLast() }
+        return sentence
     }
 
     // MARK: - What is done with a sentence
@@ -355,28 +667,10 @@ final class DictationModel {
         note = "已複製。"
     }
 
-    /// Leaves the sentence where the keyboard can take it. The one place dictated text is
-    /// written to disk, and only because this button was pressed.
-    func handToKeyboard(_ sentence: Sentence) {
-        guard let sharedFolder else {
-            note = "這個版本沒有和鍵盤共用的資料夾，交不過去。"
-            return
-        }
-        do {
-            try HandoffStore(directory: sharedFolder).leave(sentence.text)
-            let minutes = Int(HandoffStore.longestWait / 60)
-            note = "已交給鍵盤。\(minutes) 分鐘內在 SayingType 鍵盤上按「貼上剛才那句」。"
-            Self.log.notice("a sentence was left for the keyboard")
-        } catch {
-            note = "交給鍵盤時出錯，沒有交過去。"
-            Self.log.error("the handoff was not written: \(Self.kind(of: error), privacy: .public)")
-        }
-    }
-
     func clear() {
         sentences.removeAll()
         note = nil
-        if let sharedFolder { HandoffStore(directory: sharedFolder).clear() }
+        removeLeftSentence()
     }
 
     // MARK: - Interruptions
@@ -390,7 +684,7 @@ final class DictationModel {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 Self.log.notice("the audio session was interrupted")
-                self.apply(self.dictation.interrupted())
+                self.change { $0.interrupted() }
             }
         }
         // Headphones put on or taken off: the audio engine stops by itself and says so.
@@ -406,13 +700,24 @@ final class DictationModel {
                     guard await !self.recorder.isListening(), self.dictation.phase == .listening
                     else { return }
                     Self.log.notice("the way in changed and the microphone stopped")
-                    self.apply(self.dictation.interrupted())
+                    self.change { $0.interrupted() }
                 }
             }
         }
     }
 
     // MARK: - Words
+
+    /// For the log: why a request was not acted on.
+    private static func words(for reason: KeyAnswer.Reason) -> String {
+        switch reason {
+        case .tooOld: "too old"
+        case .notStandingBy: "not standing by"
+        case .engineNotReady: "the recogniser is not ready"
+        case .busy: "a sentence is in hand"
+        case .noRecording: "no recording is in hand"
+        }
+    }
 
     private static func words(for remark: PhoneDictation.Remark, limit: TimeInterval) -> String {
         switch remark {

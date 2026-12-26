@@ -573,7 +573,7 @@ until dictation itself is reliable.
 ## The phone
 
 On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its shape on
-2026-12-24. `docs/measurements.md` section 51.
+2026-12-24. `docs/measurements.md` sections 51, 52, 54 and 56.
 
 - [x] **P1. A first build that compiles and can be looked at.** The app with one button,
   the built-in recogniser and the shared pipeline; a keyboard that types the sentence the
@@ -586,11 +586,13 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   right, for one sentence; a recording from the keyboard is refused when the audio
   engine starts, with the audio session's unspecified error, fourteen times of fourteen.
   The app and the keyboard do share the folder under a free account: a sentence left by
-  the one was typed by the other six times of six. Still to come: what the recogniser
-  answers when the phone is locked in the middle of a sentence, and whether it answers
-  at all once the app has left the screen.
-- [ ] **P3. The keyboard's real shape.** It may not listen, and the user finds
-  貼上剛才那句 unnecessary, so as it stands the keyboard does nothing they want. On
+  the one was typed by the other six times of six. The recogniser does answer once the
+  app has left the screen: 120 s of sound in 2.58 s, on 2026-12-26, section 56. Still
+  to come: what it answers when the phone is locked in the middle of a sentence.
+- [x] **P3. The keyboard's real shape.** Chosen and built on 2026-12-26: the app
+  stands by behind a picture-in-picture window and the keyboard's one key asks it for
+  a sentence. How it came to that follows. It may not listen, and the user finds
+  貼上剛才那句 unnecessary, so as it stood the keyboard did nothing they wanted. On
   2026-12-25 they asked for the kind of keyboard that has a microphone key to be looked
   into before anything is built. Until they have chosen a shape, the keyboard and
   交給鍵盤 stay as they are. They chose a trip to the app for each sentence the same
@@ -605,8 +607,34 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   has just left. The same day they asked for the other shape to be tried: the app
   standing by behind a picture-in-picture window, with the microphone opened only
   while they speak. What was read, and a probe that ran in a simulator and is built
-  for the phone and not installed, are in section 54. **Which shape, if either, is
-  theirs to say, and nothing is built here before that.**
+  for the phone and not installed, are in section 54. That evening the probe went onto
+  their phone. **Its first form left the microphone open for two minutes after stop was
+  pressed**, because the system took the window away when a record-only session went
+  active and the probe obeyed a stop only with the window up. Mended within the hour,
+  it typed two sentences in another app, 1.0 and 0.5 s after the stop, and the user
+  said to build it. It is in the repository, with 貼上剛才那句, 試鍵盤錄音 and the
+  app's 交給鍵盤 gone; section 56. What is left of it is P13 to P16.
+- [ ] **P13. Standing by, tried by the person it is for.** What is in the repository
+  has not run on a phone; the trial that did was other code. To be tried, each one a
+  thing the record of the trial does not have: several sentences in a row; leaving the
+  field without pressing stop, which should end the recording within 3 s and keep the
+  sentence in the app; the window pushed off the edge of the screen; the window closed
+  by hand while a sentence is being said; a recording to its limit; five minutes with
+  nothing said; the phone locking itself in the middle of a sentence; music playing in
+  another app, and Bluetooth headphones; the battery over an evening.
+- [ ] **P14. What was chosen for the user, each theirs to change.** The key says 麥克風
+  beside the symbol and nothing of state. One press begins and one ends. Standing by
+  ends after five minutes with no sentence. A recording the key began has the app's
+  limit of two minutes. When the app is not standing by the key opens nothing and a
+  line says where to switch it on. The key is dimmed when a press would do nothing.
+- [ ] **P15. A sentence that did not reach its field is in the app and can only be
+  copied.** When the keyboard has gone, or the sentence came later than 6 s, it is on
+  the app's list and nothing carries it to a keyboard: 交給鍵盤 went with the key it
+  needed. Whether 複製 is enough is the user's to say after using it.
+- [ ] **P16. Before anybody else is given this: what Apple makes of the window.** It
+  shows no film and is held up so that the app may be asked to listen. Nothing here
+  has been before App Review, and of the products that do the same only what they say
+  of themselves was read. It decides nothing for a build on one's own phone.
 - [ ] **P4. Before the system's question about speech recognition, say what it will say.**
   Its own words are that the sound is sent to Apple, and ours, under them, say it is not.
 - [ ] **P10. Should what is copied stay on the phone?** A question for the user. 複製
@@ -627,7 +655,10 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   waits in cannot. A record kept there on purpose, of times and codes and no words, is
   a thing to ask the user before building. The trial's record wrote a line whenever the
   keyboard came up, in any app; a record that is kept must not, or it is a diary of
-  when the person typed.
+  when the person typed. What was built on 2026-12-26 keeps no record: the system log
+  only. **The trial builds' own record, times and codes and no word, is still in the
+  shared container on the one phone they ran on**, until that file is removed or the
+  app is deleted from it.
 - [ ] **P5. Settings**: the profile, the limit, the two rules that wait to be asked for.
 - [ ] **P6. One's own dictionary and rules on the phone.** The pipeline already reads the
   folders; nothing puts a file in them.

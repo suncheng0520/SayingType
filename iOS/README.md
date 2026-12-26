@@ -1,8 +1,10 @@
 # SayingType on a phone
 
-A first test build, begun on 2026-12-25 on the `ios` branch. **Nothing here has run on a
-phone.** It compiles for one, and its screens were looked at in a simulator. What is and
-is not known is in `docs/measurements.md`, section 51.
+A test build, begun on 2026-12-25 on the `ios` branch, for one person's phone. The first
+form of it ran there that day. **The keyboard's key and the app standing by for it, built
+on 2026-12-26, have not run on a phone as they are here**: a trial that worked the same
+way did, twice. What is and is not known is in `docs/measurements.md`, sections 51, 52,
+54 and 56.
 
 ## What it is
 
@@ -10,12 +12,19 @@ One app, and a keyboard inside it.
 
 - **The app** is where things are heard and decided: one button that listens, the phone's
   own recogniser, and the same correction pipeline as the Mac, with the same dictionary
-  and rules, from `SayingTypeCore`. The sentence is shown, can be copied, and can be
-  handed to the keyboard.
+  and rules, from `SayingTypeCore`. The sentence is shown and can be copied.
 - **The keyboard** is how text reaches another app's cursor, because a keyboard is the
   only thing iOS lets put it there. A person switches it on in the system's settings. It
-  types the sentence the app left for it, and in this build it tries whether it may
-  listen by itself and says what the system answered.
+  is one key with a microphone on it. A keyboard may not listen, so the key asks the app
+  to, and types the sentence that comes back.
+- **Standing by** is what lets the app answer the key while another app is on the
+  screen. 鍵盤待命, a switch on the app's main screen, puts up a small
+  picture-in-picture window that says SayingType and 待命中; while it is up the system
+  keeps the app running. **The microphone is opened only between a press of the key
+  and the next**, and the window says 聆聽中 while it is. The window goes when the
+  switch is turned off, when it is closed, or by itself after five minutes with no
+  sentence. It can be pushed off the edge of the screen, which nobody has tried with
+  this build.
 
 Nothing is sent anywhere by this app. The recogniser is used only when it can work on the
 device, the keyboard has no network code in it, and the log has what happened and never
@@ -24,25 +33,32 @@ what is copied.** 複製 puts the sentence on the system's pasteboard, and with 
 Clipboard on the system carries that to the person's other devices. Whether it should is
 not decided; `docs/backlog.md`, P10.
 
-Nothing dictated is written to disk except the one sentence a person hands to the
-keyboard by pressing the button that says so: one file, removed by the keyboard as it
-takes it, never typed if it cannot be removed, removed unread after ten minutes, and
-asked to be kept locked while the phone is.
+Nothing dictated is written to disk except the one sentence that answers a press of the
+keyboard's key: one file, written only while that keyboard says it is on the screen,
+removed by the keyboard as it types it, never typed if it cannot be removed, removed by
+the app seven seconds later if it was not taken, and asked to be kept locked while the
+phone is. A sentence said with the app's own button is never written anywhere.
 
-## What this build is for
+## How the key and the app talk
 
-Three questions that only a phone answers:
+Through the folder the two share, and nothing else. The keyboard writes a request with
+the press's own identifier and posts a notification that says only "look"; the app takes
+the request once and writes what it is doing. **A start is acted on only fresh, with the
+window up. A stop is obeyed whenever a recording is in hand.** While it listens for the
+key the app expects the keyboard to say twice a second that it is still on the screen,
+and ends the recording, keeping the sentence, when it has not for three seconds. Nothing
+in the app answers an address, and the keyboard has nothing that opens an app, no
+network code and no claim on the microphone.
 
-1. Does the phone recognise Mandarin as spoken in Taiwan (`zh-TW`) on the device? If it
-   can only do so by sending the sound to Apple, the app says so and does not.
-2. May a keyboard listen? Apple's documentation says a custom keyboard has no microphone.
-   試鍵盤錄音 tries, one step at a time, and reports the step that stopped it and the
-   system's error code.
-3. Do the app and its keyboard share a folder when signed with a free Apple account? They
-   do in the simulator, where nothing is signed.
+## What a phone has answered
 
-What the keyboard becomes depends on the second answer. If it may listen, it dictates. If
-not, it sends the person to the app to speak and types what comes back.
+1. The phone recognises Mandarin as spoken in Taiwan (`zh-TW`) on the device, and goes on
+   doing so when the app is not on the screen.
+2. A keyboard may not listen: refused fourteen times of fourteen.
+3. The app and its keyboard do share a folder when signed with a free Apple account.
+4. An app whose picture-in-picture window is up is asked from the keyboard and opens the
+   microphone in under 0.2 s. **A record-only audio session takes the window down**; the
+   app's is play-and-record from launch for that reason and must stay so.
 
 ## Building
 
@@ -106,7 +122,8 @@ Done once, on 2026-12-25, for one phone, from the command line and with a free a
 out of anything that is shared.
 
 Then, in the app, the keyboard symbol at the top right has the steps for switching the
-keyboard on and a field to try it in.
+keyboard on and a field to try it in. After that: 鍵盤待命 on the main screen, another
+app, the globe to the SayingType keyboard, and the key.
 
 ## Looking at it without a phone
 
@@ -120,11 +137,14 @@ xcrun simctl launch booted dev.sayingtype.SayingType \
   -SayingTypeDemoText "我昨天读奥德赛跟鼠疫，重复看了两次。"      # a sentence, as if heard
 #  -SayingTypeDemoScreen keyboard     the page about the keyboard
 #  -SayingTypeDemoScreen typing       that page, with its field taking the keys
-#  -SayingTypeDemoHandoff YES         leave the sentence for the keyboard
 xcrun simctl io booted screenshot /tmp/phone.png
 ```
 
 A simulator booted this way has no window, and nothing is pressed in anybody's session.
+A simulated iPhone has no picture in picture: the switch is disabled there and a line
+says so. A simulated iPad has it. **Never put the window up in a simulator and send it a
+request: the microphone a simulator opens is the Mac's**, and macOS asks the person at
+the Mac about it.
 To have the keyboard come up in it, with nobody to add it in the settings:
 
 ```bash
@@ -143,20 +163,22 @@ App/                       the app
   DictationModel.swift       joins the button to the microphone, the engine and the pipeline
   DictationScreen.swift      the one screen
   KeyboardSteps.swift        how to switch the keyboard on, and a field to try it in
-  PhoneRecorder.swift        the microphone, as 16 kHz mono
+  PhoneRecorder.swift        the microphone, as 16 kHz mono, and the one kind of session
+  Standby.swift              the small window, and the picture drawn into it
   Demo.swift                 launch arguments for photographs, debug builds only
 Keyboard/                  the keyboard extension
   KeyboardViewController.swift   the one thing that reaches the text field
-  KeyboardModel.swift            what the keys do
+  KeyboardModel.swift            joins the key to the shared folder and the field
   KeyboardView.swift             how it is drawn
-  MicrophoneProbe.swift          whether a keyboard may listen
 Config/                    build settings, Info.plists, entitlements
 SayingType.xcodeproj/      two targets and no code
 ```
 
 What a tap means (`PhoneDictation`), which opening of the microphone is the live one
 (`MicrophoneOpenings`), what becomes of a sentence when the app leaves the screen
-(`Absence`) and the sentence left for the keyboard (`HandoffStore`) are in the
+(`Absence`), the sentence left for the keyboard (`HandoffStore`), what the keyboard's
+key does (`KeyDictation`), and what passes between the key and the app and what the app
+does about it (`KeySignal`, `KeyAnswer`, `KeyWatch`, `StandingBy`) are in the
 package, in `Sources/SayingTypePhone/`, so that they are tested on a Mac by
 `./Scripts/test.sh` with no phone. The keyboard links that target and nothing else of the
 package: a keyboard is given little memory, and holds no dictionary, no rules and no
@@ -169,5 +191,9 @@ engine.
 - No settings, no dictionary of one's own on the phone, no teaching a word, no history
   kept past the app being closed.
 - No letters on the keyboard. The person's own keyboard is one press of the globe away.
+- No dictating from the keyboard unless the app is standing by, and the window is put up
+  by hand each time: the system starts one only at a person's tap.
+- No way to carry a sentence to the keyboard afterwards. One that did not reach its
+  field is in the app, to be copied.
 - No icon. The logo is not decided.
 - The words that explain Full Access are a first draft.

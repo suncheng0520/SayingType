@@ -10,11 +10,16 @@ public struct Handoff: Codable, Equatable, Sendable {
     /// When the app left it.
     public var date: Date
     public var text: String
+    /// The press of the keyboard's key that this sentence answers. The keyboard types a
+    /// sentence only in answer to its own press (`KeyDictation`); one that says nothing
+    /// here is nobody's to type.
+    public var answers: UUID?
 
-    public init(id: UUID = UUID(), date: Date, text: String) {
+    public init(id: UUID = UUID(), date: Date, text: String, answers: UUID? = nil) {
         self.id = id
         self.date = date
         self.text = text
+        self.answers = answers
     }
 }
 
@@ -29,6 +34,11 @@ public struct Handoff: Codable, Equatable, Sendable {
 /// to be one the system keeps locked while the phone is. It is not the history, and
 /// nothing reads it to count or to show.
 ///
+/// **The app leaves a sentence only for the keyboard whose key asked for it**, which is
+/// still saying it is on the screen, and removes it itself a few seconds later if it was
+/// not taken (`KeyDictation.longestSentence`). `longestWait` is what is left when neither
+/// program comes back to do that.
+///
 /// **A sentence that cannot be removed is not handed over** (`Taken.stuck`). "Once" is
 /// kept by removing the file, and a keyboard that may read the folder and not write to it
 /// would otherwise type the same sentence at every press for ten minutes.
@@ -39,10 +49,12 @@ public struct Handoff: Codable, Equatable, Sendable {
 public struct HandoffStore: Sendable {
 
     public static let fileName = "handoff.json"
-    /// How long a sentence waits to be taken. Long enough to switch to another app, find
-    /// the place and bring the keyboard up; short enough that what was said this morning
-    /// is not typed this afternoon by a slip of the thumb.
-    public static let longestWait: TimeInterval = 600
+    /// How long a sentence may lie in the folder at all. It is typed within a few seconds
+    /// of being said or not typed, so this is not a time anybody waits: it is how old a
+    /// sentence that both programs lost track of can be before whoever looks next throws
+    /// it away. It was ten minutes while a person carried a sentence to the keyboard by
+    /// hand, with a button in the app and a key to paste it; both are gone.
+    public static let longestWait: TimeInterval = 30
 
     public let directory: URL
 
@@ -69,10 +81,14 @@ public struct HandoffStore: Sendable {
     ///
     /// Text that is empty or only spaces is not a sentence: nothing is left, and what was
     /// waiting stays.
+    ///
+    /// - Parameter press: the press of the keyboard's key that it answers.
     @discardableResult
-    public func leave(_ text: String, at date: Date = Date()) throws -> Handoff? {
+    public func leave(_ text: String, answering press: UUID? = nil, at date: Date = Date())
+        throws -> Handoff?
+    {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        let handoff = Handoff(date: date, text: text)
+        let handoff = Handoff(date: date, text: text, answers: press)
         let manager = FileManager.default
         if !manager.fileExists(atPath: directory.path) {
             try manager.createDirectory(
@@ -80,8 +96,10 @@ public struct HandoffStore: Sendable {
                 attributes: [.posixPermissions: 0o700])
         }
         // Whole or not at all, so the keyboard never reads half a sentence; and locked
-        // while the phone is, which costs nothing here: the app writes it on the screen
-        // and a keyboard is only ever on the screen of a phone that is unlocked.
+        // while the phone is, which costs nothing here: the app writes it for a keyboard
+        // that said a moment ago it is on the screen, and a keyboard is only ever on the
+        // screen of a phone that is unlocked. If the phone locks in that moment the write
+        // is refused, and the sentence stays in the app.
         try Self.encoder.encode(handoff).write(
             to: file, options: [.atomic, .completeFileProtection])
         try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)

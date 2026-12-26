@@ -1,36 +1,33 @@
+import SayingTypePhone
 import SwiftUI
 
-/// The keyboard as it is drawn: a line that says what happened, two large keys, and the
-/// row every keyboard needs.
+/// The keyboard as it is drawn: one large key for the microphone, the row every keyboard
+/// needs, and above them a line that is empty unless there is something to be told.
 ///
-/// It has no letters. It is for what was said, and the person's own keyboard is one press
+/// It has no letters. It is for what is said, and the person's own keyboard is one press
 /// of the globe away.
+///
+/// **The key says what it is and not what is happening**: a microphone, and a stop while
+/// the app is asked or listening. Standing by, listening and recognising are said by the
+/// app's small window, which is on the screen whenever the key does anything.
 struct KeyboardView: View {
     let model: KeyboardModel
 
     var body: some View {
         VStack(spacing: 8) {
-            Text(model.status)
+            Text(model.line ?? "")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
-            HStack(spacing: 8) {
-                Key(action: model.pasteWaiting) {
-                    Label("貼上剛才那句", systemImage: "text.insert")
-                }
-                Key(action: model.probe) {
-                    if model.isProbing {
-                        ProgressView()
-                    } else {
-                        Label("試鍵盤錄音", systemImage: "mic")
-                    }
-                }
-                .disabled(model.isProbing)
-            }
-            .frame(height: 72)
+            Key(action: model.pressMicrophone) { face }
+                .frame(height: 72)
+                // Pale when a press would do nothing. Not disabled: a press then makes
+                // the line say why.
+                .opacity(model.dictation.answersPress ? 1 : 0.45)
+                .accessibilityLabel(model.dictation.face == .stop ? "停止" : "麥克風")
             HStack(spacing: 8) {
                 if model.needsGlobe {
                     Key(action: model.nextKeyboard) { Image(systemName: "globe") }
@@ -50,6 +47,18 @@ struct KeyboardView: View {
         .padding(.horizontal, 6)
         .padding(.top, 8)
         .padding(.bottom, 6)
+    }
+
+    @ViewBuilder private var face: some View {
+        switch model.dictation.face {
+        case .microphone:
+            Label("麥克風", systemImage: "mic.fill")
+                .font(.title3)
+        case .stop:
+            Image(systemName: "stop.fill")
+                .font(.title2)
+                .foregroundStyle(.red)
+        }
     }
 }
 

@@ -4747,3 +4747,182 @@ All of it is the phone's to answer:
   film, and whether the second is needed.
 - Whether a keyboard that says it has a dictation key may record.
 - What Apple makes of any of it.
+
+## 56. Standing by, on a phone: two trials, and what was built
+
+2026-12-26, in the evening. The probe of section 54 went onto the user's phone, left
+the microphone open, was mended the same hour, and then worked; the user said to build
+it. This is what the two trial builds did, read from the record each kept (times,
+steps and codes, never a word), and what is in the repository now. **The trial builds
+were never in the repository, and what is in it has not run on a phone.** Sections 53
+and 55 are on `main`.
+
+### The fourth trial build: the window went, and the microphone stayed open
+
+Installed at 19:47:51. It is the probe as section 54 describes it: between sentences
+the audio session was set for playback, and for a recording it was made a record-only
+one. By the user's account the small black window came up and said 待命中; they
+pressed the key in another app and spoke; the orange dot came on; nothing was typed;
+the keyboard went on saying 辨識中 after they pressed stop; and the words came only
+when they went back to the app and pressed stop there.
+
+The record says why. Four recordings were begun by the key with the window up, at
+20:09:52, 20:10:28, 20:12:02 and 20:31:22.
+
+- Each request was taken 2 to 5 ms old with the app off the screen, and the app was
+  listening 121 to 180 ms after the keyboard asked. **That much worked the first
+  time**: a request is acted on off the screen, and the microphone opens there.
+- **0.7 to 0.8 s after the record-only session went active, the system said a window
+  was no longer possible and the window was gone, four times of four.** The record
+  says `closed by the person or the system`; nobody had touched it.
+- The probe obeyed a request only with the window up, a stop like a start. So every
+  stop was refused, four of four, with `not standing by, nothing done`, and the
+  keyboard, which had sent it, said 辨識中 and waited.
+- The first recording ended when the user, having gone to the app, left it again: 23
+  characters. The second and the fourth ended at the app's own button: 15 and 20
+  characters, **typed by a keyboard that had reported 2.6 and 2.0 s before that it had
+  gone away**, with the app on the screen. Into what they were typed the record cannot
+  say, and the user did not say where the words appeared; they were told to look for
+  stray characters.
+- **The third was not gone back for. Stop was pressed 8.5 s in and refused, and the
+  recording ran to the app's limit: the microphone was open for 120 s.** The
+  recogniser heard words until 47.4 s, and 117 characters were typed at 20:14:05 into
+  whatever field the keyboard was in by then, 114 s after the user had pressed stop.
+  A thing said after stop was pressed was recorded, recognised and typed. Nothing
+  left the phone. The sound was only ever in memory; the sentence went to the app's
+  list, which went when the app was replaced, and through the one file to that field.
+- The recogniser does answer with the app off the screen, which sections 52 and 54
+  left open: 19.7 s of sound in 0.91 s, and 120 s in 2.58 s.
+
+**This was the builder's fault and not the system's doing alone.** The patch had been
+read before it was installed, and the rule "nothing is done without the window" was
+taken for caution. It was the opposite for a stop: the one thing that must always be
+obeyed was made to depend on the one thing the system could take away. The user and
+the reviewing session were told as soon as the record was read.
+
+### The fifth: one kind of session
+
+Installed at 20:51:00, after the reviewing session had read the change. Three things
+were different:
+
+- **The audio session is play-and-record from the moment the app starts and is never
+  another kind.** A recording makes it active and the end of one makes it inactive.
+- A stop or a cancel is obeyed whenever a recording is in hand, whatever its age and
+  whatever has become of the window.
+- A recording the key began is watched by a clock of its own, which the window going
+  does not stop, and is ended when the keyboard has said nothing for 3 s, or at 30 s
+  whatever is said, a limit for the trial only.
+
+The user tried it once: the window at 20:57:37, and two sentences in another app.
+
+| | first | second |
+|---|---|---|
+| listening after the key | 191 ms | 178 ms |
+| stop obeyed, request's age | 5 ms | 5 ms |
+| recorded | 9.2 s | 4.6 s |
+| recognised in, off the screen | 0.79 s | 0.34 s |
+| typed after the stop | 1.0 s, 24 characters | 0.5 s, 21 characters |
+
+The window stood through both and was still up when the record was copied, 153 s
+after it went up. Their word was that it seems to work. **Two recordings is all that
+"a play-and-record session keeps the window" rests on.** Never exercised on the phone
+in either trial: the watch, a cancel, a sentence that comes late, the limit reached
+through the key, the window closed by hand, the window pushed off the edge, and the
+five minutes.
+
+### What was built
+
+In the repository, on `ios`, for the user's phone. The drawn-frame window only: the
+video-call way of section 54 is not in it.
+
+- **In the app, 鍵盤待命** is a switch on the main screen with the window's picture
+  beside it and three sentences saying what it does. The window goes up only at that
+  tap, which is Apple's rule and ours. It says SayingType and 待命中, 聆聽中 or
+  辨識中. It comes down when the switch is turned off, when the person closes it, when
+  the system takes it, or by itself after five minutes with no sentence
+  (`StandingBy`).
+- **The keyboard is one key**: a microphone and 麥克風, a stop symbol while it
+  listens, no words of state. One line above it says what the window cannot: that the
+  app is not standing by and where to switch that on, that Full Access is off, that
+  the app did not answer, that the microphone would not open, that the sentence was
+  kept in the app. With all well the line is empty. `KeyDictation` is the key's
+  decisions and is tested as a value.
+- **A press is a file and a "look"** (`KeySignal`). The keyboard writes a request,
+  start, stop or cancel, with a press's own identifier, into the folder the two share,
+  and posts a notification that says only to look. The app takes the request, removing
+  it first, and `KeyAnswer` says what is done: **a start only if it is at most 2 s old,
+  the app is idle, the window is up and the recogniser is ready; a stop or a cancel
+  whenever a recording is in hand, whatever its age.** Nothing in the app answers an
+  address, and the keyboard has nothing that opens an app.
+- **The app says what it is doing** in a second file, with the press it is doing it
+  for, and the keyboard believes `listening` or `refused` only of its own press. The
+  keyboard reads it twice a second while it is up; a state over 2.5 s old is nobody's.
+- **Leaving ends it.** When the keyboard goes off the screen or its app leaves the
+  front it sends a cancel: a recording is ended and recognised and the sentence stays
+  in the app, and a sentence already left is withdrawn. If the cancel never arrives,
+  the app ends the recording when the keyboard has said nothing for 3 s (`KeyWatch`),
+  on a clock that belongs to that recording alone.
+- **The sentence is typed only where it was asked for.** The app leaves it for the
+  press that asked, only while that keyboard is still saying it is there; the keyboard
+  types it only if it answers its own press, within 6 s of the stop, while on the
+  screen. The app removes what is not taken 7 s later, holding background time until
+  it has, and clears the folder when it starts. `HandoffStore`'s backstop is 30 s
+  where it was ten minutes, because nobody carries a sentence across by hand now.
+- **Gone with the trial**: 貼上剛才那句, 試鍵盤錄音 and `MicrophoneProbe`, the
+  keyboard's declaration that it wants the microphone, and the app's 交給鍵盤, which
+  nothing on the keyboard could have taken. 複製 stays. No record of times is kept:
+  the system log has counts, codes and times, and the keyboard writes nothing there
+  when it comes up, only when a sentence is typed or something fails.
+- A recording the key began has the app's limit, 120 s. The app's own button is as it
+  was, and a recording begun on its screen still ends when the screen is left.
+- The app declares the `audio` background mode, which a window of this kind needs,
+  and the keyboard no longer says it wants the microphone.
+
+### What was checked
+
+- `./Scripts/test.sh`: the phone's decisions are 96 tests in 9 suites, of which the
+  key, the request, the watch and the five minutes are new. All of it passes, with
+  the rest of the package. `./Scripts/lint.sh` passes.
+- It compiles for a phone, signed by nobody, for debugging and for release, with no
+  warning from these sources. Built for release the app is 5.0 MB, of which the
+  keyboard is 0.5 MB, where they were 4.4 MB and 340 KB in section 51.
+- In a simulator, under the placeholder identifier, with nothing pressed and **the
+  microphone never asked for**: the main screen on a simulated iPhone, which has no
+  such windows, where the switch is disabled and a line says so; the same on a
+  simulated iPad, with the window's picture saying 沒有待命; the keyboard in the
+  app's own field, with its one key dimmed and the line about Full Access.
+- The running app in that simulator was given what it must not act on. A sentence, a
+  request and a keyboard's word left in the folder before it started were gone once it
+  had; a "look" with no request did nothing; a fresh start with no window up, a stop
+  and a cancel with nothing in hand, a start 10 s old and a file that is no request
+  were each removed and not acted on, and the log named the reason for the three it
+  has words for.
+
+**What that does not reach**: every line that joins these values to the microphone,
+the window and the text field. `DictationModel`, `Standby`, `KeyboardModel` and
+`KeyboardViewController` have no tests; they were read through by the builder and
+then by the reviewing session, and nothing else.
+
+### What is not known
+
+- **Whether the build in the repository works on a phone at all.** It is the fifth
+  trial's way written again, not the fifth trial's code.
+- Whether the window stays through a recording every time. Two of two.
+- The window pushed off the edge of the screen, which is how the user will have it.
+- The window's own buttons. Its button for going back to the app is answered that
+  there is nothing to restore, and standing by ends when the system says the window
+  has stopped; its buttons for playing are answered that the picture is live and
+  always playing. None of that has been pressed in what is in the repository.
+- A locked phone, and a phone that locks itself in the middle of a sentence: the app
+  cannot keep the screen awake when it is not on it, and a keyboard cannot at all.
+- Music or a call in another app while standing by, and Bluetooth headphones, with a
+  session that is play-and-record: whether the music stops at a start, whether it
+  comes back, and whether headphones leave their music mode.
+- Whether one frame would keep the window. The same picture is drawn again each
+  second, because that is what stood.
+- Battery, over an evening of standing by.
+- Whether a stop pressed while the microphone is still opening is always obeyed. It
+  is by the values; the phone opened in under 0.2 s both times.
+- **What Apple makes of it.** A picture-in-picture window that shows no film, held up
+  so that an app may listen, is not what the documentation describes the window for,
+  and nothing here has been before App Review.

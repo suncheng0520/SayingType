@@ -10,5 +10,9 @@
 	<string>SayingType 用手機內建的語音辨識把你說的話變成文字，只在這支手機上進行，不會送到任何伺服器。</string>
 	<key>SayingTypeAppGroup</key>
 	<string>$(APP_GROUP)</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 </dict>
 </plist>

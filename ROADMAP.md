@@ -174,13 +174,15 @@ retrofit. None is built until dictation itself is reliable.
   over unchanged, and so did the built-in engine. What does not carry over is insertion
   at another app's cursor, which iOS allows only to a keyboard extension, and a keyboard
   extension is given far less memory than either model needs and, by Apple's
-  documentation, no microphone. The first build exists to find out, on a phone, whether
-  the keyboard may listen, whether Mandarin is recognised on the device, and whether a
-  free account lets the two share a folder. **It has not been on a phone.** Then, in
-  order: the keyboard's real shape, which depends on the first answer; the settings a
-  person needs; one's own dictionary on the phone; and whether Qwen3-ASR fits in a
-  phone's memory. The bundle identifier, the logo, how it is distributed and the words
-  about Full Access are the user's and not decided. `docs/measurements.md` section 51.
+  documentation, no microphone. The first build found out, on the user's phone, that the
+  keyboard may not listen, that Mandarin is recognised on the device, and that a free
+  account lets the two share a folder. The keyboard's shape was then tried three ways
+  and built on 2026-12-26: the app stands by behind a picture-in-picture window, and
+  the keyboard's key asks it for a sentence. **That is built and has not yet been used
+  as built.** Then, in order: the settings a person needs; one's own dictionary on the
+  phone; and whether Qwen3-ASR fits in a phone's memory. The bundle identifier, the
+  logo, how it is distributed and the words about Full Access are the user's and not
+  decided. `docs/measurements.md` sections 51, 52, 54 and 56.
 
 ## Open decisions that need a human
 
