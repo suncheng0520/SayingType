@@ -244,6 +244,18 @@ package final class AppSettings {
         }
     }
 
+    /// The same choice said the positive way, which is how the settings window says it:
+    /// whether what was said ends in the full stop the engine gave it. On until somebody
+    /// switches it off.
+    ///
+    /// **Nothing of its own is saved.** It is `dropsFinalFullStop` turned round, so the
+    /// key, the rule's identifier and whatever a person chose before the window said it
+    /// this way all keep their sense. It writes no full stop where an engine wrote none.
+    package var endsWithFullStop: Bool {
+        get { !dropsFinalFullStop }
+        set { dropsFinalFullStop = !newValue }
+    }
+
     /// Whether four or more digits said one by one are written as figures. Off until
     /// somebody asks: it is a preference, for a person who reads out codes, years and
     /// telephone numbers to an engine that writes them as Chinese numerals.

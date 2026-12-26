@@ -225,10 +225,14 @@ Working today:
 - The built-in recogniser keeps a whole dictation. It answers in pieces, divided where
   you pause, and only the last piece used to be written.
 - A switch that leaves the full stop off the end of each dictation, for whoever says one
-  thought in several holds of the key. Off until you ask.
+  thought in several holds of the key. The settings call it 句尾加句號 and it is on until
+  you switch it off; nothing is left off until you do.
+- A settings window that is mostly settings. What each one does is said when you press
+  the ⓘ beside it, and is closed again the next time the window opens. A permission
+  that is missing or a microphone that is not connected is said without being asked.
 - Holding the key and saying nothing is answered with 沒有聽到內容, where it was called
   a failed recognition.
-- 711 tests in 75 suites pass. Acceptance cases 001 and 002 both pass.
+- 721 tests in 76 suites pass. Acceptance cases 001 and 002 both pass.
 
 Run end to end from audio of that same sentence, small model, writing profile, the pipeline
 produced the expected text with one extra full-width comma, which the recogniser inserted

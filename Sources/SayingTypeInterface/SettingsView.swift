@@ -15,6 +15,9 @@ struct SettingsView: View {
     var showIndicator: () -> Void = {}
     /// Deletes every sentence kept on disk.
     var deleteKeptHistory: () -> Void = {}
+    /// Which explanations are open. The window owns it and closes them all each time it
+    /// opens; a view drawn by itself has its own, with none open unless it is given some.
+    var notes = SettingsNotes()
     @State var isAskingToDelete = false
 
     /// What is connected, looked at again every couple of seconds while the window is
@@ -63,13 +66,16 @@ struct SettingsView: View {
                 }
             }
             if status.isWaitingForHoldPermission {
-                note(
+                warning(
                     "\(ModifierHoldMonitor.keyTitle) 要有輔助使用權限才偵測得到，在那之前先用別的按鍵。"
-                        + "現在：\(status.triggerHint)",
-                    warning: true)
+                        + "現在：\(status.triggerHint)")
             }
 
-            Toggle("也可以用滑鼠開始聽寫", isOn: $settings.startsByMouse)
+            toggle(
+                .mouse, isOn: $settings.startsByMouse,
+                words: Self.mouseNote(
+                    on: settings.startsByMouse, seconds: settings.mouseHoldSeconds,
+                    sounds: settings.playsStartCue))
             if settings.startsByMouse {
                 Picker("按住左鍵幾秒開始", selection: $settings.mouseHoldSeconds) {
                     ForEach(MouseHoldPolicy.offeredSeconds, id: \.self) { seconds in
@@ -77,57 +83,56 @@ struct SettingsView: View {
                     }
                 }
             }
-            note(
-                Self.mouseNote(
-                    on: settings.startsByMouse, seconds: settings.mouseHoldSeconds,
-                    sounds: settings.playsStartCue))
             if settings.startsByMouse, status.isWaitingForMousePermission {
-                note("要有輔助使用權限才偵測得到滑鼠，在那之前這個方式不會作用。", warning: true)
+                warning("要有輔助使用權限才偵測得到滑鼠，在那之前這個方式不會作用。")
             }
 
-            Picker("麥克風", selection: microphoneChoice) {
-                Text(systemInput.map { "跟隨系統（目前是\($0.name)）" } ?? "跟隨系統")
-                    .tag(String?.none)
-                Divider()
-                ForEach(devices) { device in
-                    Text(device.name).tag(Optional(device.uid))
-                }
-                if let missing = missingMicrophone {
-                    Text("\(missing)（沒有連接）").tag(settings.microphoneUID)
+            explained(.microphone, Self.microphoneNote) {
+                Picker(selection: microphoneChoice) {
+                    Text(systemInput.map { "跟隨系統（目前是\($0.name)）" } ?? "跟隨系統")
+                        .tag(String?.none)
+                    Divider()
+                    ForEach(devices) { device in
+                        Text(device.name).tag(Optional(device.uid))
+                    }
+                    if let missing = missingMicrophone {
+                        Text("\(missing)（沒有連接）").tag(settings.microphoneUID)
+                    }
+                } label: {
+                    title(.microphone)
                 }
             }
             if missingMicrophone != nil {
-                note("選的麥克風沒有連接，暫時跟隨系統的輸入。接回來之後會自動改用它。", warning: true)
-            } else {
-                note("固定一支麥克風之後，戴上藍牙耳機也不會改用耳機收音。")
+                warning("選的麥克風沒有連接，暫時跟隨系統的輸入。接回來之後會自動改用它。")
             }
 
             Toggle("可以開始說話時播放提示音", isOn: $settings.playsStartCue)
-            Toggle("按下按鍵就先開麥克風", isOn: $settings.opensMicrophoneEarly)
-            note(
-                settings.opensMicrophoneEarly
-                    ? "按下\(ModifierHoldMonitor.keyTitle) 的瞬間就開始準備麥克風，按住半秒就能說。"
-                        + "把\(ModifierHoldMonitor.keyTitle) 當快捷鍵用時，麥克風指示燈會閃一下；"
-                        + "開始之前的聲音不會保留。藍牙耳機的麥克風不會提早開。"
-                    : "確定是按住之後才開麥克風，大約要多等半秒。")
+            toggle(
+                .earlyMicrophone, isOn: $settings.opensMicrophoneEarly,
+                words: Self.earlyMicrophoneNote(on: settings.opensMicrophoneEarly))
 
-            Picker("一次最多錄多久", selection: $settings.recordingMinutes) {
-                ForEach(RecordingLimit.offered, id: \.self) { minutes in
-                    Text("\(minutes) 分鐘").tag(minutes)
+            explained(.limit, Self.limitNote) {
+                Picker(selection: $settings.recordingMinutes) {
+                    ForEach(RecordingLimit.offered, id: \.self) { minutes in
+                        Text("\(minutes) 分鐘").tag(minutes)
+                    }
+                } label: {
+                    title(.limit)
                 }
             }
-            note(Self.limitNote)
 
-            Toggle("說話時顯示文字", isOn: $settings.showsLivePreview)
-            if let words = Self.previewNote(
+            // These two have something to say only some of the time, and a mark only then.
+            toggle(
+                .preview, isOn: $settings.showsLivePreview,
+                words: Self.previewNote(on: settings.showsLivePreview))
+            if let words = Self.previewWarning(
                 on: settings.showsLivePreview, engineCan: status.canPreview)
             {
-                note(words)
+                warning(words)
             }
-            Toggle("輸入完成時顯示提示", isOn: $settings.showsResults)
-            if !settings.showsResults {
-                note("輸入失敗時還是會顯示原因。")
-            }
+            toggle(
+                .results, isOn: $settings.showsResults,
+                words: Self.resultsNote(on: settings.showsResults))
 
             LabeledContent("指示器透明度") {
                 HStack(spacing: 8) {
@@ -143,14 +148,17 @@ struct SettingsView: View {
                         .frame(width: 40, alignment: .trailing)
                 }
             }
-            LabeledContent("指示器位置") {
-                HStack(spacing: 8) {
-                    Button("放回原位") { settings.indicatorPlace = nil }
-                        .disabled(settings.indicatorPlace == nil)
-                    Button("顯示指示器", action: showIndicator)
+            explained(.indicatorPlace, Self.indicatorPlaceNote) {
+                LabeledContent {
+                    HStack(spacing: 8) {
+                        Button("放回原位") { settings.indicatorPlace = nil }
+                            .disabled(settings.indicatorPlace == nil)
+                        Button("顯示指示器", action: showIndicator)
+                    }
+                } label: {
+                    title(.indicatorPlace)
                 }
             }
-            note("按「顯示指示器」，再用滑鼠把它拖到想要的位置，之後都會出現在那裡。聽寫時也能拖，不會中斷聽寫。")
         } header: {
             Text("聽寫")
         }
@@ -174,15 +182,18 @@ struct SettingsView: View {
                     Text(option.title).tag(option.name)
                 }
             }
-            Toggle("去掉停頓時的「嗯」", isOn: $settings.dropsHesitations)
-                .disabled(!settings.mode.usesDictionary)
-            note(Self.hesitationNote(on: settings.dropsHesitations, mode: settings.mode))
-            Toggle("句尾不加句號", isOn: $settings.dropsFinalFullStop)
-                .disabled(!settings.mode.usesDictionary)
-            note(Self.fullStopNote(on: settings.dropsFinalFullStop, mode: settings.mode))
-            Toggle("一串數字寫成阿拉伯數字", isOn: $settings.writesDigitsAsFigures)
-                .disabled(!settings.mode.usesDictionary)
-            note(Self.digitsNote(on: settings.writesDigitsAsFigures, mode: settings.mode))
+            // The three that are rules. "Raw" applies none, so there they are greyed out,
+            // and the explanation, which says so, can still be opened.
+            let appliesRules = settings.mode.usesDictionary
+            toggle(
+                .hesitation, isOn: $settings.dropsHesitations, enabled: appliesRules,
+                words: Self.hesitationNote(on: settings.dropsHesitations, mode: settings.mode))
+            toggle(
+                .fullStop, isOn: $settings.endsWithFullStop, enabled: appliesRules,
+                words: Self.fullStopNote(ends: settings.endsWithFullStop, mode: settings.mode))
+            toggle(
+                .digits, isOn: $settings.writesDigitsAsFigures, enabled: appliesRules,
+                words: Self.digitsNote(on: settings.writesDigitsAsFigures, mode: settings.mode))
         } header: {
             Text("辨識")
         } footer: {
@@ -271,9 +282,9 @@ struct SettingsView: View {
 
     private var keeping: some View {
         Section {
-            Toggle("在這台 Mac 上保留聽寫的句子", isOn: $settings.keepsHistory)
-            note(
-                Self.keepingNote(
+            toggle(
+                .keeping, isOn: $settings.keepsHistory,
+                words: Self.keepingNote(
                     on: settings.keepsHistory, kept: status.keptHistory.sentences))
             if settings.keepsHistory || status.keptHistory.sentences > 0 {
                 LabeledContent("已保留") {
@@ -294,7 +305,7 @@ struct SettingsView: View {
                 }
             }
             if let problem = status.historyProblem {
-                note(problem, warning: true)
+                warning(problem)
             }
         } header: {
             Text("歷史記錄")
@@ -322,6 +333,26 @@ struct SettingsView: View {
                 settings.chooseMicrophone(devices.first { $0.uid == uid })
             }
         )
+    }
+
+    static let microphoneNote = "固定一支麥克風之後，戴上藍牙耳機也不會改用耳機收音。"
+
+    static let indicatorPlaceNote =
+        "按「顯示指示器」，再用滑鼠把它拖到想要的位置，之後都會出現在那裡。聽寫時也能拖，不會中斷聽寫。"
+
+    /// What opening the microphone at the press buys, and what it costs.
+    static func earlyMicrophoneNote(on: Bool) -> String {
+        on
+            ? "按下\(ModifierHoldMonitor.keyTitle) 的瞬間就開始準備麥克風，按住半秒就能說。"
+                + "把\(ModifierHoldMonitor.keyTitle) 當快捷鍵用時，麥克風指示燈會閃一下；"
+                + "開始之前的聲音不會保留。藍牙耳機的麥克風不會提早開。"
+            : "確定是按住之後才開麥克風，大約要多等半秒。"
+    }
+
+    /// With the word for a sentence that went in switched off, that one that did not is
+    /// still said. Nothing while it is on.
+    static func resultsNote(on: Bool) -> String? {
+        on ? nil : "輸入失敗時還是會顯示原因。"
     }
 
     /// What happens at the limit, with nothing left out: the recording stops while the key
@@ -378,21 +409,32 @@ struct SettingsView: View {
                 + "打開後，自成一小句的這類字不會打出來。"
     }
 
-    /// What the preview switch offers while it is off, and why it shows nothing with an
-    /// engine that is not quick enough. Nothing when it is on and working.
-    static func previewNote(on: Bool, engineCan: Bool) -> String? {
-        guard on else { return "打開後，說話時文字會跟著出現在指示器裡。打進去的內容不受影響。" }
-        return engineCan ? nil : "目前的模型不夠快，說話時不會顯示文字。"
+    /// What the preview switch offers while it is off. Nothing when it is on.
+    static func previewNote(on: Bool) -> String? {
+        on ? nil : "打開後，說話時文字會跟著出現在指示器裡。打進去的內容不受影響。"
     }
 
-    /// What the full stop switch does, and what it leaves alone.
-    static func fullStopNote(on: Bool, mode: Mode) -> String {
+    /// The preview switched on with an engine that is not quick enough for it.
+    ///
+    /// **A warning, always in view, and not an explanation**: the switch is on and doing
+    /// nothing, which is a thing to be told and not to go looking for behind a mark.
+    static func previewWarning(on: Bool, engineCan: Bool) -> String? {
+        on && !engineCan ? "目前的模型不夠快，說話時不會顯示文字。" : nil
+    }
+
+    /// What the full stop switch does on and off, and what it leaves alone.
+    ///
+    /// The switch is said the positive way, and on is the engine's own full stop left
+    /// where it is: nothing is added for an engine that writes none, and the words say so.
+    ///
+    /// - Parameter ends: whether the switch is on, `AppSettings.endsWithFullStop`.
+    static func fullStopNote(ends: Bool, mode: Mode) -> String {
         guard mode.usesDictionary else { return "「原樣」不套用規則，這個選項不會作用。" }
-        return on
-            ? "每次聽寫最後的句號不會打出來，例如「我覺得可以。」會打成「我覺得可以」。"
+        return ends
+            ? "句尾的句號照辨識引擎寫的留著。有些引擎每次放開按鍵都會補上句號，一段話分幾次講就成了好幾句；"
+                + "關掉後，最後那個句號不會打出來。Apple 內建的辨識本來就不寫句號，打開也不會替它補。"
+            : "每次聽寫最後的句號不會打出來，例如「我覺得可以。」會打成「我覺得可以」。"
                 + "中間的句號、問號和驚嘆號都留著。"
-            : "有些引擎每次放開按鍵都會補上句號，一段話分幾次講就成了好幾句。"
-                + "打開後，最後那個句號不會打出來。"
     }
 
     /// What the digits switch writes, and what it leaves alone.
@@ -405,14 +447,65 @@ struct SettingsView: View {
                 + "打開後，連著四個以上的會寫成「2026年」。"
     }
 
-    private func note(_ text: String, warning: Bool = false) -> some View {
+    /// A setting's name and the mark that opens its explanation.
+    private func title(
+        _ note: SettingsNotes.Note, marked: Bool = true, enabled: Bool = true
+    ) -> some View {
+        HStack(spacing: 2) {
+            Text(note.title)
+                .foregroundStyle(
+                    enabled ? Color.primary : Color(nsColor: .disabledControlTextColor))
+            if marked { NoteMark(note: note, notes: notes) }
+        }
+    }
+
+    /// A setting and, under it while it is open, what is said about it.
+    ///
+    /// The two are one row to the form, so that no line is drawn between a setting and
+    /// its explanation and the explanation is seen to belong to it.
+    private func explained<Row: View>(
+        _ note: SettingsNotes.Note, _ words: String?, @ViewBuilder row: () -> Row
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            row()
+            if let words, notes.isOpen(note) {
+                Text(words)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// A switch with its name, and the mark and the explanation when there are words.
+    ///
+    /// The mark stands beside the switch and not inside it, so that a switch that is
+    /// greyed out still has an explanation that opens: that is when it is wanted, and a
+    /// mark inside a switch is greyed out with it.
+    private func toggle(
+        _ note: SettingsNotes.Note, isOn: Binding<Bool>, enabled: Bool = true, words: String?
+    ) -> some View {
+        explained(note, words) {
+            LabeledContent {
+                Toggle(note.title, isOn: isOn)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(!enabled)
+            } label: {
+                title(note, marked: words != nil, enabled: enabled)
+            }
+        }
+    }
+
+    /// Something that is wrong and wants doing. Never closed: it is not an explanation.
+    private func warning(_ text: String) -> some View {
         Label {
             Text(text).fixedSize(horizontal: false, vertical: true)
         } icon: {
-            Image(systemName: warning ? "exclamationmark.triangle.fill" : "info.circle")
+            Image(systemName: "exclamationmark.triangle.fill")
         }
         .font(.callout)
-        .foregroundStyle(warning ? Color(nsColor: .systemOrange) : Color.secondary)
+        .foregroundStyle(Color(nsColor: .systemOrange))
     }
 
     private func reveal(_ folder: URL) {
@@ -435,6 +528,37 @@ struct SettingsView: View {
         if standard != systemInput { systemInput = standard }
         microphone = Permissions.state(of: .microphone)
         accessibility = Permissions.state(of: .accessibility)
+    }
+}
+
+/// The mark on a setting's row that opens its explanation under the row, and closes it.
+///
+/// A button, so that it is reached with the keyboard like any other and pressed with the
+/// space bar. Every mark looks the same, so each is named for its setting, and says
+/// whether its explanation is showing.
+private struct NoteMark: View {
+    let note: SettingsNotes.Note
+    let notes: SettingsNotes
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let isOpen = notes.isOpen(note)
+        Button {
+            // The explanation grows out under the row. With Reduce Motion it is there.
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+                notes.toggle(note)
+            }
+        } label: {
+            // Wider than the picture, so that it is not a small thing to hit.
+            Image(systemName: isOpen ? "info.circle.fill" : "info.circle")
+                .frame(width: 22, height: 16)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(isOpen ? Color.accentColor : Color.secondary)
+        .help(isOpen ? "收起說明" : "顯示說明")
+        .accessibilityLabel(note.markLabel)
+        .accessibilityValue(SettingsNotes.markValue(open: isOpen))
     }
 }
 
@@ -472,6 +596,9 @@ package final class SettingsWindow {
     private let status: DictationStatus
     private let showIndicator: () -> Void
     private let deleteKeptHistory: () -> Void
+    /// Which explanations are open in the window. It outlives the window's closing,
+    /// because the window does, so it is this that is emptied when the window opens.
+    let notes = SettingsNotes()
     private var window: NSWindow?
 
     package init(
@@ -485,11 +612,12 @@ package final class SettingsWindow {
     }
 
     package func show() {
+        opens(alreadyShowing: window?.isVisible == true)
         if window == nil {
             let controller = NSHostingController(
                 rootView: SettingsView(
                     settings: settings, status: status, showIndicator: showIndicator,
-                    deleteKeptHistory: deleteKeptHistory))
+                    deleteKeptHistory: deleteKeptHistory, notes: notes))
             let window = NSWindow(contentViewController: controller)
             window.title = "SayingType 設定"
             window.styleMask = [.titled, .closable]
@@ -502,5 +630,14 @@ package final class SettingsWindow {
         // ask, or the window opens behind whatever the person is looking at.
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// What opening the window does to the explanations: every one is closed.
+    ///
+    /// The window is kept when it is closed, and what was open in it would be too. Asked
+    /// for while it is already on the screen, it is left as the person has it, or choosing
+    /// 設定… from the menu would shut what they were reading.
+    func opens(alreadyShowing: Bool) {
+        if !alreadyShowing { notes.closeAll() }
     }
 }

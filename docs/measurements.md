@@ -3058,7 +3058,9 @@ it is the part of it that could be found without hearing them speak.
 preference, and the first acceptance case ends in a full stop that must stay there for
 whoever has not asked. It is switched on as the hesitation rule is (section 40): the
 setting 句尾不加句號, `--enable-rule punctuation.final-full-stop`, or `enable:` in a
-rule file of one's own, whose `disable:` still has the last word.
+rule file of one's own, whose `disable:` still has the last word. (The setting has been
+said the other way round since 2026-12-26: 句尾加句號, on until changed, and **off** is
+this rule on. Section 55.)
 
 It leaves off one full-width full stop standing at the very end, and that is all:
 
@@ -4089,3 +4091,190 @@ and a rule that deletes with an empty `replace` as before. One for the wording o
 setting, and the first-launch, relaunch and each-switch tests carry it. The drawings
 `settings-4-history`, given the height the new switch took from it, and
 `settings-5-digits`, with the switch on, were looked at.
+
+## 55. The settings window, with its explanations closed
+
+2026-12-26, at the user's word. This is section 55 and not 54 because 54 is taken on
+the `ios` branch, as 51 and 52 are.
+
+They said the settings on the Mac had too many words in them and that things were hard
+to find; that 句尾不加句號 should be said the positive way, 句尾加句號, a switch that is
+on or off; and that an explanation should be something to press: press the mark and
+the explanation grows out below.
+
+### What was in view
+
+On a first launch the window had ten explanations in view, one under nearly every
+setting, each a row of its own behind an ⓘ that was a picture and did nothing. An
+eleventh appeared when 輸入完成時顯示提示 was switched off. The window is 720 points tall
+and its form scrolls. Only one of the old drawings was tall enough to show where the
+form ended, the one with keeping switched on: 1,786 points of form.
+
+### What it does now
+
+- **Every explanation is closed when the window opens.** The ⓘ stands on the setting's
+  own row, after its name, and is a button. Pressed, the explanation opens under the
+  setting; pressed again, it closes. One open closes no other.
+- **Nothing about it is saved.** Which are open is in `SettingsNotes`, which the window
+  owns. The window is kept when it is closed, so what was open in it would have been
+  too: `SettingsWindow.opens(alreadyShowing:)` empties it each time the window opens,
+  and leaves it when 設定… is chosen while the window is already on the screen, which
+  would otherwise shut what somebody was reading.
+- **The five warnings are not explanations and are always in view**: the key waiting
+  for the Accessibility permission, the mouse waiting for it, a chosen microphone that
+  is not connected, the preview switched on with a model too slow for it, and a history
+  file that could not be read. The lines under each section are as they were. Four of
+  them were warnings before. The fifth, 目前的模型不夠快，說話時不會顯示文字, was an
+  explanation and went behind its mark with the rest, until the review: a switch that
+  is on and doing nothing is a thing to be told, not to go looking for
+  (`SettingsView.previewWarning`).
+- **A setting and its explanation are one row to the form**, so no line is drawn
+  between them. As separate rows the explanation stood between two lines and belonged
+  to neither.
+- **The mark is outside the switch.** A switch that is disabled disables whatever is in
+  its label, and the three rule switches are disabled in "Raw", which is when their
+  explanation, 「原樣」不套用規則，這個選項不會作用, is the thing wanted. So the row is a
+  name, the mark, and a switch with no label of its own, named for the setting to a
+  screen reader; the name is greyed by hand.
+- The mark is the outline `info.circle` in the secondary colour while closed and the
+  filled one in the accent colour while open. It takes a press over 22 by 16 points,
+  no taller than its line: at 20 points tall the ten rows with a mark were 36 points
+  taller between them than rows without, 1,249 points of form against 1,213.
+- It opens over 0.18 s, and at once with Reduce Motion.
+- Two switches have something to say only some of the time and a mark only then.
+  說話時顯示文字 says what it offers while off and has nothing to explain while on;
+  with a model that cannot, its warning stands under it. 輸入完成時顯示提示 says
+  something only while off.
+
+With keeping on and everything closed the form is 1,254 points, from 1,786. As the
+window opens on a first launch it is 1,213, and with all eleven open 1,600.
+
+### 句尾加句號
+
+The switch shows what is saved, turned round. Nothing new is saved:
+`AppSettings.endsWithFullStop` is `dropsFinalFullStop` read and written the other way,
+so the key, the rule's identifier, and a choice made before the wording changed all
+keep their sense.
+
+| saved as `rules.fullstop.drop` | `punctuation.final-full-stop` | 句尾加句號 shows |
+|---|---|---|
+| nothing, a first launch | off | on |
+| false | off | on |
+| true, chosen before today | on | off |
+
+**The window's switch off is the rule on.** `--enable-rule`, `enable:` in a rule file
+and the rule's own description in `rules/default.yaml` say it as they did.
+
+What it says, on: 句尾的句號照辨識引擎寫的留著。有些引擎每次放開按鍵都會補上句號，一段話
+分幾次講就成了好幾句；關掉後，最後那個句號不會打出來。Apple 內建的辨識本來就不寫句號，
+打開也不會替它補。 Off: 每次聽寫最後的句號不會打出來，例如「我覺得可以。」會打成
+「我覺得可以」。中間的句號、問號和驚嘆號都留著。
+
+Two things the positive wording brings with it, neither changed here:
+
+- **On adds nothing.** The name says 加, and on is the engine's own full stop left
+  where it is. The built-in recogniser writes none (section 43) and none is written
+  for it. The explanation says so; the name does not.
+- In "Raw" the switch is greyed out and still shows what is saved turned round, so a
+  person who switched it off sees it off while no rule runs and the engine's full stop
+  is typed.
+
+### The drawings
+
+`SAYINGTYPE_SNAPSHOTS` with `--filter settingsWindow`, eleven drawings where there were
+six. Each now holds the whole form with a little of the window after it; the heights
+are fixed in the test.
+
+| drawing | height was | is | what was seen |
+|---|---|---|---|
+| `settings-1-ready`, dark and light | 960 | 1,240 | as it opens: no explanation, a mark on ten rows, none on 輸入完成時顯示提示, every row the same height |
+| `settings-2-troubles` | 1,220 | 1,480 | nothing open, and the key's warning, the microphone's, the slow model's under the preview switched on, and the two files that could not be read all in view |
+| `settings-3-mouse` | 1,060 | 1,360 | the mouse on and its explanation open, above 按住左鍵幾秒開始 |
+| `settings-4-history` | 1,880 | 1,340 | keeping on, its explanation open, 已保留 and the button under it |
+| `settings-5-digits` | 1,500 | 1,300 | the digits switch on and its explanation open |
+| `settings-6-full-stop-on` | new | 1,300 | 句尾加句號 on, the words above for on |
+| `settings-6-full-stop-off` | new | 1,280 | off, the words for off |
+| `settings-7-all-open`, dark and light | new | 1,640 | all eleven open, each under its own setting with no line between |
+| `settings-8-raw` | new | 1,260 | "Raw": three names and switches greyed, their marks not, one open |
+
+The old drawings were of a form longer than they were, all but the fourth, so four
+of the five showed its upper part only.
+
+### On the screen
+
+The settings window is not among the on-screen tests, which show the indicator, the
+ring, the result and the history window. Its real window is 520 by 720, not resizable,
+with the form scrolling inside, so an explanation that opens cannot change its size.
+Nothing of this was put on the screen. The on-screen tests were run once together with
+the tests below, because those set an attribute on the application while they read:
+fourteen in two suites passed.
+
+### Read as a screen reader is told it
+
+`SettingsTreeTests` puts the view in a window that is never shown and reads what it
+hands to an assistive application, inside the process. SwiftUI builds that only when
+something is listening, and the one way found to make it is the attribute a screen
+reader sets on an application, `AXEnhancedUserInterface`, through the method AppKit
+deprecated in macOS 10.10, called by name so the build has no warning. Neither is
+documented to do this. `AXManualAccessibility` did not. The attribute is put back
+after each reading, and where a system hands nothing over the suite is skipped.
+
+What it read, on this machine:
+
+- Each mark is a button named for its setting, 「句尾加句號」的說明, with the value
+  已收合 or 已展開. The switch beside it is named 句尾加句號.
+- Pressing the mark, by the method a screen reader's press ends in, opens the
+  explanation between that setting's switch and the next setting's name, and pressing
+  again closes it.
+- In "Raw" the three switches are not enabled and their three marks are, and open.
+- With a key that cannot be watched, a microphone that is not connected and the
+  preview on with a model too slow for it, all three warnings are read with no
+  explanation open, and the preview has no mark. With a model that can, or with the
+  switch off, the third is gone.
+
+These five were written after the code. They were seen to fail by breaking the row two
+ways at once, the whole row disabled with its switch and the switch bound to what is
+saved: thirteen expectations in two tests.
+
+### What is not known
+
+- **Nobody has pressed a mark**, with a mouse or with a key. The press in the tests is
+  a method called on a view that is not on the screen.
+- VoiceOver has not been run. What it says aloud for a name and a value was not heard.
+- The mark is a button like any other, so the Tab key reaches it only with keyboard
+  navigation switched on in the system's settings, as with every switch in the window.
+  That was not tried.
+- The opening has not been seen to move: the drawings are still.
+- The app was not built or opened with this. That the real window closes its
+  explanations when it is opened again is held as `opens(alreadyShowing:)` and the one
+  line in `show()` that calls it, and showing the window in a test would take the
+  keyboard from whoever is at the machine.
+- Whether the machine that runs CI hands the tree over, or skips those five.
+- Whether fewer words is what makes things easy to find. The settings are in the order
+  they were.
+
+### Left where it was
+
+Nothing was moved but one line: the mouse's explanation opens under its switch, above
+the seconds, where it used to stand below them. These looked out of place once the
+explanations were closed, and were not touched:
+
+- The mouse's explanation is the only place the window says how a recording begun
+  with the mouse is ended, and to let go before moving. Behind a mark too.
+- The microphone's row showed its explanation or its warning, never both. The mark is
+  there in both cases now and the warning stands under the row.
+- 輸入完成時顯示提示 gains a mark when it is switched off and loses it when on.
+
+### Tests
+
+721 in 76 suites, from 711 in 75; the interface's are 88 in 11, from 78 in 10. Written
+first and seen not to compile, for want of `endsWithFullStop`, `SettingsNotes` and
+`fullStopNote(ends:mode:)`: the switch against what is saved both ways with each change
+announced once, a choice saved before today read as it was and nothing written by
+reading it, the words for on, off and "Raw", explanations closed until asked for and
+closed together, and each mark named for its setting. One more, written with the
+code, for what the window does to them as it opens. The first-launch and relaunch
+tests carry the switch. The slow model's warning was written test first in the review:
+the test of the preview's words and the tree's test of warnings were changed, and did
+not compile until `previewWarning` was there. The count did not change.
+`SettingsTreeTests`, five, above. `./Scripts/lint.sh` ended with 0.

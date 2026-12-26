@@ -102,10 +102,13 @@ Built and working today:
 - A settings window: which key, which microphone, which model, how much is corrected, the
   profile, the permissions, and where your own dictionary is. The microphone can be fixed
   to one device, so that putting on Bluetooth headphones does not move the recording to
-  them and does not drop them into call quality.
-- 711 tests in 75 suites pass. Five run only where the Qwen3-ASR model is installed, and
+  them and does not drop them into call quality. A setting's explanation is closed until
+  you press the ⓘ beside its name, and then opens under it; what is wrong and wants
+  doing is always in view. Section 55.
+- 721 tests in 76 suites pass. Five run only where the Qwen3-ASR model is installed,
   fifteen that draw or show the interface, or ask the open applications where their
-  keyboard focus is, run only when asked.
+  keyboard focus is, run only when asked, and five that read the settings window as a
+  screen reader is told it are skipped on a system that does not hand that over.
   Acceptance cases 001 and 002 both pass.
 
 Not built yet:
@@ -234,11 +237,13 @@ but such a sound is left out, and `嗯。` said alone is kept. It is off until y
 here or with 去掉停頓時的「嗯」 in the settings, because `喔喔喔，我懂了` would lose its
 `喔喔喔` too. The history window shows each one it left out.
 
-One more shipped rule waits to be asked for, `punctuation.final-full-stop`, or 句尾不加句號
-in the settings. Two of the engines end whatever they are given with a full stop, so a
-thought said in three holds of the key comes out as three sentences. With the rule on,
-the full stop at the very end of each dictation is left off; full stops inside, question
-marks and exclamation marks stay.
+One more shipped rule waits to be asked for, `punctuation.final-full-stop`. Two of the
+engines end whatever they are given with a full stop, so a thought said in three holds of
+the key comes out as three sentences. With the rule on, the full stop at the very end of
+each dictation is left off; full stops inside, question marks and exclamation marks stay.
+The settings say it the positive way, 句尾加句號, a switch that is on until you change it:
+**that switch off is this rule on.** On, it leaves the engine's full stop where it is and
+adds none for an engine that writes none.
 
 And a third, `numbers.spoken-digits`, or 一串數字寫成阿拉伯數字 in the settings. A code,
 a year or a telephone number read out one digit at a time is written by the default

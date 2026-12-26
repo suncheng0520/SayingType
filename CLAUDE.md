@@ -24,11 +24,11 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-25)
+## Status (2026-12-26)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 426 core tests in
-48 suites, 116 platform tests in 9, 78 interface tests in 10, 78 Qwen3-ASR engine tests in
+48 suites, 116 platform tests in 9, 88 interface tests in 11, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Fourteen of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -131,8 +131,12 @@ Built and covered by tests:
   the very end and nothing else: full stops inside, ？ and ！, a run of full stops, an
   ellipsis and an English period all stay, and text that is only a full stop is left.
   **It ships `enabled: false` because it is a preference**, and is asked for as the
-  hesitation rule is: the setting 句尾不加句號 (`AppSettings.dropsFinalFullStop`),
-  `--enable-rule`, or `enable:`. Its identifier begins `punctuation.`, so the history
+  hesitation rule is: the setting 句尾加句號 switched off (`AppSettings.dropsFinalFullStop`),
+  `--enable-rule`, or `enable:`. **The switch is said the positive way since
+  2026-12-26, at the user's word, and what is saved did not change**: it shows
+  `AppSettings.endsWithFullStop`, which is `dropsFinalFullStop` turned round, so it is
+  on until a person switches it off and on means the engine's own full stop is left
+  where it is. Nothing is added for an engine that writes none. Its identifier begins `punctuation.`, so the history
   window counts it with the other marks and does not list it. Of 25 recordings through
   Qwen3-ASR, 24 ended in a full stop and none does with the rule, nothing else
   changed. **It does not touch a full stop at a pause inside one hold**, and whether
@@ -497,7 +501,21 @@ Built and covered by tests:
   `DictationStatus` is what the controller is doing, for views to read. The menu is short
   now: warnings, how to dictate, 歷史記錄, the last result, Correct Clipboard, 設定…. All
   that is chosen once and left is in the settings window, which also opens when the app is
-  opened a second time. Polish is not offered there, because it is not built. **A panel is
+  opened a second time. Polish is not offered there, because it is not built. **Every
+  explanation in the settings is closed until its ⓘ is pressed** (2026-12-26, at the
+  user's word: too many words, and things were hard to find). The mark stands after the
+  setting's name and opens the explanation under it; which are open is in
+  `SettingsNotes`, saved nowhere, and emptied each time the window opens. **A warning is
+  not an explanation and is always in view**: a permission waited for, a chosen
+  microphone that is not connected, a history file that cannot be read, a preview
+  switched on with a model too slow for it. Put a new setting's words behind a mark, and
+  a thing the person must be told in a warning. The mark is outside the switch, because
+  a disabled switch disables what is in its label and 原樣 is when a rule's explanation
+  is wanted. `SettingsTreeTests` reads the window as a screen reader is told it, from a
+  view in a window that is never shown, and presses the marks by the method a screen
+  reader's press ends in; how it gets the tree is not documented to work, and it is
+  skipped where nothing is handed over. Nobody has pressed a mark with a mouse, and
+  VoiceOver and Tab have not been tried; section 55. **A panel is
   sized by asking SwiftUI (`NSHostingController.sizeThatFits`), never from the hosting
   view's `fittingSize`**, which answered zero in the real window while every drawing of it
   looked right. `SAYINGTYPE_SNAPSHOTS=folder` draws every screen to PNG, which is how to

@@ -876,6 +876,22 @@ that whoever builds the rest does not rediscover it.
   because an animation in flight goes on writing the window's frame and opacity, and a
   key pressed straight after a sentence would otherwise open on a panel half faded.
   Section 41.
+- **A setting's explanation is closed until it is asked for, and where its parts
+  stand was decided by what goes wrong.** Which explanations are open is in
+  `SettingsNotes`, which the window owns and empties each time it opens
+  (`SettingsWindow.opens(alreadyShowing:)`): the window is kept when it is closed, so
+  SwiftUI's own state would have kept them open, and nothing about them is saved. The
+  mark that opens one stands beside its switch and never inside the switch's label,
+  because a disabled switch disables whatever is in its label, and "Raw", where three
+  switches are greyed out, is where their explanation is wanted. A setting and its
+  explanation are one row to the form, so no line is drawn between them. A warning is
+  not one of these and is always in view. And a switch said the other way round from
+  what is saved is a computed property over the saved one
+  (`AppSettings.endsWithFullStop` over `dropsFinalFullStop`), so the key, the rule and
+  a choice made before the wording changed keep their sense: the window's 句尾加句號
+  **off** is `punctuation.final-full-stop` **on**. `SettingsTreeTests` reads the window
+  as a screen reader is told it, inside the process, by an attribute that is not
+  documented to allow it, and is skipped where that stops working. Section 55.
 
 Platform code belongs in the app target, behind protocols the core can fake in tests.
 

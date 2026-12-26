@@ -48,6 +48,7 @@ struct AppSettingsTests {
         #expect(!fresh.dropsHesitations)
         // And the full stop at the end is a preference nobody has stated yet.
         #expect(!fresh.dropsFinalFullStop)
+        #expect(fresh.endsWithFullStop)
         // And so is how a run of digits is written.
         #expect(!fresh.writesDigitsAsFigures)
         #expect(fresh.enabledRules.isEmpty)
@@ -97,6 +98,7 @@ struct AppSettingsTests {
         #expect(!after.opensMicrophoneEarly)
         #expect(after.dropsHesitations)
         #expect(after.dropsFinalFullStop)
+        #expect(!after.endsWithFullStop)
         #expect(after.writesDigitsAsFigures)
         #expect(
             after.enabledRules
@@ -319,29 +321,156 @@ struct AppSettingsTests {
                 == SettingsView.digitsNote(on: false, mode: .raw))
     }
 
-    @Test("the full stop switch says what it leaves alone, and that it does nothing in Raw")
-    func fullStopNote() {
-        let off = SettingsView.fullStopNote(on: false, mode: .correct)
-        let on = SettingsView.fullStopNote(on: true, mode: .correct)
-        #expect(off != on)
-        #expect(on.contains("問號"))
-        #expect(SettingsView.fullStopNote(on: true, mode: .raw).contains("原樣"))
-        #expect(
-            SettingsView.fullStopNote(on: true, mode: .raw)
-                == SettingsView.fullStopNote(on: false, mode: .raw))
+    @Test("the full stop switch is said the positive way, and what is saved keeps its sense")
+    func fullStopSwitch() {
+        // A first launch: nothing is saved, a full stop is written, the switch shows on.
+        let defaults = scratchDefaults()
+        let fresh = settings(defaults)
+        #expect(fresh.endsWithFullStop)
+        #expect(!fresh.dropsFinalFullStop)
+        #expect(fresh.enabledRules.isEmpty)
+        #expect(defaults.object(forKey: "rules.fullstop.drop") == nil)
+
+        // Off is the rule asked for, under the key it always had, and said once.
+        var heard: [AppSettings.Change] = []
+        fresh.onChange = { heard.append($0) }
+        fresh.endsWithFullStop = false
+        fresh.endsWithFullStop = false
+        #expect(fresh.dropsFinalFullStop)
+        #expect(fresh.enabledRules == [Rule.finalFullStop])
+        #expect(defaults.object(forKey: "rules.fullstop.drop") as? Bool == true)
+        #expect(heard == [.rules])
+        #expect(!settings(defaults).endsWithFullStop)
+
+        // And on again is the rule no longer asked for.
+        fresh.endsWithFullStop = true
+        #expect(!fresh.dropsFinalFullStop)
+        #expect(fresh.enabledRules.isEmpty)
+        #expect(defaults.object(forKey: "rules.fullstop.drop") as? Bool == false)
+        #expect(heard == [.rules, .rules])
+        #expect(settings(defaults).endsWithFullStop)
+
+        // The two are one choice, whichever is set.
+        fresh.dropsFinalFullStop = true
+        #expect(!fresh.endsWithFullStop)
     }
 
-    @Test("the preview switch says what it offers while off, and when an engine cannot")
+    @Test("a choice saved before the switch was turned round is still the choice")
+    func fullStopSavedBefore() {
+        // Somebody who had asked for no full stop, by the switch as it was.
+        let asked = scratchDefaults()
+        asked.set(true, forKey: "rules.fullstop.drop")
+        #expect(!settings(asked).endsWithFullStop)
+        #expect(settings(asked).enabledRules == [Rule.finalFullStop])
+        // Somebody who had switched it on and off again.
+        let left = scratchDefaults()
+        left.set(false, forKey: "rules.fullstop.drop")
+        #expect(settings(left).endsWithFullStop)
+        #expect(settings(left).enabledRules.isEmpty)
+        // Reading it writes nothing.
+        #expect(asked.object(forKey: "rules.fullstop.drop") as? Bool == true)
+        #expect(left.object(forKey: "rules.fullstop.drop") as? Bool == false)
+    }
+
+    @Test("the full stop switch says what on and off do, and that it does nothing in Raw")
+    func fullStopNote() {
+        let on = SettingsView.fullStopNote(ends: true, mode: .correct)
+        let off = SettingsView.fullStopNote(ends: false, mode: .correct)
+        #expect(off != on)
+        // On leaves what the engine wrote, says what off would do, and does not promise
+        // a full stop from an engine that writes none.
+        #expect(on.contains("關掉後"))
+        #expect(on.contains("引擎"))
+        #expect(on.contains("不會替它補"))
+        // Off says what is left off, by an example, and what stays.
+        #expect(off.contains("不會打出來"))
+        #expect(off.contains("「我覺得可以」"))
+        #expect(off.contains("問號"))
+        #expect(SettingsView.fullStopNote(ends: true, mode: .raw).contains("原樣"))
+        #expect(
+            SettingsView.fullStopNote(ends: true, mode: .raw)
+                == SettingsView.fullStopNote(ends: false, mode: .raw))
+    }
+
+    @Test("every explanation is closed until its mark is pressed, and closed when asked")
+    func notesOpenAndClose() {
+        let notes = SettingsNotes()
+        for note in SettingsNotes.Note.allCases { #expect(!notes.isOpen(note), "\(note)") }
+
+        // Each opens and closes by itself; opening one closes no other.
+        notes.toggle(.fullStop)
+        #expect(notes.isOpen(.fullStop))
+        #expect(!notes.isOpen(.digits))
+        notes.toggle(.digits)
+        #expect(notes.isOpen(.fullStop))
+        #expect(notes.isOpen(.digits))
+        notes.toggle(.fullStop)
+        #expect(!notes.isOpen(.fullStop))
+        #expect(notes.isOpen(.digits))
+
+        // What the window does when it is opened again.
+        notes.toggle(.mouse)
+        notes.closeAll()
+        for note in SettingsNotes.Note.allCases { #expect(!notes.isOpen(note), "\(note)") }
+
+        // A window drawn with some open, as a test draws it.
+        #expect(SettingsNotes(open: [.keeping]).isOpen(.keeping))
+    }
+
+    @Test("the window closes every explanation as it opens, and leaves them when it is open")
+    func windowClosesNotes() {
+        // The window itself is never shown here: showing it takes the keyboard.
+        let window = SettingsWindow(
+            settings: settings(scratchDefaults()), status: DictationStatus(),
+            showIndicator: {}, deleteKeptHistory: {})
+        #expect(window.notes.open.isEmpty)
+
+        window.notes.toggle(.limit)
+        window.notes.toggle(.fullStop)
+        window.opens(alreadyShowing: true)
+        #expect(window.notes.open == [.limit, .fullStop])
+
+        window.opens(alreadyShowing: false)
+        #expect(window.notes.open.isEmpty)
+    }
+
+    @Test("each mark is named for the setting it explains, and says whether it is open")
+    func notesAreNamed() {
+        let titles = SettingsNotes.Note.allCases.map(\.title)
+        #expect(titles.allSatisfy { !$0.isEmpty })
+        #expect(Set(titles).count == titles.count)
+        // The switch that was turned round goes by its new name everywhere.
+        #expect(SettingsNotes.Note.fullStop.title == "句尾加句號")
+        #expect(!titles.contains { $0.contains("不加句號") })
+        for note in SettingsNotes.Note.allCases {
+            #expect(note.markLabel.contains(note.title), "\(note)")
+            #expect(note.markLabel.contains("說明"), "\(note)")
+        }
+        let names = Set(SettingsNotes.Note.allCases.map(\.markLabel))
+        #expect(names.count == SettingsNotes.Note.allCases.count)
+        #expect(SettingsNotes.markValue(open: true) != SettingsNotes.markValue(open: false))
+        #expect(SettingsNotes.markValue(open: true).contains("展開"))
+        #expect(SettingsNotes.markValue(open: false).contains("收合"))
+    }
+
+    @Test("the preview switch says what it offers while off, and warns when an engine cannot")
     func previewNote() throws {
-        // Off, whatever the engine: what switching it on would show, and that what is
-        // typed does not depend on it.
-        let off = try #require(SettingsView.previewNote(on: false, engineCan: true))
+        // Off: what switching it on would show, and that what is typed does not depend
+        // on it. That is an explanation, behind its mark. On, there is nothing to explain.
+        let off = try #require(SettingsView.previewNote(on: false))
         #expect(off.contains("打進去的內容不受影響"))
-        #expect(SettingsView.previewNote(on: false, engineCan: false) == off)
-        // On and working needs no words. On with an engine too slow for it says so.
-        #expect(SettingsView.previewNote(on: true, engineCan: true) == nil)
-        let slow = try #require(SettingsView.previewNote(on: true, engineCan: false))
+        #expect(SettingsView.previewNote(on: true) == nil)
+
+        // On with an engine too slow for it: the switch is on and doing nothing, which
+        // is a thing to be told and not to go looking for. A warning, and only then.
+        let slow = try #require(SettingsView.previewWarning(on: true, engineCan: false))
         #expect(slow.contains("不夠快"))
+        #expect(slow.contains("不會顯示文字"))
+        #expect(SettingsView.previewWarning(on: true, engineCan: true) == nil)
+        #expect(SettingsView.previewWarning(on: false, engineCan: false) == nil)
+        #expect(SettingsView.previewWarning(on: false, engineCan: true) == nil)
+        // The two are never the same words: one is asked for, the other is not.
+        #expect(off != slow)
     }
 
     @Test("the hesitation switch says what it does, and that it does nothing in Raw")

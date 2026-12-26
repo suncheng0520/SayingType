@@ -815,54 +815,82 @@ struct SnapshotTests {
         let status = DictationStatus()
         status.state = .ready
         status.triggerHint = "按住右 ⌘ 說話，放開結束"
-        for dark in [true, false] {
-            _ = try draw(
-                SettingsView(
-                    settings: settings, status: status, devices: [display, headphones],
-                    systemInput: headphones, microphone: .granted, accessibility: .granted,
-                    isLive: false),
-                named: "settings-1-ready", dark: dark, height: 960)
+        /// The window with these explanations open, and every other closed as it opens.
+        func window(
+            open: Set<SettingsNotes.Note> = [], devices: [InputDevice]? = nil,
+            accessibility: PermissionState = .granted
+        ) -> SettingsView {
+            SettingsView(
+                settings: settings, status: status, notes: SettingsNotes(open: open),
+                devices: devices ?? [display, headphones], systemInput: headphones,
+                microphone: .granted, accessibility: accessibility, isLive: false)
         }
 
-        // The mouse switched on, which shows how long to hold and how to end.
+        // As it opens: every explanation closed, a mark on each row that has one.
+        for dark in [true, false] {
+            _ = try draw(window(), named: "settings-1-ready", dark: dark, height: 1240)
+        }
+
+        // The mouse switched on, which shows how long to hold; how to end is in its
+        // explanation, open here.
         settings.startsByMouse = true
         _ = try draw(
-            SettingsView(
-                settings: settings, status: status, devices: [display, headphones],
-                systemInput: headphones, microphone: .granted, accessibility: .granted,
-                isLive: false),
-            named: "settings-3-mouse", dark: false, height: 1060)
+            window(open: [.mouse]), named: "settings-3-mouse", dark: false, height: 1360)
         settings.startsByMouse = false
 
         // Keeping on, with what is kept and the button to delete it.
         settings.keepsHistory = true
         status.keptHistory = HistoryStore.Summary(sentences: 1_284, bytes: 3_412_000)
         _ = try draw(
-            SettingsView(
-                settings: settings, status: status, devices: [display, headphones],
-                systemInput: headphones, microphone: .granted, accessibility: .granted,
-                isLive: false),
-            named: "settings-4-history", dark: false, height: 1880)
+            window(open: [.keeping]), named: "settings-4-history", dark: false, height: 1340)
         settings.keepsHistory = false
         status.keptHistory = .none
 
-        // The digits switch on, which says what it writes and what it leaves alone.
+        // The digits switch on, and what it writes and leaves alone, opened.
         settings.writesDigitsAsFigures = true
         _ = try draw(
-            SettingsView(
-                settings: settings, status: status, devices: [display, headphones],
-                systemInput: headphones, microphone: .granted, accessibility: .granted,
-                isLive: false),
-            named: "settings-5-digits", dark: false, height: 1500)
+            window(open: [.digits]), named: "settings-5-digits", dark: false, height: 1300)
         settings.writesDigitsAsFigures = false
 
+        // The full stop switch both ways, with its explanation open: on, as it is until
+        // changed, and off.
+        _ = try draw(
+            window(open: [.fullStop]), named: "settings-6-full-stop-on", dark: false,
+            height: 1300)
+        settings.endsWithFullStop = false
+        _ = try draw(
+            window(open: [.fullStop]), named: "settings-6-full-stop-off", dark: false,
+            height: 1280)
+        settings.endsWithFullStop = true
+
+        // Every explanation open at once, which is the most the window can hold. The two
+        // switches that have words only while off are switched off for it.
+        settings.showsResults = false
+        for dark in [true, false] {
+            _ = try draw(
+                window(open: Set(SettingsNotes.Note.allCases)), named: "settings-7-all-open",
+                dark: dark, height: 1640)
+        }
+        settings.showsResults = true
+
+        // "Raw" applies no rules: the three switches are greyed out, and their marks are
+        // not, because the explanation is what says why.
+        settings.mode = .raw
+        _ = try draw(
+            window(open: [.hesitation]), named: "settings-8-raw", dark: false, height: 1260)
+        settings.mode = .correct
+
         // Everything that can be wrong at once: the chosen microphone unplugged, a
-        // permission missing, the model still loading, the key not yet watchable, and a
-        // file of the person's own rules that could not be read.
+        // permission missing, the model still loading, the key not yet watchable, the
+        // preview asked of a model too slow for it, and a file of the person's own rules
+        // that could not be read. No explanation is open, and every warning is in view
+        // all the same.
         status.state = .loading
         status.modelIsInstalled = false
         status.isWaitingForHoldPermission = true
         status.triggerHint = "按 ⌥Space 開始，再按一次結束"
+        // The preview asked for, with a model too slow to give it.
+        settings.showsLivePreview = true
         status.canPreview = false
         status.personalFileProblems = [
             "rules/my-rules.yaml: it is not a valid rule file: rule \"personal.see-you\": "
@@ -872,11 +900,8 @@ struct SnapshotTests {
                 + "did you mean \"notPrecededBy\"?",
         ]
         _ = try draw(
-            SettingsView(
-                settings: settings, status: status, devices: [headphones],
-                systemInput: headphones, microphone: .granted, accessibility: .denied,
-                isLive: false),
-            named: "settings-2-troubles", dark: false, height: 1220)
+            window(devices: [headphones], accessibility: .denied),
+            named: "settings-2-troubles", dark: false, height: 1480)
     }
 
     /// Stands in for the window a view is shown in, whose colour it is drawn over.
