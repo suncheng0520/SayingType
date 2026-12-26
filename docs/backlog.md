@@ -613,7 +613,7 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   active and the probe obeyed a stop only with the window up. Mended within the hour,
   it typed two sentences in another app, 1.0 and 0.5 s after the stop, and the user
   said to build it. It is in the repository, with 貼上剛才那句, 試鍵盤錄音 and the
-  app's 交給鍵盤 gone; section 56. What is left of it is P13 to P16.
+  app's 交給鍵盤 gone; section 56. What is left of it is P13 to P19.
 - [ ] **P13. Standing by, tried by the person it is for.** What is in the repository
   has not run on a phone; the trial that did was other code. To be tried, each one a
   thing the record of the trial does not have: several sentences in a row; leaving the
@@ -635,6 +635,31 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   shows no film and is held up so that the app may be asked to listen. Nothing here
   has been before App Review, and of the products that do the same only what they say
   of themselves was read. It decides nothing for a build on one's own phone.
+- [ ] **P17. A stop that cannot be removed is not obeyed.** `KeySignal.take` answers
+  `.stuck` without saying what the request was, so the app does nothing, and a stop
+  waits for the watch: the keyboard stops saying it is there at most 6 s after its
+  stop and the app ends the recording 3 s after that, about nine seconds of open
+  microphone that nobody asked for. A start that is stuck must stay unobeyed, or it
+  would be obeyed at every look. A stop or a cancel is safe to obey unremoved, once
+  for its identifier: obeyed again it would end the next recording too. Found in
+  review on 2026-12-26 and not seen to happen; the folder is the app's own.
+- [ ] **P18. A recognition that fails off the screen holds the key, and the line gives
+  the wrong reason.** `Absence` keeps the sound for the app's return, and the phase
+  stays `recognising` until somebody opens the app. A press meanwhile is refused as
+  busy, the keyboard is told nothing about its own press, and after 2 s it says that
+  SayingType 沒有回應 and to switch on 鍵盤待命, which is on. Going to the app does
+  mend it, because the sound is recognised again there, but not for the reason given.
+  The app's state could say that a sentence waits in the app, and the line say that.
+  Found in review on 2026-12-26.
+- [ ] **P19. The app in front going inactive is taken for leaving the field.** The
+  keyboard sends its cancel on `NSExtensionHostWillResignActive`, which by what it is
+  documented to mean also comes when Control Centre or a notification's banner is
+  pulled down over the app being typed in. Each ends the sentence being said and
+  keeps it in the app, untyped. It fails closed, which is the right way round for a
+  microphone, and it may annoy; a phone will say how often. If it does, the cancel
+  could wait for the host to enter the background, or a moment to see whether it
+  becomes active again, with the watch's three seconds as the bound either way.
+  Found in review on 2026-12-26; not seen on a phone.
 - [ ] **P4. Before the system's question about speech recognition, say what it will say.**
   Its own words are that the sound is sent to Apple, and ours, under them, say it is not.
 - [ ] **P10. Should what is copied stay on the phone?** A question for the user. 複製
