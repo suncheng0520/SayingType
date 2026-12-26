@@ -613,15 +613,18 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   active and the probe obeyed a stop only with the window up. Mended within the hour,
   it typed two sentences in another app, 1.0 and 0.5 s after the stop, and the user
   said to build it. It is in the repository, with 貼上剛才那句, 試鍵盤錄音 and the
-  app's 交給鍵盤 gone; section 56. What is left of it is P13 to P19.
+  app's 交給鍵盤 gone; section 56. What is left of it is P13 to P20.
 - [ ] **P13. Standing by, tried by the person it is for.** What is in the repository
-  has not run on a phone; the trial that did was other code. To be tried, each one a
-  thing the record of the trial does not have: several sentences in a row; leaving the
-  field without pressing stop, which should end the recording within 3 s and keep the
-  sentence in the app; the window pushed off the edge of the screen; the window closed
-  by hand while a sentence is being said; a recording to its limit; five minutes with
-  nothing said; the phone locking itself in the middle of a sentence; music playing in
-  another app, and Bluetooth headphones; the battery over an evening.
+  ran on the user's phone on 2026-12-26. By their account the orange dot came on and
+  the sentence was typed, with some words misheard; and with the window pushed off the
+  edge of the screen the key still worked, and the dot went out after the stop. How
+  many sentences, and leaving without stopping, were not reported. Still to be tried,
+  each one a thing nothing has shown: several sentences in a row; leaving the field
+  without pressing stop, which should end the recording within 3 s and keep the
+  sentence in the app; the window closed by hand while a sentence is being said; a
+  recording to its limit; five minutes with nothing said; the phone locking itself in
+  the middle of a sentence; music playing in another app, and Bluetooth headphones;
+  the battery over an evening.
 - [ ] **P14. What was chosen for the user, each theirs to change.** The key says 麥克風
   beside the symbol and nothing of state. One press begins and one ends. Standing by
   ends after five minutes with no sentence. A recording the key began has the app's
@@ -660,6 +663,16 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   could wait for the host to enter the background, or a moment to see whether it
   becomes active again, with the watch's three seconds as the bound either way.
   Found in review on 2026-12-26; not seen on a phone.
+- [ ] **P20. The window is larger than the user wants.** They asked on 2026-12-26
+  whether it need be so large. Read from AVKit's headers and not tried: a window of
+  drawn frames gives the app no say over its size, only the shape of its picture, which
+  is 480 by 180; the app is told the size and cannot choose it; the one say an app is
+  given, `preferredContentSize`, is for the video-call kind, which is not built.
+  Section 56 has the three places. By Apple's guide to the iPhone a person can pinch
+  the window smaller and push it off the left or right edge; the user pushed it off
+  the edge that night and the key still worked. Whether a flatter or a narrower
+  picture is given a smaller window would be an experiment on their phone, to be asked
+  first.
 - [ ] **P4. Before the system's question about speech recognition, say what it will say.**
   Its own words are that the sound is sent to Apple, and ours, under them, say it is not.
 - [ ] **P10. Should what is copied stay on the phone?** A question for the user. 複製

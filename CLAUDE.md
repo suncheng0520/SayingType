@@ -505,8 +505,16 @@ with their free account from the command line and installed, and by their accoun
 `zh-TW` is recognised on the device, roughly right, and the keyboard is refused the
 microphone. Its screens were photographed in a simulator. A free account's build stops
 opening after seven days, this one on 2027-01-01, and is built and installed again.
-**What is on the phone since 2026-12-26, 21:42, is this branch's build, and nobody has
-opened it there yet.** Five trial builds went before it, made from copies of the
+**What is on the phone since 2026-12-26, 21:42, is this branch's build, and the user
+tried it that evening**: by their account the orange dot came on and the words were
+typed where they were, with some of them wrong, and **with the window pushed off the
+edge of the screen the key still worked and the dot went out after the stop**. Each
+was tried once or a few times, they did not say how many, and nothing else of it has
+been tried.
+They asked whether the window can be smaller: a person can pinch it and can push it
+off the edge, and an app with this kind of window is given no say over its size, only
+the shape of the picture (the headers were read; the video-call kind is the one that
+may ask for a size). Five trial builds went before it, made from copies of the
 sources outside the repository; the fifth is the one the user tried and liked, and its
 way is what was written again here, not its code. The trials' record of times and
 codes, with no words in it, is still in the app group's `Library/Caches` on the phone
@@ -607,7 +615,10 @@ until the app is deleted; the user has not been told what to do with it.
   that fixed string whatever the identifier. **Never choose a team in the project's
   Signing pane**: that writes it into the project file. A signed build's output names
   the team and the identifier on nearly every line, so none of it is quoted in a doc, a
-  commit or a message. The user agreed to the certificate, this phone and this
+  commit or a message. **Every product built on this Mac names the team inside it, a
+  simulator build under the placeholder with no local config included** (found
+  2026-12-26, in its simulated entitlements and its binaries), so no built product is
+  ever shared or attached: only photographs and scrubbed logs. The user agreed to the certificate, this phone and this
   identifier; anything that registers something new with Apple is asked of them first.
   The main directory stays on `main`; the branch is checked out in a worktree beside it.
 
@@ -616,8 +627,8 @@ account; a request is acted on with the app off the screen, and the microphone w
 listening 0.12 to 0.19 s after the key; the recogniser answers there too (19.7 s of
 sound in 0.91 s, 120 s in 2.58 s). Still unknown on the phone, and section 56 lists
 more: the watch, a cancel, a sentence that comes late and the limit reached through
-the key, none of which has happened there; the window pushed off the edge of the
-screen, which is how it will be kept, and closed by hand in the middle of a sentence;
+the key, none of which has happened there; the window closed by hand in the middle of
+a sentence;
 a phone that locks itself while a sentence is being said, which the app cannot prevent
 from off the screen (if the recogniser then answers `emptyResult`, `Absence` never
 tries again and needs one more case); music, a call or Bluetooth headphones with a

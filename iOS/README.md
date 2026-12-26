@@ -1,10 +1,13 @@
 # SayingType on a phone
 
 A test build, begun on 2026-12-25 on the `ios` branch, for one person's phone. The first
-form of it ran there that day. **The keyboard's key and the app standing by for it, built
-on 2026-12-26, have not run on a phone as they are here**: a trial that worked the same
-way did, twice. What is and is not known is in `docs/measurements.md`, sections 51, 52,
-54 and 56.
+form of it ran there that day. The keyboard's key and the app standing by for it were
+built on 2026-12-26 and tried on that phone the same night. By the user's account the
+orange dot came on and the sentence was typed, with some words misheard; and with the
+window pushed off the edge of the screen the key still worked, and the dot went out
+after the stop. **Those two reports are all this build has behind it on a phone**: how
+many sentences, and leaving a field without stopping, were not reported. What is and is
+not known is in `docs/measurements.md`, sections 51, 52, 54 and 56.
 
 ## What it is
 
@@ -23,8 +26,8 @@ One app, and a keyboard inside it.
   keeps the app running. **The microphone is opened only between a press of the key
   and the next**, and the window says 聆聽中 while it is. The window goes when the
   switch is turned off, when it is closed, or by itself after five minutes with no
-  sentence. It can be pushed off the edge of the screen, which nobody has tried with
-  this build.
+  sentence. It can be pushed off the edge of the screen, and by the user's account the
+  key still works with it there.
 
 Nothing is sent anywhere by this app. The recogniser is used only when it can work on the
 device, the keyboard has no network code in it, and the log has what happened and never
@@ -120,6 +123,17 @@ Done once, on 2026-12-25, for one phone, from the command line and with a free a
 
 **The build's output names the team and the identifier on nearly every line.** Keep it
 out of anything that is shared.
+
+**The products name the team too, a simulator's included.** A simulator build made on
+2026-12-26 from a copy of the sources with no `Local.xcconfig` in it, under the
+placeholder identifier, carried the team identifier 64 times: as the prefix of
+`application-identifier` in the simulated entitlements (`SayingType.app-Simulated.xcent`,
+`Entitlements-Simulated.plist`, and the keyboard's), and inside the app's and the
+keyboard's binaries, where those entitlements are embedded. Its log, with the private
+names taken out, had none. `DEVELOPMENT_TEAM` is empty in `Shared.xcconfig`; where Xcode
+took the team from was not established. What follows: **no product is ever shared or
+attached, whatever it was built for**, only photographs and logs with the names taken
+out, and a product is deleted when it is done with.
 
 Then, in the app, the keyboard symbol at the top right has the steps for switching the
 keyboard on and a field to try it in. After that: 鍵盤待命 on the main screen, another

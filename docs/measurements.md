@@ -4754,8 +4754,9 @@ All of it is the phone's to answer:
 the microphone open, was mended the same hour, and then worked; the user said to build
 it. This is what the two trial builds did, read from the record each kept (times,
 steps and codes, never a word), and what is in the repository now. **The trial builds
-were never in the repository, and what is in it has not run on a phone.** Sections 53
-and 55 are on `main`.
+were never in the repository. What is in it went onto the phone that night and was
+tried, and the two things the user said of it are all that is known of that.**
+Sections 53 and 55 are on `main`.
 
 ### The fourth trial build: the window went, and the microphone stayed open
 
@@ -4903,12 +4904,48 @@ the window and the text field. `DictationModel`, `Standby`, `KeyboardModel` and
 `KeyboardViewController` have no tests; they were read through by the builder and
 then by the reviewing session, and nothing else.
 
+### On the phone
+
+The build in the repository was installed over the fifth trial build at 21:41:59,
+built for release from the reviewed sources without `-allowProvisioningUpdates` and
+signed with the profiles already on the Mac, so nothing new was registered with Apple.
+The user tried it the same night and said two things of it, at two times:
+
+- **The orange dot came on and the sentence was typed, with some words misheard.**
+- **With the window pushed off the edge of the screen the key still worked, and the
+  orange dot went out after the stop.**
+
+How many sentences either time, and leaving the field without stopping, were not
+reported. The build keeps no record, so there are no times.
+
+### The window's size: read from the headers, not tried
+
+After that try the user asked whether the window need be so large. What an app may
+say about it was read in AVKit's headers, in the iPhone SDK of Xcode 27.3, and nothing
+was built or run for it:
+
+- `AVPictureInPictureController.h` has no property, method or delegate call about the
+  window's size, scale or shape.
+- `AVPictureInPictureController_AVSampleBufferDisplayLayerSupport.h`, the kind of
+  window built here, mentions size once, in
+  `pictureInPictureController:didTransitionToRenderSize:`: "This method is called when
+  the system Picture in Picture window changes size." It tells the app the size, in
+  pixels. It gives the app no say.
+- `AVPictureInPictureController_VideoCallSupport.h`, the video-call kind, which is not
+  built: "This view controller may set a custom `preferredContentSize` which will
+  influence both the aspect ratio and the size of the Picture in Picture window."
+
+So with a window of drawn frames the app has the shape of its picture, 480 by 180, and
+nothing else. Whether another shape is given a smaller window is not in the headers.
+By Apple's guide to the iPhone, as the reviewing session read it, a person can pinch
+the window smaller and push it off the left or right edge of the screen. The user
+pushed it off the edge, and the key still worked, as said above.
+
 ### What is not known
 
-- **Whether the build in the repository works on a phone at all.** It is the fifth
-  trial's way written again, not the fifth trial's code.
+- **More of the build in the repository on a phone than those two reports.** How many
+  sentences it typed and what leaving without stopping does were not reported.
 - Whether the window stays through a recording every time. Two of two.
-- The window pushed off the edge of the screen, which is how the user will have it.
 - The window's own buttons. Its button for going back to the app is answered that
   there is nothing to restore, and standing by ends when the system says the window
   has stopped; its buttons for playing are answered that the picture is live and

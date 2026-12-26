@@ -789,7 +789,10 @@ package: OpenCC's phrase table, Apache-2.0, unmodified, with its licence beside 
 
 Begun on 2026-12-25, on the `ios` branch, in `iOS/`. The first build ran on the user's
 phone that day; the keyboard's shape was tried three ways outside the repository and
-built on 2026-12-26, and **that last has not itself run on a phone**.
+built on 2026-12-26, and that last was tried there the same night: by the user's
+account the orange dot came on and the sentence was typed, with some words misheard,
+and with the window pushed off the edge of the screen the key still worked and the
+dot went out after the stop. **No more than that is known of it on a phone.**
 `docs/measurements.md` sections 51, 52, 54 and 56 have what was checked and what was not.
 
 On a Mac one program hears, corrects and writes at another program's cursor. iOS lets

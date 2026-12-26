@@ -178,11 +178,12 @@ retrofit. None is built until dictation itself is reliable.
   keyboard may not listen, that Mandarin is recognised on the device, and that a free
   account lets the two share a folder. The keyboard's shape was then tried three ways
   and built on 2026-12-26: the app stands by behind a picture-in-picture window, and
-  the keyboard's key asks it for a sentence. **That is built and has not yet been used
-  as built.** Then, in order: the settings a person needs; one's own dictionary on the
-  phone; and whether Qwen3-ASR fits in a phone's memory. The bundle identifier, the
-  logo, how it is distributed and the words about Full Access are the user's and not
-  decided. `docs/measurements.md` sections 51, 52, 54 and 56.
+  the keyboard's key asks it for a sentence. **That is built, and was used as built
+  that night**: the sentence was typed, by the user's account, and again with the
+  window pushed off the edge of the screen. Then, in order: the settings a person
+  needs; one's own dictionary on the phone; and whether Qwen3-ASR fits in a phone's
+  memory. The bundle identifier, the logo, how it is distributed and the words about
+  Full Access are the user's and not decided. `docs/measurements.md` sections 51, 52, 54 and 56.
 
 ## Open decisions that need a human
 
