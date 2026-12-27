@@ -903,11 +903,11 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   for backup. `Scripts/phone-model.sh` carries the files over the cable.
 
   **On their phone since the evening of 2026-12-27, section 69**, on their word for the
-  install, the gigabyte copied and new signing profiles from Apple, and it wrote a
-  sentence of theirs. Some days of use come next, and the download in the app is built
-  only if it is worth keeping after that. To look at in those days: how long a sentence
-  takes and how much memory is left to the app, which 測試資訊 says; the model with the
-  window up and another app in front; whether the system ends the app more often for the
+  install, the gigabyte copied and new signing profiles from Apple. It wrote a sentence of
+  theirs as they had said it, and a message they dictated with the key in another app. Some
+  days of use come next, and the download in the app is built only if it is worth keeping
+  after that. To look at in those days: how long a sentence takes and how much memory is
+  left to the app, which 測試資訊 says; whether the system ends the app more often for the
   memory it holds; and whether a mark opens under a finger.
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.

@@ -8130,7 +8130,11 @@ the sentence ends in a full stop, which that one never writes. So on a phone the
 were read and found right, the model could be chosen and was loaded, and the lines that ask
 the real one, compiled until then and never run, have run.
 
-Not known yet: what reading the files, the load and the sentence took, which 測試資訊 and
-the log say and nobody has read out; a second sentence; the model with the window up and
-another app in front, in this app and not in a trial build; and whether a mark opens under
-a finger.
+By the user's word that sentence was exactly what they had said. A few minutes later they
+dictated a message with the key, the window up and another app in front: three sentences,
+each closed by a full stop, and one term misheard. So the model writes behind the window in
+this app too, and not in a trial build alone.
+
+Not known yet: what reading the files, the load and a sentence took, which 測試資訊 and
+the log say and nobody has read out; how it does over some days and many sentences; and
+whether a mark opens under a finger.

@@ -656,9 +656,10 @@ until the app is deleted; the user has not been told what to do with it.
   builder and then by the reviewer, and tried on a phone.
 - **A person can choose the smaller model in place of the built-in recogniser, and it
   wrote its first sentence in the app on the user's phone on 2026-12-27** (section 69).
-  One sentence is all that is known of it there: some days of use come next, and the
-  download in the app is built only if the user wants to keep it. (Steps 3 to 5
-  of its design; `ModelUse`, `SentencePlan`, `PhoneSettings`, `LoadMark` and
+  By their word it was exactly what they had said, and a few minutes later they dictated a
+  message with the key in another app, which has the full stops only the model writes. How
+  long any of it took nobody has read out. Some days of use come next, and the download in
+  the app is built only if the user wants to keep it. (Steps 3 to 5 of its design; `ModelUse`, `SentencePlan`, `PhoneSettings`, `LoadMark` and
   `ModelRunner` in `SayingTypePhone`, `ModelFiles` in the engine's target,
   `ChosenModel.swift` and `Recogniser.swift` in the app). The row 辨識 opens the sheet
   where it is chosen, with 句尾加句號, 刪掉模型 and the licences. The built-in recogniser

@@ -17,9 +17,9 @@ onto the phone the same morning, from `25bb44a`, and the user taught it a word t
 「找到了，可以教，句子有改對」. Nothing else of it on a phone has been reported**; section 59.
 
 That evening the smaller model joined it: a build of `b8947cb`, the model's five files
-over the cable, and new signing, which lasts until 2027-01-03. The user chose the model
-and it wrote a sentence of theirs. **One sentence is all that is known of it there**;
-section 69.
+over the cable, and new signing, which lasts until 2027-01-03. The user chose the model.
+It wrote a sentence as they had said it and, with the key in another app, a message of
+three more; section 69.
 
 ## What it is
 
