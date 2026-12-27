@@ -24,7 +24,7 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-26)
+## Status (2026-12-27)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 426 core tests in
@@ -409,8 +409,10 @@ Built and covered by tests:
   dictionary term, and what the dictionary and rules change most. **It writes nothing
   and changes nothing**: a person reads it and decides. **When this session runs it on
   a real history, what it prints leaves the machine by way of the conversation**, so
-  the user is asked each time, or runs it themselves. Nobody has switched keeping on,
-  and the report has never seen a real history; `docs/measurements.md` section 50
+  the user is asked each time, or runs it themselves. Keeping is switched on on the
+  user's Mac: the log at a launch on 2026-12-27 says `put back 26 of 26 kept
+  sentences`. The report has never seen that history or any real one;
+  `docs/measurements.md` section 50
 - The history window and teaching a word (2026-12-19, step 8 of the second plan).
   `HistoryWindow` in the interface target, an ordinary window that takes the keyboard,
   opened from the top of the menu's history. Each sentence shows what the dictionary and
@@ -530,6 +532,24 @@ Built and covered by tests:
   changed size. And the room for the words in the indicator is a stated height, because
   the panel is sized once, before there are any words, and empty text asked for 22 points
   less than one word did; `docs/measurements.md` sections 28 and 29
+- The logo, and the Mac app's icon made from it (2026-12-27, at the user's word:
+  「logo 套用所有應用」, with the pack they had made). `branding/` holds the pack as it
+  came, less its Android part, which has no app, and its iOS icon set, which belongs
+  to the phone's project on the `ios` branch: the vector originals, their renderings
+  and the designer's `README.txt`. **Nothing in `branding/` is redrawn or recoloured
+  here; a change to the logo is a new pack from the user.** The logo's rounded square
+  fills its canvas, which is right for a phone, where the system cuts the shape; a Mac
+  draws an icon as given, and every other icon leaves a margin. So
+  `Scripts/make-mac-icon.swift` draws the body at 824 of 1024 with a soft shadow, once,
+  into `branding/mac/AppIcon-1024.png`, which is kept; run it again when the logo
+  changes. `make-app.sh` makes the ten sizes from that with `sips` and `iconutil`,
+  which come with macOS, and stops if the master is missing. The app has no Dock icon:
+  this is what Finder, the privacy lists in System Settings and the permission prompts
+  show. Drawn as the system gives it (`NSWorkspace.icon(forFile:)`) beside Notes and
+  Calculator, it is their size and shape, with no plate behind it, down to 16 points.
+  **The menu-bar item is still the character 聽**, which changes with what the app is
+  doing; whether the mark takes its place is the user's, asked and not answered.
+  Nobody has said how it looks in Finder or in System Settings
 
 Acceptance case 001 passes from text, and from its synthesised audio with either engine
 and no vocabulary sent (run on 2026-12-19; Whisper mishears two names in it and the
@@ -557,7 +577,7 @@ issues needs a remote and the user's go-ahead.
 
 ## Dev environment (verified 2026-12-16)
 
-- macOS 27.3, arm64. Xcode 27.3 from the App Store is the active developer directory (`xcode-select -p`), with Swift 6.4.4. `swift build`, `swift test`, `swift format` and `xcodebuild` all work with no environment set.
+- macOS 27.4 on 2026-12-27, and 27.3 when the rest of this was verified; arm64. Xcode 27.3 from the App Store is the active developer directory (`xcode-select -p`), with Swift 6.4.4. `swift build`, `swift test`, `swift format` and `xcodebuild` all work with no environment set.
 - The build is SwiftPM-only by choice now rather than by necessity. Do not add `.xcodeproj` or `.xcworkspace` files.
 - **There is no toolchain workaround any more.** Until 2026-12-16 this machine had only the Command Line Tools, whose stale Swift 5.10 `*.private.swiftinterface` files broke SwiftPM, and every `swift` command needed `SWIFTPM_CUSTOM_LIBS_DIR` from `Scripts/env.sh`. That file, `Scripts/bootstrap-toolchain.sh` and the mirror in `~/.local/swiftpm-fix` are deleted. If `Undefined symbols: PackageDescription.Package.__allocating_init(...)` or `no such module 'PackagePlugin'` ever comes back, the active developer directory has returned to the Command Line Tools: check `xcode-select -p` before anything else. `docs/measurements.md` sections 1 and 23 have the history.
 - After Xcode is installed or updated, every developer tool stops until its licence is accepted, `git` included, with `You have not agreed to the Xcode license agreements`. The fix is `sudo xcodebuild -license accept`, which needs the user's password, so ask them.
@@ -654,7 +674,8 @@ Tests/
                               #   and everyday sentences it must get right from Simplified
   Fixtures/audio/             # generated by Scripts/make-fixture-audio.sh, git-ignored
 Scripts/                      # test, lint, make-app, make-signing-cert,
-                              #   make-fixture-audio, as-app
+                              #   make-fixture-audio, as-app, make-mac-icon
+branding/                     # the logo as the user gave it, and mac/, the icon's master
 dictionary/                   # global, books, people, ai, programming, projects/
 rules/                        # default, writing, coding, chat
 docs/                         # measurements.md (the evidence base), backlog.md

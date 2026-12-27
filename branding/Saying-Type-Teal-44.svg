@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<title>Saying Type — Teal 44</title>
+<defs>
+<linearGradient id="ceramic" x1="0.13" y1="0" x2="0.84" y2="1">
+<stop offset="0" stop-color="#509B9B"/>
+<stop offset="0.48" stop-color="#2C7477"/>
+<stop offset="1" stop-color="#195357"/>
+</linearGradient>
+<linearGradient id="porcelain" gradientUnits="userSpaceOnUse" x1="290" y1="195" x2="570" y2="872">
+<stop offset="0" stop-color="#F5F9F9"/>
+<stop offset="1" stop-color="#FFFFFF"/>
+</linearGradient>
+<filter id="inset" x="30" y="110" width="972" height="864" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+  <feGaussianBlur in="SourceAlpha" stdDeviation="1.45" result="soften"/>
+  <feOffset in="soften" dx="-0.66" dy="-1.06" result="shift"/>
+  <feComposite in="shift" in2="SourceAlpha" operator="out" result="region"/>
+  <feFlood flood-color="#142B2F" flood-opacity="0.46" result="color"/>
+  <feComposite in="color" in2="region" operator="in" result="upper-edge"/>
+  <feGaussianBlur in="SourceAlpha" stdDeviation="2.31" result="soften"/>
+  <feOffset in="soften" dx="0.92" dy="1.98" result="shift"/>
+  <feComposite in="shift" in2="SourceAlpha" operator="out" result="region"/>
+  <feFlood flood-color="#B9D7D7" flood-opacity="0.36" result="color"/>
+  <feComposite in="color" in2="region" operator="in" result="edge-glow"/>
+  <feGaussianBlur in="SourceAlpha" stdDeviation="0.5" result="soften"/>
+  <feOffset in="soften" dx="0.66" dy="1.32" result="shift"/>
+  <feComposite in="shift" in2="SourceAlpha" operator="out" result="region"/>
+  <feFlood flood-color="#E3EFEF" flood-opacity="0.67" result="color"/>
+  <feComposite in="color" in2="region" operator="in" result="lip"/>
+  <feGaussianBlur in="SourceAlpha" stdDeviation="2.77" result="soften"/>
+  <feOffset in="soften" dx="0" dy="0" result="shift"/>
+  <feComposite in="SourceAlpha" in2="shift" operator="out" result="region"/>
+  <feFlood flood-color="#2F6E72" flood-opacity="0.37" result="color"/>
+  <feComposite in="color" in2="region" operator="in" result="ambient"/>
+  <feGaussianBlur in="SourceAlpha" stdDeviation="7.26" result="soften"/>
+  <feOffset in="soften" dx="3.43" dy="6.6" result="shift"/>
+  <feComposite in="SourceAlpha" in2="shift" operator="out" result="region"/>
+  <feFlood flood-color="#316D71" flood-opacity="0.38" result="color"/>
+  <feComposite in="color" in2="region" operator="in" result="diffuse"/>
+  <feGaussianBlur in="SourceAlpha" stdDeviation="3.17" result="soften"/>
+  <feOffset in="soften" dx="2.9" dy="5.68" result="shift"/>
+  <feComposite in="SourceAlpha" in2="shift" operator="out" result="region"/>
+  <feFlood flood-color="#1B4148" flood-opacity="0.72" result="color"/>
+  <feComposite in="color" in2="region" operator="in" result="shadow"/>
+  <feGaussianBlur in="SourceAlpha" stdDeviation="1.06" result="soften"/>
+  <feOffset in="soften" dx="0.89" dy="1.65" result="shift"/>
+  <feComposite in="SourceAlpha" in2="shift" operator="out" result="region"/>
+  <feFlood flood-color="#07131A" flood-opacity="0.74" result="color"/>
+  <feComposite in="color" in2="region" operator="in" result="crease"/>
+  <feGaussianBlur in="SourceAlpha" stdDeviation="1.78" result="soften"/>
+  <feOffset in="soften" dx="-1.45" dy="-2.77" result="shift"/>
+  <feComposite in="SourceAlpha" in2="shift" operator="out" result="region"/>
+  <feFlood flood-color="#FFFFFF" flood-opacity="1" result="color"/>
+  <feComposite in="color" in2="region" operator="in" result="lower-bounce"/>
+  <feMerge>
+    <feMergeNode in="upper-edge"/>
+    <feMergeNode in="edge-glow"/>
+    <feMergeNode in="lip"/>
+    <feMergeNode in="SourceGraphic"/>
+    <feMergeNode in="ambient"/>
+    <feMergeNode in="diffuse"/>
+    <feMergeNode in="shadow"/>
+    <feMergeNode in="crease"/>
+    <feMergeNode in="lower-bounce"/>
+  </feMerge>
+</filter>
+</defs>
+<rect width="1024" height="1024" fill="url(#ceramic)"/>
+<g id="mark" filter="url(#inset)">
+<path id="wave-short" d="M146 400 V509" fill="none" stroke="url(#porcelain)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="wave-tall" d="M252 250 V634" fill="none" stroke="url(#porcelain)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="y-left" d="M358 401 V604" fill="none" stroke="url(#porcelain)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="y-tail" d="M464 401 V655 c0 56 -15 79 -48 113 l-60 61" fill="none" stroke="url(#porcelain)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="p-comma" d="M670 467 c0 -38 -27 -66 -60 -66 c-25 0 -44 19 -44 44 v44 c0 25 19 44 44 44 c33 0 60 -28 60 -66 Z M670 467 C670 539 648 590 586 634" fill="none" stroke="url(#porcelain)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="e-comma" d="M896 461 c0 -33 -28 -60 -66 -60 c-38 0 -66 27 -66 60 c0 25 19 44 44 44 h44 c25 0 44 -19 44 -44 Z M896 461 C896 541 869 590 802 634" fill="none" stroke="url(#porcelain)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
