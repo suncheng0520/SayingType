@@ -652,7 +652,12 @@ until the app is deleted; the user has not been told what to do with it.
   that build, 「手機接上了，做好就裝」: Release from `25bb44a`, signed with what was on
   the Mac so that Apple was asked nothing, installed over the build that was there.
   Nothing between it and the build before touches the microphone, the audio session or
-  the standing-by window; every hunk was searched. Nobody has said they opened it.
+  the standing-by window; every hunk was searched. **The user taught it a word there
+  the same morning: 「找到了，可以教，句子有改對」.** They had first to ask where the
+  button was: it is on a sentence's card, and after an install there is no sentence.
+  That is the form, its button and the sentence put right, by a finger. Which keyboard
+  they typed with they did not say, and nothing yet of 教過的詞, of taking a word
+  back, of the counts in 測試資訊 or of the icon.
   教它一個詞 stands beside 複製 on the
   newest sentence and from a long press on an earlier one. The wrong word is selected
   in the sentence and fills 它寫成, the right one is typed, and the form says what the
@@ -695,7 +700,7 @@ until the app is deleted; the user has not been told what to do with it.
   it was found about. So 加入字典 is on whenever both fields hold something that has
   not been refused, and a press that is refused keeps nothing and says why.
   Not built: the import from the Files app, rules written on the phone, lessons going
-  back to the Mac. **Nobody has pressed any of it**; it ran in a simulator from
+  back to the Mac. Before the user's try it had run only in a simulator, from
   debug-only launch arguments, which a release build ignores, the form's own button
   among them
 - **The phone app's icon is the user's logo** (2026-12-27, at their word:
