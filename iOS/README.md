@@ -262,6 +262,7 @@ App/                       the app
   PhoneRecorder.swift        the microphone, as 16 kHz mono, and the one kind of session
   Standby.swift              the small window, and the picture drawn into it
   Demo.swift                 launch arguments for photographs, debug builds only
+  Assets.xcassets/           the icon, as the user's logo pack gave it
 Keyboard/                  the keyboard extension
   KeyboardViewController.swift   the one thing that reaches the text field
   KeyboardModel.swift            joins the key to the shared folder and the field
@@ -269,6 +270,17 @@ Keyboard/                  the keyboard extension
 Config/                    build settings, Info.plists, entitlements
 SayingType.xcodeproj/      two targets and no code
 ```
+
+**The icon is the iOS set of the user's logo pack, as it came** (2026-12-27, at their
+word 「logo 套用所有應用」): `App/Assets.xcassets/AppIcon.appiconset`, one image 1024 pixels
+a side with its dark and its tinted form, the same bytes as the pack's. Nothing in it is
+redrawn or recoloured here; a change to the logo is a new pack from the user, and the
+pack's originals are in `branding/` on `main`. The app's target names the set
+(`ASSETCATALOG_COMPILER_APPICON_NAME`). The keyboard has no icon of its own and the
+build asks for none. **Seen on a simulator's Home Screen in its ordinary form and
+nowhere else**: the dark and tinted forms are in the compiled catalog, which was read,
+and nobody has looked at them on a Home Screen, since a simulator's appearance does not
+change how icons are drawn there. It reaches the phone with the next build.
 
 What a tap means (`PhoneDictation`), which opening of the microphone is the live one
 (`MicrophoneOpenings`), what becomes of a sentence when the app leaves the screen
@@ -297,5 +309,4 @@ given little memory, and holds no dictionary, no rules and no engine.
   by hand each time: the system starts one only at a person's tap.
 - No way to carry a sentence to the keyboard afterwards. One that did not reach its
   field is in the app, to be copied.
-- No icon. The logo is not decided.
 - The words that explain Full Access are a first draft.

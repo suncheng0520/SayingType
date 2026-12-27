@@ -681,6 +681,15 @@ until the app is deleted; the user has not been told what to do with it.
   Not built: the import from the Files app, rules written on the phone, lessons going
   back to the Mac. **Nobody has pressed any of it**; it ran in a simulator from
   debug-only launch arguments, which a release build ignores
+- **The phone app's icon is the user's logo** (2026-12-27, at their word:
+  「logo 套用所有應用」). `iOS/App/Assets.xcassets/AppIcon.appiconset` is the iOS set
+  of the pack they gave, the same bytes: one image with its dark and its tinted
+  form. **Nothing in it is redrawn or recoloured here; a change to the logo is a new
+  pack from the user.** The pack's originals and the Mac's icon are in `branding/`
+  on `main`, where the menu bar shows the mark too. The app's target names the set
+  and the keyboard has none. Seen on a simulator's Home Screen in its ordinary form;
+  the dark and tinted forms are in the compiled catalog and nobody has looked at
+  them, and it is not on the phone until the next build
 - `AudioResampler` moved to a target of its own, `SayingTypeAudio`, because
   `SayingTypePlatform` imports AppKit. Nothing in it changed.
 - **The user's bundle identifier and Apple team are in `iOS/Config/Local.xcconfig`, which

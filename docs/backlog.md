@@ -742,4 +742,7 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   conversions; it would be an engine written anew, and it waits on the same entitlement.
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.
-- [ ] **P9. An icon**, when there is a logo.
+- [x] **P9. An icon.** The iOS set of the user's logo pack of 2026-12-27, as it came, in
+  `iOS/App/Assets.xcassets`. Seen on a simulator's Home Screen; it reaches the phone
+  with the next build. The dark and tinted forms have not been looked at on a Home
+  Screen.
