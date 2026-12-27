@@ -3,9 +3,17 @@ import SwiftUI
 
 /// The app's one screen: the switch for standing by, what was said, newest first, and
 /// the button that listens.
+///
+/// A sentence can be copied, and a word in it taught: the newest from its card, an
+/// earlier one from a long press, since a tap on it copies. `Teaching.swift` has the
+/// form and the list of what was taught.
 struct DictationScreen: View {
     let model: DictationModel
-    @State private var showsKeyboardSteps = Demo.screen != nil
+    @State private var showsKeyboardSteps = Demo.screen == "keyboard" || Demo.screen == "typing"
+    @State private var showsTaughtWords = Demo.screen == "taught" || Demo.screen == "forgot"
+    /// The sentence a word is being taught from.
+    @State private var teaching: DictationModel.Sentence?
+    @State private var hasShownDemo = false
 
     var body: some View {
         NavigationStack {
@@ -20,7 +28,7 @@ struct DictationScreen: View {
                     VStack(alignment: .leading, spacing: 16) {
                         warnings
                         if let newest = model.sentences.first {
-                            NewestSentence(sentence: newest, model: model)
+                            NewestSentence(sentence: newest, model: model) { teaching = newest }
                             earlier
                         } else {
                             welcome
@@ -36,7 +44,10 @@ struct DictationScreen: View {
             .navigationTitle("SayingType")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("教過的詞", systemImage: "character.book.closed") {
+                        showsTaughtWords = true
+                    }
                     Button("鍵盤", systemImage: "keyboard") { showsKeyboardSteps = true }
                 }
                 if !model.sentences.isEmpty {
@@ -46,6 +57,15 @@ struct DictationScreen: View {
                 }
             }
             .sheet(isPresented: $showsKeyboardSteps) { KeyboardSteps() }
+            .sheet(isPresented: $showsTaughtWords) { TaughtWords(model: model) }
+            .sheet(item: $teaching) { TeachSheet(sentence: $0, model: model) }
+            .onChange(of: model.sentences.first?.id, initial: true) {
+                // For a photograph of the form, which has to have a sentence to open on.
+                guard Demo.screen == "teach", !hasShownDemo, let newest = model.sentences.first
+                else { return }
+                hasShownDemo = true
+                teaching = newest
+            }
         }
     }
 
@@ -101,6 +121,16 @@ struct DictationScreen: View {
                         }
                         .padding(.vertical, 10)
                     }
+                    .contextMenu {
+                        Button("複製", systemImage: "doc.on.doc") { model.copy(sentence) }
+                        Button("教它一個詞", systemImage: "character.book.closed") {
+                            teaching = sentence
+                        }
+                    }
+                    if let taught = model.lastTaught, taught.sentence == sentence.id {
+                        TaughtNote(taught: taught, model: model)
+                            .padding(.bottom, 10)
+                    }
                     Divider()
                 }
             }
@@ -112,6 +142,7 @@ struct DictationScreen: View {
 private struct NewestSentence: View {
     let sentence: DictationModel.Sentence
     let model: DictationModel
+    let teach: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -125,12 +156,19 @@ private struct NewestSentence: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
-            Button("複製", systemImage: "doc.on.doc") { model.copy(sentence) }
-                .buttonStyle(.borderedProminent)
+            HStack(spacing: 10) {
+                Button("複製", systemImage: "doc.on.doc") { model.copy(sentence) }
+                    .buttonStyle(.borderedProminent)
+                Button("教它一個詞", systemImage: "character.book.closed", action: teach)
+                    .buttonStyle(.bordered)
+            }
             if let note = model.note {
                 Text(note)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+            if let taught = model.lastTaught, taught.sentence == sentence.id {
+                TaughtNote(taught: taught, model: model)
             }
         }
         .padding(16)
@@ -303,12 +341,13 @@ private struct Notice: View {
 /// What this test build found, for whoever is trying it to read back.
 private struct TestFacts: View {
     let model: DictationModel
+    @State private var isOpen = Demo.screen == "facts"
 
     var body: some View {
-        DisclosureGroup("測試資訊") {
+        DisclosureGroup("測試資訊", isExpanded: $isOpen) {
             VStack(alignment: .leading, spacing: 6) {
                 fact("辨識引擎", engine)
-                fact("字典和規則", model.pipelineProblem == nil ? "已載入" : "有問題")
+                fact("字典和規則", pipeline)
                 fact("和鍵盤共用的資料夾", model.sharedFolder == nil ? "沒有" : "有")
                 fact("鍵盤待命", model.standby.isUp ? "待命中" : "沒有待命")
                 if let newest = model.sentences.first, newest.recorded > 0 {
@@ -322,6 +361,15 @@ private struct TestFacts: View {
         .font(.footnote)
         .foregroundStyle(.secondary)
         .padding(.top, 8)
+    }
+
+    /// How much is in force, so that a person can see whether files of their own, put
+    /// there over the cable, were read.
+    private var pipeline: String {
+        guard let facts = model.pipelineFacts else { return "沒有載入" }
+        var words = "\(facts.terms) 個詞、\(facts.rules) 條規則；你自己的檔案讀了 \(facts.ownFiles) 個"
+        if facts.leftOut > 0 { words += "，\(facts.leftOut) 個讀不進來" }
+        return words
     }
 
     private var engine: String {

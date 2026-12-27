@@ -24,12 +24,12 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-26)
+## Status (2026-12-27)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 401 core tests in
-46 suites, 116 platform tests in 9, 77 interface tests in 10, 78 Qwen3-ASR engine tests in
-7, 13 built-in engine tests in 1 and 96 phone tests in 9 pass: 781 in 82 on the `ios`
+run end to end, with either engine. The menu-bar app exists and dictates. 421 core tests in
+49 suites, 116 platform tests in 9, 77 interface tests in 10, 78 Qwen3-ASR engine tests in
+7, 13 built-in engine tests in 1 and 100 phone tests in 10 pass: 805 in 86 on the `ios`
 branch. `main` has gone on since the branch was cut and has what this one lacks (digits
 written as figures, the settings' closed explanations). Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included, and in a worktree that has not
@@ -622,10 +622,55 @@ until the app is deleted; the user has not been told what to do with it.
   in a hundred better than the built-in recogniser on the 25 recordings, and slower.
   **The trial on the phone that would settle it is written out in section 57 and is
   not made without the user's word.** Both engine targets compile for a phone as they
-  stand; the keyboard must never link either. A person's own dictionary on the phone
-  (backlog P6) is what was recommended first: the app already hands the dictionary's
-  terms to the recogniser, **which measured as no help on the Mac** (section 43), so
-  what is sure of a dictionary is the correction and not the hearing.
+  stand; the keyboard must never link either. **The user put their own dictionary
+  before that trial** on 2026-12-27: 「先做字典，再往手機上試 Whisper」. The trial's own
+  actions, the download, the trial build and the phone on the cable, are each still
+  asked when it comes. The app already hands the dictionary's terms to the recogniser,
+  **which measured as no help on the Mac** (section 43), so what is sure of a
+  dictionary is the correction and not the hearing.
+- **A person's own dictionary and rules on the phone** (2026-12-27, at the user's word,
+  backlog P6, section 59). The app reads two folders in its own container, never the
+  one it shares with the keyboard, which holds no dictionary. Three ways for files to
+  get there, in the order the user chose: 「好，照這個順序做」.
+  **Over the cable, done**: the Mac's three dictionary files and two rule files were
+  copied in with `devicectl device copy to --domain-type appDataContainer` by the
+  reviewing session and read back identical. **They are a person's own words: a copy
+  prints counts and exit codes and nothing else, and the identifier and the phone are
+  read from where they are kept and never printed.** Whether the app read them the
+  user has not said: the build on the phone reads at launch only.
+  **Taught in the app, built and not on the phone**: 教它一個詞 beside 複製 on the
+  newest sentence and from a long press on an earlier one. The wrong word is selected
+  in the sentence and fills 它寫成, the right one is typed, and the form says what the
+  sentence would become before anything is kept; what may be taught and what it would
+  do are the core's (`TaughtTerms.lesson`, `Pipeline.trial`), the Mac's code. 加入字典
+  writes `added-in-app.yaml`, **the one file of the person's that the app writes**.
+  教過的詞 lists what that file says and takes a word back, because a phone has no file
+  to open; `TaughtTerms.remove` is the first thing here that removes from a person's
+  file and is held to that file and that word, with tests that no other file changes.
+  **The files are looked at before every sentence and when the app returns to the
+  screen** (`PersonalFilesStamp`, as on the Mac), and 測試資訊 says how many terms and
+  rules are in force and how many of the person's files were read, which is how to see
+  that a copy arrived. The phone's log has those counts and never a file's name.
+  **The Mac's taught words and the phone's are to be two files, and on the phone they
+  are not yet**: the Mac's `added-in-app.yaml` is there under its own name. Before a
+  build that teaches goes on, the files are copied once more from a staged folder, the
+  Mac's taught file as the last name in `projects/`, no `added-in-app.yaml`, and with
+  `--remove-existing-content true`, which is read in the help and not tried. The
+  staged layout was shown on the Mac, on the user's files, counts only, to give the
+  same dictionary; run that check again on the day. **The dictionary stays in the
+  phone's backups, by the user's word**: 「字典留在備份裡」. Do not mark the folder.
+  **A half-typed word is not kept** (`HalfTyped`, in the phone's library, asked for in
+  the review): a Zhuyin keyboard writes the sounds being typed into the field as text,
+  so while either field holds a Bopomofo letter or tone mark there is no lesson and
+  the button is off, and the press tries the fields again as they are before it
+  keeps. That those sounds do reach the field as such letters is what it is built on
+  and nobody has typed to see it; it does nothing for a keyboard that composes in
+  Latin letters or in parts of characters. **Each change of a field runs the sentence
+  twice on the main thread**: on the Mac 13 ms for 18 characters and 66 ms for 124,
+  not timed on a phone.
+  Not built: the import from the Files app, rules written on the phone, lessons going
+  back to the Mac. **Nobody has pressed any of it**; it ran in a simulator from
+  debug-only launch arguments, which a release build ignores
 - `AudioResampler` moved to a target of its own, `SayingTypeAudio`, because
   `SayingTypePlatform` imports AppKit. Nothing in it changed.
 - **The user's bundle identifier and Apple team are in `iOS/Config/Local.xcconfig`, which
@@ -662,7 +707,7 @@ system's own question
 about speech
 recognition says the sound is sent to Apple, above our line that says it is not; the
 engine refuses when the device cannot do it alone. `iOS/README.md`,
-`docs/measurements.md` sections 51, 52, 54, 56 and 57.
+`docs/measurements.md` sections 51, 52, 54, 56, 57 and 59; 58 is `main`'s.
 
 Not built: Polish mode.
 
@@ -774,7 +819,7 @@ Sources/
 iOS/                          # the phone app: an Xcode project, App/, Keyboard/, Config/
 Tests/
   SayingTypePhoneTests/       # taps, openings of the microphone, the handed-over sentence,
-                              #   the keyboard's key and its requests
+                              #   the keyboard's key and its requests, a word half typed
   SayingTypeCoreTests/
   SayingTypePlatformTests/    # the recorder with a scripted device, the key policies,
                               #   what is done with what an app says about its focus

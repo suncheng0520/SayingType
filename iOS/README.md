@@ -11,13 +11,18 @@ list. **Those three reports are all this build has behind it on a phone**: how m
 sentences, how many times and how many seconds were not reported. What is and is not
 known is in `docs/measurements.md`, sections 51, 52, 54 and 56.
 
+On 2026-12-27 the user's own dictionary and rules were copied from the Mac into the app
+on that phone, over the cable, and teaching the app a word was built. **The teaching is
+in this branch and not on the phone, and nobody has pressed it**; section 59.
+
 ## What it is
 
 One app, and a keyboard inside it.
 
 - **The app** is where things are heard and decided: one button that listens, the phone's
   own recogniser, and the same correction pipeline as the Mac, with the same dictionary
-  and rules, from `SayingTypeCore`. The sentence is shown and can be copied.
+  and rules, from `SayingTypeCore`. The sentence is shown and can be copied, and a word
+  in it that was written wrongly can be taught.
 - **The keyboard** is how text reaches another app's cursor, because a keyboard is the
   only thing iOS lets put it there. A person switches it on in the system's settings. It
   is one key with a microphone on it. A keyboard may not listen, so the key asks the app
@@ -42,7 +47,60 @@ Nothing dictated is written to disk except the one sentence that answers a press
 keyboard's key: one file, written only while that keyboard says it is on the screen,
 removed by the keyboard as it types it, never typed if it cannot be removed, removed by
 the app seven seconds later if it was not taken, and asked to be kept locked while the
-phone is. A sentence said with the app's own button is never written anywhere.
+phone is. A sentence said with the app's own button is never written anywhere. **A word
+a person teaches is kept**, at their press of 加入字典 and not before: the word that was
+written and the word that was meant, in one file of their own dictionary.
+
+## A person's own dictionary and rules
+
+The app reads two folders of the person's own, in its own container and not in the one
+it shares with the keyboard, which holds no dictionary:
+`Library/Application Support/SayingType/dictionary/` and `.../rules/`. They are read as
+the Mac reads its own, after the shipped files, so the person's entry wins. **They are
+looked at before every sentence and when the app comes back to the screen**, and read
+again when a file has been added, changed or taken away; 測試資訊, at the foot of the
+main screen, says how many terms and rules are in force and how many of the person's
+files were read. A file that cannot be used is left out and named on the screen, and
+dictation goes on.
+
+Three ways for a file to get there were chosen by the user on 2026-12-27, in this order.
+
+1. **Over the cable**, done that day for the Mac's own files:
+
+   ```bash
+   xcrun devicectl device copy to --device … \
+     --domain-type appDataContainer --domain-identifier dev.sayingtype.SayingType \
+     --source ~/Library/Application\ Support/SayingType/dictionary \
+     --destination "Library/Application Support/SayingType/dictionary"
+   ```
+
+   and the same for `rules`. The identifier is the one the build was signed under, which
+   is not the placeholder. **These are a person's own words: copy them and print nothing
+   of them**, counts and exit codes only.
+2. **Taught in the app**: 教它一個詞 beside 複製 on the newest sentence, and from a long press
+   on an earlier one. The wrong word is selected in the sentence, the right one typed,
+   and the form says what the sentence would become before anything is kept. While a
+   field holds Zhuyin's sound symbols, a word not yet chosen, nothing can be kept. It is
+   the Mac's lesson, checked and kept by the same code (`TaughtTerms`), in
+   `added-in-app.yaml`, the one file of the person's that the app writes. 教過的詞, from the
+   toolbar, lists what that file says and takes a word back with a swipe, since a phone
+   has no file to open.
+3. **Imported from the Files app**: not built.
+
+**Lessons from the Mac and lessons from the phone are meant to be two files**, and on
+the one phone they are not yet. `added-in-app.yaml` is what teaching writes on either
+machine, so a Mac's file of that name, copied as it is, is the file the phone would
+write into, and the next copy would write over what the phone was taught. The layout
+that keeps them apart: the Mac's taught file goes over as a file in `projects/` whose
+name sorts after every other there, and no `added-in-app.yaml` is copied. Last in
+`projects/` is where it is read after every other file of the Mac's and before the
+phone's own lessons, which then have the last word; `CarriedLessonsTests` holds that
+this gives the dictionary the Mac has. `devicectl device copy to` leaves alone what is
+already in a folder unless `--remove-existing-content true` is given, by its help,
+which nobody here has tried.
+
+**The folders are in the phone's backups**, iCloud's if that is on, by the user's word
+on 2026-12-27; nothing marks them to be left out.
 
 ## How the key and the app talk
 
@@ -160,8 +218,22 @@ xcrun simctl launch booted dev.sayingtype.SayingType \
   -SayingTypeDemoText "我昨天读奥德赛跟鼠疫，重复看了两次。"      # a sentence, as if heard
 #  -SayingTypeDemoScreen keyboard     the page about the keyboard
 #  -SayingTypeDemoScreen typing       that page, with its field taking the keys
+#  -SayingTypeDemoScreen facts        the test facts opened
+#  -SayingTypeDemoScreen teach        the form for teaching a word, on that sentence
+#      -SayingTypeDemoHeard "…" -SayingTypeDemoMeant "…"   its two fields filled in
+#      -SayingTypeDemoSelect "4,3"    three characters selected, from the fifth
+#  -SayingTypeDemoScreen kept         that lesson kept, which writes a file
+#  -SayingTypeDemoScreen taught       the list of what was taught
+#  -SayingTypeDemoScreen forgot       that lesson taken back, and the list
 xcrun simctl io booted screenshot /tmp/phone.png
 ```
+
+**For photographs, build it signed by nobody and under the placeholder**:
+`CODE_SIGNING_ALLOWED=NO APP_IDENTIFIER=dev.sayingtype.SayingType DEVELOPMENT_TEAM=`
+after `build` on the first command above. A build made that way on 2026-12-27 had
+neither the team nor the identifier in any file of its derived data, and installed and
+ran in the simulator. It has no entitlements, so no folder shared with the keyboard,
+which 測試資訊 says; the keyboard's key cannot be tried in it.
 
 A simulator booted this way has no window, and nothing is pressed in anybody's session.
 A simulated iPhone has no picture in picture: the switch is disabled there and a line
@@ -185,6 +257,7 @@ App/                       the app
   SayingTypePhoneApp.swift   the entry point
   DictationModel.swift       joins the button to the microphone, the engine and the pipeline
   DictationScreen.swift      the one screen
+  Teaching.swift             teaching a word from a sentence, and what was taught
   KeyboardSteps.swift        how to switch the keyboard on, and a field to try it in
   PhoneRecorder.swift        the microphone, as 16 kHz mono, and the one kind of session
   Standby.swift              the small window, and the picture drawn into it
@@ -200,12 +273,12 @@ SayingType.xcodeproj/      two targets and no code
 What a tap means (`PhoneDictation`), which opening of the microphone is the live one
 (`MicrophoneOpenings`), what becomes of a sentence when the app leaves the screen
 (`Absence`), the sentence left for the keyboard (`HandoffStore`), what the keyboard's
-key does (`KeyDictation`), and what passes between the key and the app and what the app
-does about it (`KeySignal`, `KeyAnswer`, `KeyWatch`, `StandingBy`) are in the
-package, in `Sources/SayingTypePhone/`, so that they are tested on a Mac by
-`./Scripts/test.sh` with no phone. The keyboard links that target and nothing else of the
-package: a keyboard is given little memory, and holds no dictionary, no rules and no
-engine.
+key does (`KeyDictation`), whether a field holds a word still being chosen
+(`HalfTyped`), and what passes between the key and the app and what the app does about
+it (`KeySignal`, `KeyAnswer`, `KeyWatch`, `StandingBy`) are in the package, in
+`Sources/SayingTypePhone/`, so that they are tested on a Mac by `./Scripts/test.sh` with
+no phone. The keyboard links that target and nothing else of the package: a keyboard is
+given little memory, and holds no dictionary, no rules and no engine.
 
 ## What it does not do
 
@@ -215,8 +288,10 @@ engine.
   is the one on the Mac that measured least accurate. Whether Whisper's 626 MB model
   would do better on a phone is backlog P7; nothing has been tried on one.
   `docs/measurements.md` section 57.
-- No settings, no dictionary of one's own on the phone, no teaching a word, no history
-  kept past the app being closed.
+- No settings, and no history kept past the app being closed.
+- No file of one's own brought in from the Files app, no rule written on the phone, no
+  changing how a term itself is written, and no lesson taught on the phone going back
+  to the Mac.
 - No letters on the keyboard. The person's own keyboard is one press of the globe away.
 - No dictating from the keyboard unless the app is standing by, and the window is put up
   by hand each time: the system starts one only at a person's tap.

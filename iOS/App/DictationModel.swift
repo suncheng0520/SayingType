@@ -18,9 +18,15 @@ import os
 /// **Nothing here leaves the phone, and nothing is written to disk unasked.** The sound is
 /// held in memory and dropped when it has been recognised; the sentences are a list in
 /// memory, gone when the app is; the log has counts, kinds and codes and never a word.
-/// The one thing written is the sentence that answers a press of the keyboard's
+/// Two things are written. One is the sentence that answers a press of the keyboard's
 /// microphone key, for the keyboard that pressed it and for a few seconds; see
-/// `HandoffStore`.
+/// `HandoffStore`. The other is a word the person teaches, at their press of 加入字典,
+/// in the one file of their dictionary folder that is the app's to write; see
+/// `TaughtTerms`.
+///
+/// **A person's own dictionary and rules are looked at before every sentence** and read
+/// again when they have changed, as on the Mac, so a file put there over the cable and a
+/// word just taught are both in force in the next thing said.
 ///
 /// **The microphone is open only for a sentence.** The app's own button opens it, or the
 /// keyboard's key while the app stands by behind its window (`Standby`). A recording the
@@ -51,6 +57,25 @@ final class DictationModel {
         let took: TimeInterval
     }
 
+    /// How much is in force, for whoever wants to see that their own files were read.
+    struct PipelineFacts: Equatable {
+        /// Terms and rules, the shipped ones and the person's own together.
+        var terms: Int
+        var rules: Int
+        /// The person's own files that were read, and those left out as unusable.
+        var ownFiles: Int
+        var leftOut: Int
+    }
+
+    /// A lesson just kept, for the sentence it was taught from to show.
+    struct Taught: Equatable {
+        let sentence: Int
+        let heard: String
+        let meant: String
+        /// The sentence as it is written now, when that is not how it was written.
+        let rewritten: String?
+    }
+
     private static let log = Logger(subsystem: "dev.sayingtype.SayingType", category: "phone")
     /// A recording shorter than this is a slip of the thumb and not speech.
     private static let shortest: TimeInterval = 0.3
@@ -73,6 +98,11 @@ final class DictationModel {
     private(set) var sentences: [Sentence] = []
     /// Why the text is not being corrected, when it is not.
     private(set) var pipelineProblem: String?
+    /// Nil when there is no pipeline.
+    private(set) var pipelineFacts: PipelineFacts?
+    /// The words taught on this phone, as its list shows them.
+    private(set) var taught: [TaughtTerms.Kept] = []
+    private(set) var lastTaught: Taught?
     /// The folder shared with the keyboard, or nil when this build has none.
     let sharedFolder = SharedContainer.directory()
     /// The window that keeps the app within the keyboard's reach.
@@ -82,6 +112,8 @@ final class DictationModel {
     @ObservationIgnored private let engine: any TranscriptionEngine = AppleSpeechEngine(
         language: "zh-TW")
     @ObservationIgnored private var pipeline: Pipeline?
+    /// What the person's own files looked like when the pipeline was last built.
+    @ObservationIgnored private var pipelineStamp: PersonalFilesStamp?
     @ObservationIgnored private var ticker: Timer?
     @ObservationIgnored private var listeningSince: TimeInterval = 0
     @ObservationIgnored private var hasStarted = false
@@ -121,8 +153,20 @@ final class DictationModel {
         prepareToStandBy()
         if let demo = Demo.text {
             // Drawn for a photograph: the system is asked nothing.
-            show(recognised: demo, recorded: 0, took: 0)
+            let sentence = show(recognised: demo, recorded: 0, took: 0)
             engineStatus = .ready
+            if Demo.screen == "kept", let sentence, let heard = Demo.heard,
+                let meant = Demo.meant,
+                case .ready(let lesson, _)? = trial(heard: heard, meant: meant, on: sentence)
+            {
+                // The one thing a photograph writes: a lesson, in the simulator's own
+                // folder, as a press of 加入字典 would.
+                _ = keep(lesson, taughtFrom: sentence)
+            }
+            if Demo.screen == "forgot", let heard = Demo.heard, let meant = Demo.meant {
+                // And the one thing it takes out, as a swipe in the list would.
+                _ = forget(TaughtTerms.Kept(heard: heard, meant: meant))
+            }
             return
         }
         do {
@@ -136,7 +180,16 @@ final class DictationModel {
         }
     }
 
+    /// Builds the pipeline from the shipped dictionary and rules and the person's own.
     private func loadPipeline() {
+        // Taken before the files are read: one saved while they are being read is then
+        // seen the next time. Kept whatever comes of the reading, so that a fault is
+        // not met again before every sentence.
+        pipelineStamp = PersonalFilesStamp(
+            dictionary: UserLocations.dictionaryDirectory, rules: UserLocations.rulesDirectory)
+        pipeline = nil
+        pipelineFacts = nil
+        readTaught()
         guard let dictionary = Bundle.main.url(forResource: "dictionary", withExtension: nil),
             let rules = Bundle.main.url(forResource: "rules", withExtension: nil)
         else {
@@ -155,9 +208,25 @@ final class DictationModel {
                 userRuleDirectory: UserLocations.rulesDirectory
             )
             pipeline = loaded
-            if let problem = loaded.problems.first {
-                pipelineProblem = "\(problem.kind.rawValue)/\(problem.file) 讀不進來，先略過它。"
+            pipelineProblem = loaded.problems.first.map {
+                "\($0.kind.rawValue)/\($0.file) 讀不進來，先略過它。"
             }
+            let own =
+                DictionaryLoader.files(in: UserLocations.dictionaryDirectory).count
+                + RuleLoader.personalFiles(in: UserLocations.rulesDirectory).count
+            let facts = PipelineFacts(
+                terms: loaded.resolver.dictionary.entries.count,
+                rules: loaded.ruleEngine.ruleSet.active.count,
+                ownFiles: own - loaded.problems.count,
+                leftOut: loaded.problems.count)
+            pipelineFacts = facts
+            // How many, and no more: a file's name is the person's own word for what
+            // is in it, and what is wrong with a file quotes the file.
+            Self.log.notice(
+                """
+                the pipeline has \(facts.terms) terms and \(facts.rules) rules; \
+                \(facts.ownFiles) personal files read, \(facts.leftOut) left out
+                """)
             if PhraseTable.shipped == nil {
                 Self.log.error(
                     "the phrase table is not in the bundle; conversion is the system's alone")
@@ -166,6 +235,23 @@ final class DictationModel {
             pipelineProblem = "字典或規則讀不進來，辨識出來的文字不會校正。"
             Self.log.error("the pipeline did not load: \(Self.kind(of: error), privacy: .public)")
         }
+    }
+
+    /// Reads the person's own files again if they are not as they were when the
+    /// pipeline was built: which there are, how large and of what date. Asked before
+    /// every sentence, which costs a listing of two folders.
+    func lookAtOwnFiles() {
+        let stamp = PersonalFilesStamp(
+            dictionary: UserLocations.dictionaryDirectory, rules: UserLocations.rulesDirectory)
+        guard stamp != pipelineStamp else { return }
+        Self.log.notice("a personal file changed; reading them again")
+        loadPipeline()
+    }
+
+    private func readTaught() {
+        // A file that cannot be read is said by the pipeline, which leaves it out.
+        let entries = (try? TaughtTerms.entries(in: UserLocations.dictionaryDirectory)) ?? []
+        taught = TaughtTerms.kept(in: entries)
     }
 
     // MARK: - The button
@@ -209,6 +295,8 @@ final class DictationModel {
     /// The app is on the screen again.
     func returnedToScreen() {
         absence.returned()
+        // Whoever put a file in over the cable comes here to see whether it was read.
+        if hasStarted { lookAtOwnFiles() }
         guard let samples = kept else { return }
         kept = nil
         Self.log.notice("back on the screen; recognising again what was kept")
@@ -221,6 +309,7 @@ final class DictationModel {
             case .openMicrophone(let take):
                 remark = nil
                 note = nil
+                lastTaught = nil
                 absence.sentenceBegan()
                 Task { await self.openMicrophone(take: take) }
             case .discardRecording:
@@ -558,6 +647,7 @@ final class DictationModel {
         // The second attempt is made when the app is on the screen again, long after
         // the keyboard that asked: its sentence stays here.
         if isSecondAttempt { keyPress = nil }
+        lookAtOwnFiles()
         do {
             let vocabulary = pipeline?.resolver.dictionary
             let context =
@@ -667,10 +757,83 @@ final class DictationModel {
         note = "已複製。"
     }
 
+    /// Copies a sentence as it is written now that a word has been taught.
+    func copy(rewritten text: String) {
+        UIPasteboard.general.string = text
+    }
+
     func clear() {
         sentences.removeAll()
         note = nil
+        lastTaught = nil
         removeLeftSentence()
+    }
+
+    // MARK: - Teaching a word
+
+    /// Says what teaching a word would do to a sentence, without teaching it.
+    ///
+    /// - Returns: nil when there is no dictionary to ask.
+    func trial(heard: String, meant: String, on sentence: Sentence) -> TaughtTerms.Trial? {
+        pipeline?.trial(heard: heard, meant: meant, on: sentence.recognised)
+    }
+
+    /// Keeps a taught word in the person's own dictionary and reads the dictionary
+    /// again, so that the next sentence has it.
+    ///
+    /// - Returns: what went wrong, for the person, or nil.
+    func keep(_ lesson: TaughtTerms.Lesson, taughtFrom sentence: Sentence) -> String? {
+        do {
+            try TaughtTerms.add(lesson, in: UserLocations.dictionaryDirectory)
+        } catch {
+            return Self.words(forFailureToWrite: error, doing: "kept")
+        }
+        // Never the word: what a person teaches is made of what they say.
+        Self.log.notice("a word was taught")
+        loadPipeline()
+        var rewritten: String?
+        if let now = try? pipeline?.run(sentence.recognised).rendered, now != sentence.text {
+            rewritten = now
+        }
+        lastTaught = Taught(
+            sentence: sentence.id, heard: lesson.heard, meant: lesson.meant, rewritten: rewritten)
+        note = nil
+        return nil
+    }
+
+    /// Takes back one word taught on this phone, and reads the dictionary again.
+    ///
+    /// - Returns: what went wrong, for the person, or nil.
+    func forget(_ lesson: TaughtTerms.Kept) -> String? {
+        do {
+            let wasThere = try TaughtTerms.remove(lesson, in: UserLocations.dictionaryDirectory)
+            Self.log.notice(
+                "a taught word was taken back: \(wasThere ? "yes" : "it was not there", privacy: .public)"
+            )
+        } catch {
+            return Self.words(forFailureToWrite: error, doing: "taken back")
+        }
+        if lastTaught?.heard == lesson.heard, lastTaught?.meant == lesson.meant {
+            lastTaught = nil
+        }
+        loadPipeline()
+        return nil
+    }
+
+    private static func words(forFailureToWrite error: any Error, doing what: String) -> String {
+        if error is TaughtTerms.WriteError {
+            log.error(
+                "a taught word was not \(what, privacy: .public): the file could not be read")
+            return "記下教過的詞的那個檔案讀不進來，所以沒有動它。"
+        }
+        // Which failure, and not its description, which names the folder it was in.
+        let failure = error as NSError
+        log.error(
+            """
+            a taught word was not \(what, privacy: .public): \
+            \(failure.domain, privacy: .public) \(failure.code)
+            """)
+        return "寫不進字典（\(failure.domain) \(failure.code)）。"
     }
 
     // MARK: - Interruptions

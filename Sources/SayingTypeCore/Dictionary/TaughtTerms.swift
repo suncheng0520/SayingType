@@ -160,7 +160,10 @@ public enum TaughtTerms {
     ///
     /// - Throws: `WriteError` when the file that is there cannot be read.
     public static func add(_ lesson: Lesson, in directory: URL) throws {
-        let taught = adding(lesson, to: try entries(in: directory))
+        try write(adding(lesson, to: try entries(in: directory)), in: directory)
+    }
+
+    private static func write(_ taught: [DictionaryEntry], in directory: URL) throws {
         let manager = FileManager.default
         if !manager.fileExists(atPath: directory.path) {
             try manager.createDirectory(
@@ -172,14 +175,96 @@ public enum TaughtTerms {
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
+    // MARK: - Taking a lesson back
+
+    /// One thing the taught file says, as the person who taught it would say it: this was
+    /// written, and that was meant.
+    ///
+    /// For a list a person reads and takes things out of. A phone has no file to open,
+    /// and a wrong lesson changes every sentence after it.
+    public struct Kept: Sendable, Hashable, Identifiable {
+        /// What was written and should not have been. Nil for a term kept for how it is
+        /// spelled and nothing else: no other word turns into it.
+        public let heard: String?
+        /// What is written instead.
+        public let meant: String
+
+        public init(heard: String?, meant: String) {
+            self.heard = heard
+            self.meant = meant
+        }
+
+        public var id: String { "\(heard ?? "")\u{0}\(meant)" }
+    }
+
+    /// What the entries say, a line for each word, in the order of the file.
+    public static func kept(in entries: [DictionaryEntry]) -> [Kept] {
+        entries.flatMap { entry in
+            entry.aliases.isEmpty
+                ? [Kept(heard: nil, meant: entry.canonical)]
+                : entry.aliases.map { Kept(heard: $0, meant: entry.canonical) }
+        }
+    }
+
+    /// Takes one lesson out of what has been taught, and nothing else.
+    ///
+    /// Only the word asked for goes: a term taught two words keeps the other. A term left
+    /// with no word is dropped, as `adding` drops one. **That is also the one thing lost
+    /// that was not asked for**: a term taught for its capitals and then for a word is one
+    /// entry with one alias, nothing in the file says the capitals were a lesson of their
+    /// own, and taking the word out takes the entry. Keeping every such entry would leave
+    /// a line behind each time an English term was taken out, which is the common case.
+    public static func removing(
+        _ lesson: Kept, from entries: [DictionaryEntry]
+    ) -> [DictionaryEntry] {
+        var left: [DictionaryEntry] = []
+        for var entry in entries {
+            guard entry.canonical == lesson.meant else {
+                left.append(entry)
+                continue
+            }
+            guard let heard = lesson.heard else {
+                // The spelling alone. An entry with a word of its own is not that lesson.
+                if !entry.aliases.isEmpty { left.append(entry) }
+                continue
+            }
+            guard entry.aliases.contains(heard) else {
+                left.append(entry)
+                continue
+            }
+            entry.aliases.removeAll { $0 == heard }
+            if !entry.aliases.isEmpty { left.append(entry) }
+        }
+        return left
+    }
+
+    /// Takes one lesson out of the file.
+    ///
+    /// This is the only thing here that removes from a file of a person's, so it is held
+    /// to what `add` does and no more: the taught file and no other, written whole from
+    /// its entries, so every other lesson's lines are as they were. A lesson that is not
+    /// there writes nothing, and neither does a folder with no taught file in it.
+    ///
+    /// - Returns: whether there was such a lesson.
+    /// - Throws: `WriteError` when the file that is there cannot be read; it is left as
+    ///   it is.
+    @discardableResult
+    public static func remove(_ lesson: Kept, in directory: URL) throws -> Bool {
+        let before = try entries(in: directory)
+        let after = removing(lesson, from: before)
+        guard after != before else { return false }
+        try write(after, in: directory)
+        return true
+    }
+
     /// The file as text, which `DictionaryLoader` reads back as the same entries.
     public static func render(_ entries: [DictionaryEntry]) -> String {
         var lines = [
-            "# Written by SayingType: the words you taught it, in its history window or with",
+            "# Written by SayingType: the words you taught it, in the app or with",
             "# `sayingtype teach`.",
             "# It is read after every other file here, so what it says is what happens.",
             "# You may delete an entry or an alias. Comments are not kept: the app writes",
-            "# the whole file again each time a word is added.",
+            "# the whole file again each time a word is added or taken out.",
             "",
         ]
         lines.append(entries.isEmpty ? "\(quoted(category)): []" : "\(quoted(category)):")
@@ -202,6 +287,16 @@ public enum TaughtTerms {
     }
 }
 
+extension TaughtTerms {
+    /// What trying a lesson on a sentence found, before anything is kept.
+    public enum Trial: Sendable, Equatable {
+        case refused(Refusal)
+        /// The lesson as it would be kept, and the sentence as it would then be written
+        /// when that is not how it is written now.
+        case ready(Lesson, sentence: String?)
+    }
+}
+
 extension Pipeline {
     /// This pipeline with one more thing taught, for showing what a lesson would do to a
     /// sentence before the lesson is kept.
@@ -212,5 +307,24 @@ extension Pipeline {
             mode: mode, normalizer: normalizer,
             resolver: DictionaryResolver(dictionary: dictionary, phonetics: resolver.phonetics),
             ruleEngine: ruleEngine, problems: problems)
+    }
+
+    /// Says what teaching a word would do to a sentence, without teaching it.
+    ///
+    /// The sentence is run again from what the engine wrote, once as things are and once
+    /// with the lesson, and the two are compared. Comparing with what was written at the
+    /// time would also show every word taught since.
+    ///
+    /// - Parameter recognised: what the engine wrote for the sentence.
+    public func trial(heard: String, meant: String, on recognised: String) -> TaughtTerms.Trial {
+        switch TaughtTerms.lesson(heard: heard, meant: meant, knowing: resolver.dictionary) {
+        case .failure(let refusal):
+            return .refused(refusal)
+        case .success(let lesson):
+            guard let now = try? run(recognised).rendered,
+                let then = try? taught(lesson).run(recognised).rendered
+            else { return .ready(lesson, sentence: nil) }
+            return .ready(lesson, sentence: then == now ? nil : then)
+        }
     }
 }

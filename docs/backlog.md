@@ -700,15 +700,26 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   shared container on the one phone they ran on**, until that file is removed or the
   app is deleted from it.
 - [ ] **P5. Settings**: the profile, the limit, the two rules that wait to be asked for.
-- [ ] **P6. One's own dictionary and rules on the phone.** The pipeline already reads the
-  folders; nothing puts a file in them. **A dictionary there would reach recognition as
-  well as correction**: the app already hands the dictionary's terms to the built-in
-  recogniser (`DictationModel` makes the context from the pipeline's dictionary, and
-  `AppleSpeechEngine` sets them as `contextualStrings`). What that is worth is not
-  known: on the Mac's 25 recordings thirty terms changed nothing, 22.1% and 21.5% with
-  them and without (section 43). The correction is the part that is sure. Both sessions
-  would do this before P7, because a name that is misheard is the dictionary's work with
-  any engine; the reviewing session is putting that to the user, who has not answered.
+- [ ] **P6. One's own dictionary and rules on the phone.** The user's word on 2026-12-27
+  was 「先做字典，再往手機上試 Whisper」, and then, of three ways for the files to get there,
+  「好，照這個順序做，手機接上了」: copied over the cable, taught in the app, imported from the Files
+  app. Section 59. **The first is done**: the Mac's three dictionary files and two rule
+  files are in the app's container on the phone, read back identical; whether the app
+  read them the user has not said. **The second is built and not on the phone**: 教它一個詞
+  from a sentence, with the wrong word selected in it, 教過的詞 to take one back, the files
+  read again before every sentence, and 測試資訊 saying how much is in force. It ran in a
+  simulator, from launch arguments, and nobody has pressed any of it. Before it goes on
+  the phone the files are to be copied once more, so that the Mac's taught words and the
+  phone's are kept in two files (section 59); that layout was shown on the Mac, on the
+  user's own files, to give the same dictionary, and the copy itself is not made. **The
+  third, the import, is not begun.** Not in any of it: rules written on the phone,
+  changing how a term itself is written, lessons going back to the Mac. The dictionary
+  stays in the phone's backups, by the user's word. **A dictionary there reaches
+  recognition as well as correction**: the app hands the dictionary's terms to the
+  built-in recogniser (`DictationModel` makes the context from the pipeline's
+  dictionary, and `AppleSpeechEngine` sets them as `contextualStrings`). What that is
+  worth is not known: on the Mac's 25 recordings thirty terms changed nothing, 22.1% and
+  21.5% with them and without (section 43). The correction is the part that is sure.
 - [ ] **P7. A better engine on the phone: which, if any.** The user's word on 2026-12-26
   was 「先量引擎」, after some words were misheard. It was read and measured on the Mac
   that night, section 57, and nothing was done on a phone. **Qwen3-ASR as the Mac runs

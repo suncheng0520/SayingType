@@ -5398,7 +5398,8 @@ word.** It is written down so that what is asked is this and nothing wider.
 a hundred, for an engine that is slower and that loses words across a pause (backlog
 18e). A name that is misheard is the dictionary's work with any engine, and the phone
 has no dictionary of the person's own yet (backlog P6). That is what the reviewing
-session is putting to the user, who has not answered.
+session is putting to the user, who has not answered. (They answered the next day, the
+dictionary first: section 59.)
 
 ### What is not known
 
@@ -5423,3 +5424,245 @@ session is putting to the user, who has not answered.
 
 The copy with the two trial switches is in this session's scratch folder and nowhere
 else, and goes when that is cleared.
+
+## 59. One's own dictionary on the phone: carried over the cable, and taught
+
+Numbered past 58, which `main` holds: the mend of the fault in the dictionary that this
+work found, described at the end of this section.
+
+2026-12-27. After section 57 the user was asked which came first, their own dictionary
+on the phone or the Whisper trial, and said 「先做字典，再往手機上試 Whisper」. Asked how the
+dictionary should reach the phone, copied over the cable, taught in the app or imported
+from the Files app, with that order recommended, they said 「好，照這個順序做，手機接上了」. Shown the
+design for teaching, and asked whether the dictionary should stay in the phone's
+backups, they said 「可以動工，字典留在備份裡」. This section is the first two of the three ways.
+**The copy was made on the phone. What was built for teaching has run in a simulator and
+nowhere else, and nobody has pressed any of it.**
+
+### The copy
+
+Made by the reviewing session, and these are its facts as it gave them. `devicectl
+device copy to --domain-type appDataContainer`, each of the Mac's two folders whole, to
+`Library/Application Support/SayingType/dictionary` and `.../rules` in the app's own
+container: three dictionary files and two rule files, as they are, the Mac's
+`added-in-app.yaml` under its own name. The container had no `Library/Application
+Support` at all before, and `devicectl` made the folders on the way. Both copies ended
+with 0. Read back with `copy from` and compared with `cmp`: 3 of 3 and 2 of 2 identical,
+and nothing else there. Before the copy, this branch's own `sayingtype correct` on the
+Mac, which reads the same five files, left none out. The scripts printed counts and exit
+codes, and the copies read back and every listing that named a file or the phone were
+deleted. **Programs of both sessions read the files, and no word of what is in them
+reached either session or any file that was kept; counts did.** The reviewing session's
+counted their bytes and lines and compared them, and the builder's, later, loaded them
+through the core and printed how many files and entries there were.
+
+**The app's own container is the place, and not the folder it shares with the
+keyboard.** Only `iOS/App/DictationModel.swift` uses `Pipeline` and `UserLocations`; the
+keyboard holds no dictionary.
+
+**Whether the app on the phone read them is not known.** The build that is on the phone,
+section 56's, reads the two folders once, when it starts, and with its window up it can
+stay in memory for hours; so the user was asked to swipe it away, open it and dictate.
+They had not said how that went when this was written.
+
+### What was built
+
+In the worktree, on 2026-12-27, and not on the phone.
+
+- **The files are looked at before every sentence, and when the app comes back to the
+  screen**, and read again when they differ: `PersonalFilesStamp`, which is the core's
+  and is what the Mac's controller asks, the names, sizes and dates of what the loaders
+  would read. So a file put there over the cable is in force in the next sentence with
+  no swiping away, and so is a word just taught. The stamp is kept whatever comes of the
+  reading, so a fault is not met again before every sentence.
+- **測試資訊 says how much is in force**: how many terms and rules, how many of the person's
+  own files were read and how many were left out. That is how to see, by looking,
+  whether files put there were read. The log has the same four numbers and no file's
+  name: on a phone a name is the person's own word for what is in the file.
+- **教它一個詞**, beside 複製 on the newest sentence, and from a long press on an earlier one,
+  where a tap still copies. It opens a form with the sentence and the Mac's two fields,
+  它寫成 and 應該是. **The wrong word is selected in the sentence with the system's handles
+  and the first field fills itself**; the right one is typed. The sentence is a text
+  view that cannot be edited, because SwiftUI's own text can be copied whole on a phone
+  and not selected in part. An empty selection is not reported: the selection goes when
+  another field takes the keyboard, and that is not the person taking back what they
+  chose.
+- **What it says before anything is kept** is the core's to decide and the same code as
+  the Mac: `TaughtTerms.lesson` for what may be taught, and the sentence run again from
+  what the engine wrote, once as things are and once with the lesson. That second part
+  was private to the Mac's controller and is now `Pipeline.trial`, in the core, with
+  tests; the Mac's controller was left as it is on this branch. The refusals have words
+  of their own on a phone, because the Mac's send a person to a rule file and to the
+  dictionary file, and a phone has neither to open.
+- **A word still being chosen is not kept**, which the review asked for. A Zhuyin
+  keyboard writes the sounds being typed into the field, as text, until a character is
+  chosen for them; the form tries its fields at every change; and 加入字典 was alive at that
+  moment, so a press would have kept a lesson whose right side was sound symbols,
+  changing every sentence after it. While either field holds a Bopomofo letter or one of
+  its tone marks there is no lesson, the button is off, and the line under the fields
+  says 欄位裡還有注音符號，字選好之後才能加入。 The check is a value in the phone's library (`HalfTyped`),
+  with tests, and is the form's and not the core's: `TaughtTerms.lesson` is as it was.
+  The press also tries the fields again as they are at that moment, so nothing is kept
+  that was not just looked at. **What it costs**: a word that is itself written with
+  these letters cannot be taught on the phone.
+- **加入字典** writes one line with `TaughtTerms.add`, the Mac's code, to
+  `added-in-app.yaml` in the person's dictionary folder, which is the only file of
+  theirs the app writes. The card then says 已加入字典 and shows the sentence as it is
+  written now, with a button to copy that. What was already typed into another app is
+  not touched, and cannot be.
+- **教過的詞**, from the toolbar: what the taught file says, a word to a line, and a swipe
+  that takes one out. A phone has no file to open and a wrong lesson changes every
+  sentence after it, so teaching was not built without this.
+- **Taking a lesson out is the first thing here that removes from a file of a
+  person's**, and it is held to what adding does and no more (`TaughtTerms.remove`): the
+  taught file and no other, only the word asked for, the file written whole from its
+  entries as adding writes it, so that every other lesson's lines are byte for byte as
+  they were. A lesson that is not there writes nothing; a taught file that cannot be
+  read is left as it is. **One thing is lost that was not asked for**: a term taught for
+  its capitals and then for a word is one entry with one alias, nothing in the file says
+  the capitals were a lesson of their own, and taking the word out takes the entry, as
+  `adding` already does when a word is taught again as something else. Keeping every
+  such entry would leave a line behind each time an English term was taken out.
+- The taught file's first lines, which are comments, now say the words were taught "in
+  the app" where they said "in its history window", and that the file is written again
+  when a word is taken out. A Mac's file gets the new lines the next time a word is
+  taught there.
+
+No permission is asked, nothing is registered with Apple, there is no network code, the
+project file is not touched and neither is the keyboard.
+
+**The dictionary stays in the phone's backups, by the user's word, and no mark is set on
+the folder.** The mark that asks otherwise, `isExcludedFromBackup`, could not have
+promised it: Apple's page "Optimizing your app's data for iCloud Backup", fetched twice
+on 2026-12-27, says it "exists only to provide guidance to the system about which files
+and directories it can exclude; it’s not a mechanism to guarantee those items never
+appear in a backup or on a restored device." The same page says only that `/tmp` and
+`/Library/Caches` are left out by default. Whether this phone backs up at all was not
+looked at.
+
+### Lessons carried from the Mac, and the phone's own
+
+`added-in-app.yaml` is the file teaching writes, on either machine. The Mac's file of
+that name is on the phone now, and a phone that teaches would write into it, and the
+next copy from the Mac would write over what the phone was taught.
+
+**The layout proposed, and not yet on the phone**: the phone's `added-in-app.yaml` holds
+only what the phone was taught, and the Mac's taught file goes over as a file in
+`projects/` whose name sorts last there. `DictionaryLoader.files(in:)` reads
+`global.yaml`, the other top files by name, `projects/` by name, then the taught file;
+and an entry with `extends: true` only extends a term listed before it
+(`TermDictionary.merge`). So last in `projects/` is the one place where the Mac's
+lessons are read after every other file of the Mac's, as they are on the Mac, and before
+the phone's, which then have the last word. `CarriedLessonsTests` holds this with
+invented terms: the two layouts give the same entries in the same order; a name that
+sorts too early gives a different dictionary; a word taught on the phone overrules a
+carried lesson, and taking it back gives the carried lesson again with the carried file
+untouched.
+
+**That test would have passed on two empty folders.** Its first form took a temporary
+folder's address from an object nothing held, the folder was gone before it was read,
+and both sides were empty and equal. It counts the entries now.
+
+It needs one copy made with care, before a build that teaches goes on the phone: the
+Mac's file of that name has to leave the phone, or the phone's list would open with
+every lesson of the Mac's in it and taking one out there would do nothing, the carried
+file still saying it. `devicectl device copy to --help` has `--remove-existing-content`,
+"Whether to remove files from the destination directory on the device. Only used when
+transferring directories. (default: false)". **Read in the help and not tried.** So the
+once-only copy sets it, from a staging folder with the Mac's files, the Mac's taught
+file under its `projects/` name and no `added-in-app.yaml`; every later copy leaves it
+at its default and so cannot touch the phone's lessons. The limit of that: a file
+deleted on the Mac stays on the phone until a copy with removal, which would have to
+fetch the phone's lessons first and put them back.
+
+**Shown on the Mac first, as the reviewing session asked, on the user's own files and
+printing nothing of them.** A small program outside the repository links the core, loads
+the Mac's own layout and the staged one with `DictionaryLoader.loadPersonal`, and prints
+counts and yes or no. On 2026-12-27: three files in each, none left out, the same
+entries in the same order, several hundred of them, and the same again with the shipped
+dictionary under them; the staged copy was then deleted. On an invented pair staged
+wrongly on purpose it said they differ. The user's folder has nothing in `projects/`
+today, so the carried file is last there with nothing to sort against. It is to be run
+again on the day of the copy: a word taught on the Mac meanwhile changes the files.
+
+### What was run
+
+- `./Scripts/test.sh`: every suite passes: the core's 421 tests in 49 suites, of which
+  20 tests in three suites are new, and the phone library's 100 in 10, of which four in
+  one are new. `./Scripts/lint.sh` finds nothing.
+- **A simulator build signed by nobody, under the placeholder, has neither private value
+  in it and runs.** `CODE_SIGNING_ALLOWED=NO APP_IDENTIFIER=dev.sayingtype.SayingType
+  DEVELOPMENT_TEAM=` on `xcodebuild`'s command line, Debug, for a simulated iPhone 18
+  Pro Max on iOS 27.3: no file anywhere in its derived data names the team or the
+  identifier, where the simulator build of 2026-12-26 named the team 64 times
+  (`iOS/README.md`). It installed and launched. It has no entitlements, so no folder
+  shared with the keyboard, which 測試資訊 says.
+- Thirteen photographs from that simulator, by launch arguments (`App/Demo.swift`),
+  since nothing presses the glass of a simulator. The main screen with the two buttons.
+  The form empty; with a lesson, saying 字典裡這個詞寫作「《奧德賽》」，會照這個寫 and 這一句會變成 with the
+  sentence; with one character, refused. **The form with three characters selected in
+  the sentence by `-SayingTypeDemoSelect`, the handles on them and 它寫成 filled with those
+  three**, which is the selection reaching its field, by the same call a finger's
+  selection ends in. The lesson kept: 已加入字典, the sentence as written now, the button to
+  copy it. The list with that lesson, and empty after it was taken back, with the file
+  then reading `"taught": []`. A launch after the lesson, where the same sentence is
+  written with it. And the test facts three times: as launched; after a dictionary file
+  was put in the simulator's folder while the app ran and the app was left and returned
+  to, one more term and one more file; after a file that cannot be read was put there,
+  the warning with its name on the screen and 1 個讀不進來. **Three more from a build made
+  after the guard was added**: sound symbols in the second field, and in the first, each
+  with the line that says so and the button off; and whole words in both, with the
+  lesson and the button on as before.
+- The simulator's log for those: `a personal file changed; reading them again`, `the
+  pipeline has 51 terms and 13 rules; 2 personal files read, 1 left out`, `a word was
+  taught`, `a taught word was taken back: yes`. No word and no file's name.
+- The taught file the simulator wrote is readable by its owner alone, and is what the
+  core's tests say it should be.
+- An unsigned Release build for a phone compiles, 4,548 files with neither private
+  value, and was deleted.
+
+The words in every photograph and test are invented. The simulator used had not been
+used before, and when the photographs were done the build was taken off it, it was shut
+down and the build was deleted.
+
+### Found on the way: a sound-alike match on the wrong characters
+
+A demo sentence came out wrong, and it was the core and not the phone: on `main` since
+the first commit, `鼠疫去奧德薩看了兩次` is written 《鼠疫《奧德賽》德薩看了兩次. `DictionaryResolver.resolve`
+applies the exact matches and then the sound-alike ones, whose places were found in the
+text as it was before the exact pass; each exact term before one that changed length
+moves the edit by that much. Reported to the reviewing session, which reproduced it and
+mended it on `main`, where it is section 58. It is not in this branch's change, and the
+photographs use a sentence that does not meet it.
+
+### What nobody has done
+
+- **Anything with a finger.** The selection by hand, the long press, the swipe, the two
+  fields with a Chinese keyboard, and whether the line under the fields can be seen with
+  the keyboard up. **That a Zhuyin keyboard's half-typed sounds reach the field as
+  Bopomofo letters is what the guard is built on, and nobody has typed to see it**: no
+  keyboard has been used on this form.
+- **Anything on a phone.** The build is in the worktree.
+- The files read again before a sentence said through the keyboard's key, with the app
+  behind its window. The reading is the same call; that a file can be read there was not
+  tried.
+- How long keeping a lesson takes on a phone with a dictionary of several hundred terms.
+  The pipeline is built again at the press. On the Mac that takes 56 ms with them,
+  optimised.
+- **A keyboard that composes in Latin letters, or in the parts of characters.** Pinyin's
+  half-typed letters cannot be told from an English term, nor Cangjie's from a word, so
+  the guard does nothing for them: a press of 加入字典 before the word is chosen keeps what
+  is in the field, and the list is where it is taken back. Asking the field itself
+  whether it holds text not yet chosen would cover every keyboard; SwiftUI's field does
+  not say, and a field of UIKit's in its place was not built.
+- **What each change of a field costs on a phone.** The sentence is run twice and a
+  resolver is built with the lesson in it, at every change of either field, on the main
+  thread. On the Mac (M4 Pro), the core optimised, at the middle of 200 tries: with a
+  dictionary of several hundred terms under it, 13 ms for a sentence of 18 characters
+  and 66 ms for one of 124; with the shipped dictionary alone, 7 ms and 57 ms. It grows
+  with the sentence far more than with the dictionary. **Not timed on a phone, where a
+  long dictation may make typing in the form slow**; trying a moment after the last
+  change, and not at every one, would mend that and is not built. While a field holds
+  sound symbols nothing is tried.
+- The once-only copy, and what `copy to` does with removal set.
+- The user's report of the first copy.

@@ -404,3 +404,381 @@ struct TaughtInThePipelineTests {
         #expect(try folder.pipeline().run("我读伊里亚德的时候").rendered == "我讀伊利亞德的時候")
     }
 }
+
+@Suite("Taking a lesson back")
+struct TakingBackTests {
+
+    private func taught(_ lessons: [(String, String)]) throws -> [DictionaryEntry] {
+        var entries: [DictionaryEntry] = []
+        for (heard, meant) in lessons {
+            entries = TaughtTerms.adding(try teach(heard, meant), to: entries)
+        }
+        return entries
+    }
+
+    private typealias Kept = TaughtTerms.Kept
+
+    @Test("what is kept is listed a word to a line, in the order of the file")
+    func listed() throws {
+        let entries = try taught([
+            ("伊里亞德", "伊利亞德"), ("iphone", "iPhone"), ("奧德薩", "敖德薩"),
+            ("一利亞德", "伊利亞德"),
+        ])
+        #expect(
+            TaughtTerms.kept(in: entries) == [
+                Kept(heard: "伊里亞德", meant: "伊利亞德"),
+                Kept(heard: "一利亞德", meant: "伊利亞德"),
+                Kept(heard: nil, meant: "iPhone"),
+                Kept(heard: "奧德薩", meant: "敖德薩"),
+            ])
+        #expect(TaughtTerms.kept(in: []).isEmpty)
+    }
+
+    @Test("only the word asked for goes: the term keeps its other word")
+    func oneOfTwo() throws {
+        let entries = try taught([("伊里亞德", "伊利亞德"), ("一利亞德", "伊利亞德")])
+        let left = TaughtTerms.removing(Kept(heard: "伊里亞德", meant: "伊利亞德"), from: entries)
+        #expect(left.map(\.canonical) == ["伊利亞德"])
+        #expect(left.first?.aliases == ["一利亞德"])
+        #expect(left.first?.extends == true)
+    }
+
+    @Test("a term left with no word is dropped, and the others stay as they were")
+    func lastWord() throws {
+        let entries = try taught([
+            ("伊里亞德", "伊利亞德"), ("奧德薩", "敖德薩"), ("愛鳳", "iPhone"),
+        ])
+        let left = TaughtTerms.removing(Kept(heard: "奧德薩", meant: "敖德薩"), from: entries)
+        #expect(left == [entries[0], entries[2]])
+    }
+
+    @Test("a term kept for its spelling alone is taken out by that line")
+    func spellingAlone() throws {
+        let entries = try taught([("iphone", "iPhone"), ("伊里亞德", "伊利亞德")])
+        let left = TaughtTerms.removing(Kept(heard: nil, meant: "iPhone"), from: entries)
+        #expect(left.map(\.canonical) == ["伊利亞德"])
+        // A term with a word of its own is not a spelling lesson, and that line does
+        // not take it out.
+        let same = TaughtTerms.removing(Kept(heard: nil, meant: "伊利亞德"), from: entries)
+        #expect(same == entries)
+    }
+
+    @Test(
+        "what is not there takes nothing out",
+        arguments: [
+            Kept(heard: "伊里亞得", meant: "伊利亞德"),
+            Kept(heard: "伊里亞德", meant: "伊利亞得"),
+            Kept(heard: "奧德薩", meant: "伊利亞德"),
+            Kept(heard: "IPHONE", meant: "iPhone"),
+        ])
+    func notThere(lesson: TaughtTerms.Kept) throws {
+        let entries = try taught([
+            ("伊里亞德", "伊利亞德"), ("奧德薩", "敖德薩"), ("愛鳳", "iPhone"),
+        ])
+        #expect(TaughtTerms.removing(lesson, from: entries) == entries)
+    }
+
+    @Test("in the file, every other lesson's lines are as they were, byte for byte")
+    func restOfTheFile() throws {
+        let folder = try DictionaryFolder()
+        for (heard, meant) in [
+            ("伊里亞德", "伊利亞德"), ("奧德薩", "敖德薩"), ("say \"hi\"", "Say \\ Hi"),
+            ("一利亞德", "伊利亞德"),
+        ] {
+            try TaughtTerms.add(try teach(heard, meant), in: folder.url)
+        }
+        let before = try folder.taughtFile
+        #expect(try TaughtTerms.remove(Kept(heard: "奧德薩", meant: "敖德薩"), in: folder.url))
+        let after = try folder.taughtFile
+
+        // The term's three lines are gone and nothing else has changed.
+        var lines = before.components(separatedBy: "\n")
+        let start = try #require(lines.firstIndex(of: "  - canonical: \"敖德薩\""))
+        lines.removeSubrange(start..<start + 3)
+        #expect(after == lines.joined(separator: "\n"))
+
+        // One word of two: one line differs, and only by that word.
+        #expect(try TaughtTerms.remove(Kept(heard: "伊里亞德", meant: "伊利亞德"), in: folder.url))
+        let last = try folder.taughtFile
+        let changed = zip(after.components(separatedBy: "\n"), last.components(separatedBy: "\n"))
+            .filter { $0 != $1 }
+        #expect(changed.count == 1)
+        #expect(changed.first?.0 == "    aliases: [\"伊里亞德\", \"一利亞德\"]")
+        #expect(changed.first?.1 == "    aliases: [\"一利亞德\"]")
+    }
+
+    @Test("the file stays the owner's alone, and the last lesson out leaves a file that loads")
+    func emptied() throws {
+        let folder = try DictionaryFolder()
+        try TaughtTerms.add(try teach("伊里亞德", "伊利亞德"), in: folder.url)
+        #expect(try TaughtTerms.remove(Kept(heard: "伊里亞德", meant: "伊利亞德"), in: folder.url))
+        #expect(try TaughtTerms.entries(in: folder.url).isEmpty)
+        let file = try FileManager.default.attributesOfItem(
+            atPath: TaughtTerms.file(in: folder.url).path)
+        #expect((file[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        #expect(try folder.pipeline().problems.isEmpty)
+    }
+
+    @Test("a lesson that is not there writes nothing")
+    func nothingWritten() throws {
+        let folder = try DictionaryFolder()
+        try TaughtTerms.add(try teach("伊里亞德", "伊利亞德"), in: folder.url)
+        let file = TaughtTerms.file(in: folder.url)
+        let text = try folder.taughtFile
+        let date = try FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate]
+        #expect(try !TaughtTerms.remove(Kept(heard: "奧德薩", meant: "敖德薩"), in: folder.url))
+        #expect(try folder.taughtFile == text)
+        #expect(
+            try FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate]
+                as? Date == date as? Date)
+    }
+
+    @Test("with no taught file there is nothing to take out, and none is made")
+    func noFile() throws {
+        let folder = try DictionaryFolder()
+        let inner = folder.url.appendingPathComponent("dictionary", isDirectory: true)
+        #expect(try !TaughtTerms.remove(Kept(heard: "伊里亞德", meant: "伊利亞德"), in: inner))
+        #expect(!FileManager.default.fileExists(atPath: inner.path))
+        #expect(try !TaughtTerms.remove(Kept(heard: "伊里亞德", meant: "伊利亞德"), in: folder.url))
+        #expect(!FileManager.default.fileExists(atPath: TaughtTerms.file(in: folder.url).path))
+    }
+
+    @Test("a file that cannot be read is left exactly as it is")
+    func unreadableIsNotOverwritten() throws {
+        let broken = "taught:\n  - canonical: [not, a, word\n"
+        let folder = try DictionaryFolder([TaughtTerms.fileName: broken])
+        #expect(throws: TaughtTerms.WriteError.self) {
+            try TaughtTerms.remove(Kept(heard: "伊里亞德", meant: "伊利亞德"), in: folder.url)
+        }
+        #expect(try folder.taughtFile == broken)
+    }
+
+    @Test("a person's own file is never touched, though it says the same thing")
+    func handKeptFileIsUntouched() throws {
+        let mine = """
+            # 我自己的詞，這行註解要留著
+            people:
+              - canonical: "加繆"
+                aliases: ["卡謬", "嘉繆"]
+            """
+        let project = """
+            taught:
+              - canonical: "加繆"
+                aliases: ["嘉繆"]
+                extends: true
+            """
+        let folder = try DictionaryFolder([
+            "my-terms.yaml": mine, "projects/carried.yaml": project,
+        ])
+        try TaughtTerms.add(try teach("佳繆", "加繆"), in: folder.url)
+        try TaughtTerms.add(try teach("嘉繆", "加繆"), in: folder.url)
+        let files = ["my-terms.yaml", "projects/carried.yaml"].map {
+            folder.url.appendingPathComponent($0)
+        }
+        let dates = try files.map {
+            try FileManager.default.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date
+        }
+
+        #expect(try TaughtTerms.remove(Kept(heard: "嘉繆", meant: "加繆"), in: folder.url))
+
+        #expect(try String(contentsOf: files[0], encoding: .utf8) == mine)
+        #expect(try String(contentsOf: files[1], encoding: .utf8) == project)
+        let after = try files.map {
+            try FileManager.default.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date
+        }
+        #expect(after == dates)
+        #expect(try TaughtTerms.entries(in: folder.url).map(\.aliases) == [["佳繆"]])
+        // What the person's own files say about the word is still what happens.
+        #expect(try folder.pipeline().run("嘉繆寫的").rendered == "加繆寫的")
+    }
+
+    @Test("the next sentence no longer changes that word, and still changes the other")
+    func inTheNextSentence() throws {
+        let folder = try DictionaryFolder()
+        try TaughtTerms.add(try teach("伊里亞德", "伊利亞德"), in: folder.url)
+        try TaughtTerms.add(try teach("奧德薩", "敖德薩"), in: folder.url)
+        #expect(try folder.pipeline().run("伊里亞德和奧德薩").rendered == "伊利亞德和敖德薩")
+        try TaughtTerms.remove(Kept(heard: "伊里亞德", meant: "伊利亞德"), in: folder.url)
+        #expect(try folder.pipeline().run("伊里亞德和奧德薩").rendered == "伊里亞德和敖德薩")
+    }
+}
+
+@Suite("Trying a lesson on a sentence")
+struct TrialTests {
+
+    @Test("it says how the sentence would then be written, and takes the dictionary's spelling")
+    func ready() throws {
+        let pipeline = try DictionaryFolder().pipeline()
+        let trial = pipeline.trial(heard: "歐迪西", meant: "奧德賽", on: "我讀歐迪西跟鼠疫")
+        guard case .ready(let lesson, let sentence) = trial else {
+            Issue.record("not ready: \(trial)")
+            return
+        }
+        #expect(lesson.heard == "歐迪西")
+        #expect(lesson.meant == "《奧德賽》")
+        #expect(sentence == "我讀《奧德賽》和《鼠疫》")
+    }
+
+    @Test("a sentence without the word would not change, and the lesson can still be kept")
+    func notInThisSentence() throws {
+        let pipeline = try DictionaryFolder().pipeline()
+        let trial = pipeline.trial(heard: "歐迪西", meant: "奧德賽", on: "我讀鼠疫")
+        #expect(trial == .ready(try teach("歐迪西", "《奧德賽》"), sentence: nil))
+    }
+
+    @Test("what may not be taught is refused with its reason")
+    func refused() throws {
+        let pipeline = try DictionaryFolder().pipeline()
+        #expect(pipeline.trial(heard: "德", meant: "得", on: "奧德賽") == .refused(.tooShort))
+        #expect(
+            pipeline.trial(heard: "奧德塞", meant: "奧德賽", on: "奧德塞")
+                == .refused(.alreadyKnown("《奧德賽》")))
+        #expect(pipeline.trial(heard: " ", meant: "奧德賽", on: "奧德賽") == .refused(.nothingHeard))
+    }
+
+    @Test("trying teaches nothing, and says what keeping then does")
+    func matchesTheRealThing() throws {
+        let folder = try DictionaryFolder()
+        let before = try folder.pipeline()
+        let trial = before.trial(heard: "歐迪西", meant: "奧德賽", on: "我讀歐迪西跟鼠疫")
+        guard case .ready(let lesson, let sentence) = trial else {
+            Issue.record("not ready: \(trial)")
+            return
+        }
+        #expect(try before.run("我讀歐迪西跟鼠疫").rendered == "我讀歐迪西跟《鼠疫》")
+        #expect(!FileManager.default.fileExists(atPath: TaughtTerms.file(in: folder.url).path))
+        try TaughtTerms.add(lesson, in: folder.url)
+        #expect(try folder.pipeline().run("我讀歐迪西跟鼠疫").rendered == sentence)
+    }
+}
+
+/// One machine's lessons carried to another, which teaches words of its own.
+///
+/// The taught file of the machine they came from goes into `projects/` under a name
+/// that sorts last there, and the taught file of the machine they are carried to holds
+/// only what that machine was taught. Then carrying them again never writes over what
+/// was taught here.
+@Suite("Lessons carried from another machine")
+struct CarriedLessonsTests {
+
+    private static let terms = """
+        books:
+          - canonical: "《伊利亞德》"
+            aliases: ["伊利亞德"]
+            notFollowedBy: ["號"]
+        """
+    private static let zebra = """
+        places:
+          - canonical: "敖德薩"
+            aliases: ["奧德薩"]
+        """
+    private static let novel = """
+        people:
+          - canonical: "加繆"
+            aliases: ["卡謬"]
+        places:
+          - canonical: "奧德城"
+            aliases: ["奧德薩"]
+        """
+    /// What the first machine was taught: a word for a term of a top file, one for a
+    /// term of a project's, one for a term nobody declared, and a word a project had
+    /// claimed, taught as something else.
+    private static let lessons = """
+        taught:
+          - canonical: "《伊利亞德》"
+            aliases: ["伊里亞德"]
+            extends: true
+          - canonical: "加繆"
+            aliases: ["嘉繆"]
+            extends: true
+          - canonical: "三號機"
+            aliases: ["山號機"]
+            extends: true
+          - canonical: "敖德薩"
+            aliases: ["奧德薩"]
+            extends: true
+        """
+
+    /// As the files are on the machine the lessons were taught on.
+    private func asTaught() throws -> DictionaryFolder {
+        try DictionaryFolder([
+            "my-terms.yaml": Self.terms, "zebra.yaml": Self.zebra,
+            "projects/novel.yaml": Self.novel, TaughtTerms.fileName: Self.lessons,
+        ])
+    }
+
+    /// As they are carried: the same files, and the lessons last among the projects.
+    private func carried() throws -> DictionaryFolder {
+        try DictionaryFolder([
+            "my-terms.yaml": Self.terms, "zebra.yaml": Self.zebra,
+            "projects/novel.yaml": Self.novel, "projects/zz-taught-elsewhere.yaml": Self.lessons,
+        ])
+    }
+
+    @Test("a term of a top file is extended from a project file, and again from the taught file")
+    func extendedTwice() throws {
+        let folder = try carried()
+        try TaughtTerms.add(try teach("一利亞德", "《伊利亞德》"), in: folder.url)
+        let dictionary = DictionaryLoader.loadPersonal(in: folder.url).dictionary
+        let term = try #require(dictionary.entry(for: "一利亞德"))
+        #expect(term.canonical == "《伊利亞德》")
+        #expect(term.aliases == ["伊利亞德", "伊里亞德", "一利亞德"])
+        // Still the term its own file declared.
+        #expect(term.category == "books")
+        #expect(term.notFollowedBy == ["號"])
+        #expect(!term.extends)
+    }
+
+    @Test("carried that way, the files give the dictionary they gave where they were taught")
+    func sameDictionary() throws {
+        // Held by name: a folder is gone when nothing holds it.
+        let taught = try asTaught()
+        let carried = try carried()
+        let there = DictionaryLoader.loadPersonal(in: taught.url)
+        let here = DictionaryLoader.loadPersonal(in: carried.url)
+        #expect(there.problems.isEmpty)
+        #expect(here.problems.isEmpty)
+        #expect(here.dictionary.entries == there.dictionary.entries)
+        // Four terms declared and one that only a lesson names. Without this, two
+        // folders that were both read as empty would pass.
+        #expect(here.dictionary.entries.count == 5)
+
+        let sentence = "伊里亞德和嘉繆去奧德薩看山號機"
+        let written = try taught.pipeline().run(sentence).rendered
+        #expect(written == "《伊利亞德》和加繆去敖德薩看三號機")
+        #expect(try carried.pipeline().run(sentence).rendered == written)
+    }
+
+    @Test("a lesson carried under a name that sorts too early is not the same dictionary")
+    func theNameMatters() throws {
+        // Before the project file that claims the same word: the project wins, where
+        // on the machine it was taught on the lesson did.
+        let early = try DictionaryFolder([
+            "my-terms.yaml": Self.terms, "zebra.yaml": Self.zebra,
+            "projects/novel.yaml": Self.novel, "projects/a-taught-elsewhere.yaml": Self.lessons,
+        ])
+        #expect(try asTaught().pipeline().run("去奧德薩").rendered == "去敖德薩")
+        #expect(try early.pipeline().run("去奧德薩").rendered == "去奧德城")
+    }
+
+    @Test("what is taught here has the last word, and taking it back gives the carried lesson")
+    func taughtHere() throws {
+        let folder = try carried()
+        let carriedFile = folder.url.appendingPathComponent("projects/zz-taught-elsewhere.yaml")
+        #expect(try folder.pipeline().run("去奧德薩").rendered == "去敖德薩")
+
+        let dictionary = try folder.pipeline().resolver.dictionary
+        let lesson = try teach("奧德薩", "奧德賽", knowing: dictionary)
+        try TaughtTerms.add(lesson, in: folder.url)
+        #expect(try folder.pipeline().run("去奧德薩").rendered == "去《奧德賽》")
+        // The list of what was taught here has that lesson and none of the carried ones.
+        #expect(
+            TaughtTerms.kept(in: try TaughtTerms.entries(in: folder.url))
+                == [TaughtTerms.Kept(heard: "奧德薩", meant: "《奧德賽》")])
+
+        try TaughtTerms.remove(
+            TaughtTerms.Kept(heard: "奧德薩", meant: "《奧德賽》"), in: folder.url)
+        #expect(try folder.pipeline().run("去奧德薩").rendered == "去敖德薩")
+        #expect(try String(contentsOf: carriedFile, encoding: .utf8) == Self.lessons)
+    }
+}
