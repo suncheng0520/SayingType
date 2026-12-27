@@ -103,11 +103,22 @@ first (平臺, 傢俱), it finds its two-character protective entries across wor
 (影后 in 看完电影后), and it reads a sentence one way (他钟 before 钟爱). So a guard can
 stop its changes as it stops ICU's, a phrase that changes nothing is believed only at
 three characters or more, and where another phrase of the table over the same character
-agrees with ICU, ICU's spelling stands. Every character that comes out is the one given,
-the one ICU offered, or the one the table writes for a phrase it is in. Traditional text
-is never looked up, so an engine that writes Traditional is untouched by all of this.
-When the resource cannot be found the conversion is ICU's alone and the app says so in
-its log; nothing stops (section 33).
+agrees with ICU, ICU's spelling stands. Traditional text is never looked up, so an
+engine that writes Traditional is untouched by all of this. When the resource cannot be
+found the conversion is ICU's alone and the app says so in its log; nothing stops
+(section 33).
+
+**The system's word division settles what the phrases leave open.** Both sources match
+characters and know nothing of words, so ICU finds a watch in 歌手表演 and the table an
+empress in 太后悔. `WordDivision` says where words end, by the Simplified lexicon and a
+clause at a time, and is asked in four places: which of two phrases that disagree was
+there, whether the system's phrase ran over the beginning of a word, whether a short
+phrase that keeps a character is a word, and whether a 里 follows something that has an
+inside. It is never an authority: believing only whole words spoiled more than it
+mended. `TaiwanSpellings` holds what neither source offers, and is meant to stay small:
+fifteen forms (啟 for ICU's 啓), the 裡 of 公司裡, and some fifty words. Every character
+that comes out is the one given, one of the two sources', or one of those, and a test
+holds it (section 67).
 
 **The dictionary runs before the rules** for two independent reasons. It outranks them, so
 running it first means its output is already in place when the rules try to edit, and the

@@ -4347,3 +4347,126 @@ through the command before and after as well, and are right now.
 is written 《奧德賽》 by the shipped entry's own choice to match by sound is a separate
 matter and is as it was. The `ios` branch has the fault until this commit is brought
 over.
+
+## 67. Where a word ends, and the forms Taiwan writes
+
+2026-12-27. Numbered past the sections the `ios` branch holds. The user saw that the
+smaller Qwen3-ASR writes Simplified and asked whether that could be mended, or whether
+Simplified is all it can do.
+
+### Can the model be asked for Traditional
+
+Three invented sentences in a synthetic zh_TW voice, both sizes, four ways:
+
+| | 0.6B | 1.7B |
+|---|---|---|
+| as it is asked now | 0 of 3 | 0 of 3 |
+| told in Chinese to write Taiwan's characters | 1 of 3, a word changed | 0 of 3 |
+| shown a Traditional example | 1 of 3, a word changed | 0 of 3 |
+| the language named as Traditional Chinese | 0 of 3 | 0 of 3 |
+
+So conversion stays this program's work, and the question became how good it is. Section
+33 had left 17 of 231 sentences wrong, with the note that most need to know where a word
+ends.
+
+### A yardstick larger than what can be invented
+
+macOS has its interface in the Chinese of Taiwan: 122,945 different strings of six
+characters or more, 2.27 million characters. They were read on this Mac, kept outside
+the repository, folded into Simplified by ICU, converted back and compared. It is not
+how people talk, so beside it stand 252 invented sentences of the kind that are said, 227
+short ones about food, hair, dates and the like, and the 878 Chinese strings of this
+program's own two apps.
+
+| wrong | before | now |
+|---|---|---|
+| macOS, strings | 7,653 | 2,379 |
+| sentences said, of 252 | 58 | 11 |
+| short ones, of 227 | 12 | 7 |
+| this program's own strings, of 878 | 66 | 27 |
+| the 714 words of section 33, alone | 55 | 46 |
+| the 212 sentences of section 33 | 0 | 0 |
+
+In the macOS text 5,810 characters came right that were wrong, and 131 the other way:
+108 are 回覆 where Apple means 回復, 7 are 儘快 for 盡快, and of the rest six or so are
+plainly wrong. What is left there is mostly Apple's own choices, some of which this
+program refuses on purpose: 佈, 瞭解, 計畫, 回復. Of the eleven sentences, eight have a
+spelling that is also written in Taiwan (計劃, 儘量, 發黴, 佔, 一夥, 酸, 個中).
+
+### What was wrong
+
+**The system writes 啓, and Taiwan writes 啟.** 5,093 of the 8,296 wrong characters.
+请开启这个功能 has come out 請開啓這個功能 since the first commit, in every sentence with
+开启, 启动 or 启用 in it, and nobody saw it: the two are nearly the same at the size of
+text. The table's list of variants has the pair, and it was used on the table's phrases
+only. `TaiwanSpellings.forms` is applied to what the system offers. All 6,763 characters
+of GB 2312 were looked through for others: the system gives 580 of them a form outside
+the 5,401 Taiwan uses most, and fifteen have a common one (竪, 鈎, 醖, 鰐, 鉢).
+
+**The system finds its phrases where two words meet.** 歌手表演 has a watch in it, 手表,
+and came out 歌手錶演. So did 選手錶現, 請舉手錶決, 對手錶達不滿 and 一隻手錶示拒絕. Where
+a character is not written as it is by itself and a word begins with it, the word is now
+asked about without what stands before it. A list of eight words did as well by every
+count, and would have written 我的手表現在停了, because 錶現 is there too. Only the
+beginning of a word is asked about: at the end of one, 下面条 is as often 下 and 麵條.
+
+**里.** 公司里, 包包里, 函数里. The system knows some forty words with 裡. The table has
+860 phrases in which 里 stays, because the program it was made for writes 裏 for every 里
+not among them, and this one took the list and not the rule it is the exceptions to. But
+names are not all in it, and the first version wrote 伊裡亞德. So 里 is inside when it
+follows a word of two characters or more, or one of a list of things that have an inside
+(書, 車, 杯), and is a distance after a number. In the macOS text 375 came right and two
+names went wrong.
+
+**Two phrases that disagree.** Section 33 let the system stand wherever another phrase of
+the table agreed with it: 历年 kept 农历年 at 農歷年, and 复交 kept 重复交易 at 重復交易.
+Now the one that is made of whole words is believed. And a character the table has not
+spoken for is looked at again, for a whole word the first pass went past: 太后悔 was read
+as 太后 from the left, and 我再回复你 as 再回.
+
+**Words neither has.** 很準, 很睏, 沖一杯咖啡, 繫安全帶, 麵線, 迴轉壽司 and some fifty more,
+in `TaiwanSpellings.words`. Each is believed only where it is made of whole words, so
+很准 is not found in 很准时, and then over everything, guards included.
+
+### The division into words
+
+The system's own (`CFStringTokenizer`), which the core already used for sound-alikes.
+Two things about it are easy to get wrong. **Asked in the person's language it is useless here**:
+`zh_TW` divides by a Traditional lexicon, and 困难, 农历 and 时间 came apart into single
+characters. `zh-Hans` is stated in the code. **And it divides a clause by what came
+before it**: 考卷发下来了 is right by itself and wrong after 问卷发下去了. It is given one
+clause at a time.
+
+It is asked to settle things and is not an authority. Believing only phrases made of whole
+words was tried twice: with the wrong lexicon it mended 48 and spoiled 111, and with the
+right one it mended 18 and spoiled 32. A vote for the longer phrase was tried and
+changed nothing in any of the texts, and was taken out.
+
+A phrase of two characters that only keeps one is now believed when it is one word where
+it stands, which gives 尼采, 斗笠 and 游牧 back. Not when the table has a second
+spelling for it (海里, 天后), and never for 后: 歌后 is a word, and was found in
+听完这首歌后.
+
+### What it costs
+
+A sentence of 36 characters takes 0.15 ms where it took 0.07, and 1,845 characters 9.5 ms
+where they took 3.6. Listing the spellings of 714 dictionary terms takes 112 ms where it
+took 13, once at launch and once whenever a personal file changes. A term with 里 in it
+is listed with 裡 as well, because the sentence decides and the term is asked about alone.
+
+The 25 bench recordings are the same to the sentence, with the old program and the new
+run one after the other: 16.4% recognised, 15.4% corrected, 7 of 25 exact.
+
+### How it is held
+
+Each rule was taken out by itself, in copies, and the tests' sentences run: every one
+costs at least one sentence, after two that cost none were deleted and three were given a
+sentence. 235 of the 252 sentences have joined `everyday-sentences.txt`.
+
+### What is not done
+
+- 下麵 and 下面, 不准 and 不準 where nothing follows, are left as they were.
+- 后里, the place, comes out 後里. A name belongs in the dictionary.
+- 旧历年 came out right and now comes out 舊歷年; 农历年 is the other way round.
+- The phone has none of this until `main` is merged into `ios`.
+- Nobody has dictated with it.

@@ -27,8 +27,8 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-27)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 429 core tests in
-48 suites, 116 platform tests in 9, 94 interface tests in 12, 78 Qwen3-ASR engine tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 442 core tests in
+49 suites, 116 platform tests in 9, 94 interface tests in 12, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Fifteen of the interface tests draw the screens, the menu-bar mark or the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -57,9 +57,9 @@ Built and covered by tests:
   and needs nearly all of them. In Traditional text only characters that exist only in
   Simplified are converted. `ConversionGuards` then stops the changes Taiwan does not
   write (沉 to 沈, 了解 to 瞭解, 公布 to 公佈, 家具 to 傢具, 挽回 to 輓回). **A guard can
-  only stop a change**: every character that comes out is the one given or the one ICU
-  offered. Do not add a guard for two characters that can meet across a word boundary
-  with the other meaning (天后 in 三天后); nothing here knows where words end. On the 25
+  only stop a change**: where one objects, the character given stays. Do not add a guard
+  for two characters that can meet across a word boundary with the other meaning (天后 in
+  三天后): a guard does not know where words end, and `WordDivision` below does. On the 25
   recordings conversion now makes no wrong change with either engine;
   `docs/measurements.md` sections 22 and 31
 - `PhraseTable`, OpenCC's phrases laid over ICU where the text is Simplified
@@ -79,6 +79,26 @@ Built and covered by tests:
   anything new, run it over those. The bundle is found by `PhraseTable.shippedFolder`
   and not by SwiftPM's `Bundle.module`, which stops the program when the bundle is
   missing; without it conversion is ICU's alone and the app's log says so. Section 33
+- `WordDivision` and `TaiwanSpellings`, what conversion lacked (2026-12-27, backlog 27l,
+  after the user asked whether the Simplified could be mended). **The model cannot be
+  asked for Traditional**: told to, shown an example or given the language's name, the
+  0.6B did it for one sentence of three and changed a word, and the 1.7B never. Measured
+  on macOS's own Taiwanese interface text and on 252 sentences of the kind people say, 58
+  of those came back wrong and 11 do, most of them with a spelling that is also Taiwan's.
+  **ICU writes 啓 for 启, and 開啓 and 啓動 had been typed since the first commit**;
+  `TaiwanSpellings.forms` has fifteen such. Neither source knows words, so 歌手表演 was
+  typed 歌手錶演 and 太后悔 kept its 后. The system's word division now settles what the
+  phrases leave open, **and is not an authority**: believing only whole words spoiled
+  more than it mended, twice. **It is asked in `zh-Hans`, stated in the code, and a
+  clause at a time**: in `zh_TW` it cuts Simplified words into single characters, and
+  given a whole text it divides a clause by what came before it. 里 becomes 裡 after a
+  word of two characters or one of `holders`, and not after a number. **Do not put a
+  character names are spelled with in `holders`**, or 伊里亞德 is 伊裡亞德. A word in
+  `TaiwanSpellings.words` is believed over everything, wherever it is made of whole
+  words: before adding one, think of the sentence where those characters mean something
+  else. A dictionary term with 里 in it is listed under both spellings. Still wrong: 下麵
+  and 下面, 不准 where nothing follows, the place 后里. Nobody has dictated with it;
+  `docs/measurements.md` section 67
 - `RuleEngine`, YAML rules with span-aware conditions, profiles default/writing/coding/chat.
   A space goes between Chinese and an English word, in every profile (backlog 27g,
   decided by the user on 2026-12-19: 統一加). A number with no letter in it is left as
@@ -666,7 +686,7 @@ Package.swift                 # name is set explicitly; the directory name has s
 Sources/
   SayingTypeCore/              # pure Swift: no AppKit, AVFoundation or WhisperKit
     Text/                     # AnnotatedText, Layer, Edit, ScriptNormalizer, ConversionGuards,
-                              #   PhraseTable, ChangeSummary
+                              #   PhraseTable, WordDivision, TaiwanSpellings, ChangeSummary
     Resources/opencc/         # OpenCC's two tables and its licence: data, never edited
     Dictionary/               # TermDictionary, DictionaryLoader, DictionaryResolver,
                               #   TaughtTerms

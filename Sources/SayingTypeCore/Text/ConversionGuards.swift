@@ -9,7 +9,8 @@
 /// changed, so that the character the engine wrote stays; it cannot put a third character
 /// in. That keeps this from growing into another converter, and it means the worst a wrong
 /// entry can do is leave a character as it was heard. Where the two sources disagree,
-/// `prefersSystem` can say which of them to believe, and that is all it can say.
+/// `prefersSystem` can say which of them to believe, and that is all it can say. The few
+/// spellings that neither source has are in `TaiwanSpellings`, and should stay few.
 ///
 /// An entry belongs here when the word is already what Taiwan writes and the version
 /// offered is wrong or unusual there: 沈默, 傢具, 像片, 輓回. It does not belong here when
@@ -99,36 +100,41 @@ enum ConversionGuards {
         }
     }
 
-    static let words: [Word] = [
-        Word("傢具", "家具"),  // also 國家具有, which came back as 國傢具有
-        Word("像片", "相片"),  // also 真相片面
-        Word("覈算", "核算"),
-        Word("衚衕", "胡同"),
-        Word("闢邪", "辟邪"),
-        Word("山嶽", "山岳"),
-        Word("酥鬆", "疏鬆"),  // 骨質疏鬆
-        Word("老麼", "老么"),
-        Word("傭金", "佣金"),
-        Word("欄桿", "欄杆"),
-        Word("鬥笠", "斗笠"),
-        Word("煙鬥", "煙斗"),
-        Word("鬥篷", "斗篷"),
-        Word("筋鬥", "筋斗"),
-        // The table's.
-        Word("傢俱", "家具"),
-        Word("剋制", "克制"),
-        // 不准 is forbidden and 不準 is inaccurate, and nothing here can tell which was
-        // meant. Left as it was written, which is what was done before there was a table.
-        Word("不準", "不准"),
-    ]
+    static let words: [Word] =
+        [
+            Word("傢具", "家具"),  // also 國家具有, which came back as 國傢具有
+            Word("像片", "相片"),  // also 真相片面
+            Word("覈算", "核算"),
+            Word("衚衕", "胡同"),
+            Word("闢邪", "辟邪"),
+            Word("山嶽", "山岳"),
+            Word("酥鬆", "疏鬆"),  // 骨質疏鬆
+            Word("老麼", "老么"),
+            Word("傭金", "佣金"),
+            Word("欄桿", "欄杆"),
+            Word("鬥笠", "斗笠"),
+            Word("煙鬥", "煙斗"),
+            Word("鬥篷", "斗篷"),
+            Word("筋鬥", "筋斗"),
+            // 里外 is inside and out, and 三公里外 is three kilometres away.
+            Word("公裡", "公里"), Word("英裡", "英里"),
+            // The table's.
+            Word("傢俱", "家具"),
+            Word("剋制", "克制"),
+            // 不准 is forbidden and 不準 is inaccurate, and nothing here can tell which was
+            // meant. Left as it was written, which is what was done before there was a table.
+            Word("不準", "不准"),
+        ] + "一二三四五六七八九十百千萬幾兩".map { Word("\($0)裡外", "\($0)里外") }
 
     // MARK: - Between the system and the table
 
     /// The system's character, beside the table's, where the system's is what Taiwan
     /// writes. 桿 is here because the table keeps 杆 for every pole and rod there is, and
     /// in Taiwan only a few are: 欄杆 has its own guard above.
+    /// 箇中 is still written of a secret, and was found in 一个中年人.
     static let systemCharacters: [(system: Character, table: Character)] = [
-        ("嘆", "歎"), ("濕", "溼"), ("槍", "鎗"), ("桿", "杆"),
+        ("嘆", "歎"), ("濕", "溼"), ("槍", "鎗"), ("桿", "杆"), ("毀", "燬"), ("弦", "絃"),
+        ("個", "箇"),
     ]
 
     /// How long a phrase that changes nothing has to be before it can keep a character
@@ -140,11 +146,16 @@ enum ConversionGuards {
     /// 在海里游泳, in 本文采用. Each came out with a Simplified character left in it, in
     /// sentences the system alone had right, and 后 for "after" is in every other
     /// sentence anybody says. A phrase of three is seldom an accident.
+    ///
+    /// Nor is one of two that is a word by itself where it was found, which is how 尼采 and
+    /// 斗笠 are kept. Unless the table has another spelling for it: 海里 is a word, and 海裡
+    /// is what people say. And never for 后, which comes after everything: 歌后 is a word,
+    /// and was found in 听完这首歌后.
     static let shortestPhraseThatKeeps = 3
 
     /// Words the system writes as Taiwan does and the table does not.
     static let systemWords: [[Character]] = [
-        "蛋捲", "春捲", "拉鍊", "鐵鍊", "鍊子", "干貝", "采風",
+        "蛋捲", "春捲", "拉鍊", "鐵鍊", "鍊子", "干貝", "采風", "並為",
     ].map(Array.init)
 
     /// Whether the system's spelling stands at `index`, where the table offers `written`.
@@ -157,10 +168,13 @@ enum ConversionGuards {
     static func prefersSystem(
         to written: Character,
         inPhraseOf length: Int, whichOnlyKeeps onlyKeeps: Bool,
-        at index: Int, source: [Character], system: [Character]
+        at index: Int, source: [Character], system: [Character],
+        isCertainlyOneWord: () -> Bool
     ) -> Bool {
         let offered = system[index]
-        if onlyKeeps, length < shortestPhraseThatKeeps { return true }
+        if onlyKeeps, length < shortestPhraseThatKeeps, written == "后" || !isCertainlyOneWord() {
+            return true
+        }
         if written != source[index],
             !ScriptNormalizer.isCommonInTaiwan(written),
             ScriptNormalizer.isCommonInTaiwan(offered)

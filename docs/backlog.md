@@ -522,6 +522,15 @@ everyday words wrong fell from 99 of 714 to 55 and everyday sentences from 39 of
 19, with none made worse. Text that is already Traditional is not looked up at all.
 Section 33.
 
+**27l. Conversion that knows where a word ends** `area:core` **done**
+The user, on hearing that Qwen3-ASR writes Simplified, asked whether it could be mended.
+The model cannot be asked for Traditional, and what converts it was measured on a much
+larger text: 啓 for 啟 in every 開啟 and 啟動, 歌手錶演, 公司里, 農歷年, 很准. Of 252
+sentences of the kind people say, 58 were wrong and 11 are, most of those a spelling that
+is also Taiwan's. The system's word division settles what the phrases leave open, and
+`TaiwanSpellings` holds the little that neither source has. Not yet dictated with.
+Section 67.
+
 **27f. A camel-case term heard as two words** `area:core`
 A dictionary term matches whatever its capitals, and not when its spacing differs. Both
 engines write a camel-case name as two words, and two of the twelve English terms in the
