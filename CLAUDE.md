@@ -27,9 +27,9 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-27)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 421 core tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 424 core tests in
 49 suites, 116 platform tests in 9, 77 interface tests in 10, 78 Qwen3-ASR engine tests in
-7, 13 built-in engine tests in 1 and 100 phone tests in 10 pass: 805 in 86 on the `ios`
+7, 13 built-in engine tests in 1 and 100 phone tests in 10 pass: 808 in 86 on the `ios`
 branch. `main` has gone on since the branch was cut and has what this one lacks (digits
 written as figures, the settings' closed explanations). Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included, and in a worktree that has not
@@ -42,7 +42,17 @@ Built and covered by tests:
 - `AnnotatedText`, segment-based text carrying provenance, with layer authority enforced by
   `replace` throwing rather than by convention
 - `DictionaryResolver`, exact longest-match, idempotent, annotating canonical terms so rules
-  see the same structure however the user phrased something
+  see the same structure however the user phrased something. **Exact terms and
+  sound-alikes are found in the text as given and written as one list, from the end**
+  (2026-12-27, mended on `main` and brought here file for file, `f322ce5` there). They
+  were two passes, and the second wrote where its words had stood before the first
+  changed the text's length; after a term written shorter than it was heard the edit
+  fell past the end and threw, which costs the sentence. Found by the session building
+  the phone's teaching screen. Do not give the resolver a second pass over text an
+  earlier pass has changed. The Mac's controller logs the kind of error when
+  correcting throws and still loses the sentence (backlog 21d on `main`); the phone's
+  `DictationModel` already logged it and shows the sentence as it was heard. Section
+  58, which is in `main`'s `docs/measurements.md` and not this branch's
 - `ScriptNormalizer`, Simplified to Traditional, which **leaves alone what is already
   Traditional** (2026-12-19). ICU does the converting and this decides which of its
   changes to make. The text is asked which script it is in, clause by clause: Whisper
