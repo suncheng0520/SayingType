@@ -734,8 +734,8 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
 - [ ] **P7. A better engine on the phone: which, if any.** The user's word on 2026-12-26
   was 「先量引擎」, after some words were misheard. It was read and measured on the Mac
   that night, section 57, and tried on their phone the next morning, on their word for
-  that one trial, section 60. **Nothing is being built, and the user has not said what
-  is next.** What stands:
+  that one trial, section 60. **Nothing is being built. On 2026-12-27 the user asked for
+  a design of the 0.6B in the app, to read first.** What stands:
   - **Qwen3-ASR as the Mac runs it** cannot be counted on with the app off the screen:
     Apple's documentation refuses the graphics processor to an app that is not in front
     and states no exception for a window, and MLX on the processor took 140 s for a 6 s
@@ -767,10 +767,22 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   2.8 GB, under the phone's 3375 MB; the 1.7B's is over it. It passed the line drawn
   before measuring, so the second part is worth asking for: a trial build on the phone,
   a buffer with work in it, MLX multiplying, then the model, in front and behind the
-  window. **Not asked of the user yet, and nothing is built for it.** MLX does not run
-  in a simulator, so that trial's own steps would run first on the phone. A Qwen3-ASR
-  made for the Neural Engine exists in other people's conversions; it would be an engine
-  written anew.
+  window.
+
+  **The second part was made that afternoon, section 62**, on the user's word for a
+  trial build, one install and its run, and a second run of the same build. Behind the
+  window, 2 s, two minutes and four minutes after the app left the screen, a buffer
+  with work in it completed with the right answer, MLX multiplied right, and the 5.9 s
+  sentence took 0.47 to 0.76 s and came out as the Mac writes it. The app held 1767 MB
+  at the most of its 3375. Every part of the line drawn beforehand was met, on invented
+  sentences in a generated voice, and the repository's build is back on the phone.
+  Asked what next, the user's words were 「可以，先寫設計給我看」. **A design is written,
+  outside the repository, and nothing is built.** Not known, and the design has to live
+  with it: a refusal was never seen, nothing longer than 20 s was run on the phone, and
+  Apple's page still refuses the graphics processor to an app in the background. The
+  same trial saw the window asked to go at 300 s and reported gone at 729 s; what that
+  was is open in section 62. A Qwen3-ASR made for the Neural Engine exists in other
+  people's conversions; it would be an engine written anew.
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.
 - [x] **P9. An icon.** The iOS set of the user's logo pack of 2026-12-27, as it came, in

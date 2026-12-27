@@ -558,23 +558,20 @@ until the app is deleted; the user has not been told what to do with it.
   system leaves the app running, and the keyboard's key can ask it to listen without
   anybody leaving the field they type in. **The window goes up only at that tap**, never
   by itself, and comes down at the switch, at its own close button, when the system
-  takes it, or after five minutes with no sentence. **That last has never been seen on
-  the phone, and whether it failed once is not settled** (2026-12-27): during the trial
-  of section 60, whose build had this code unchanged, the window was still up eleven
-  minutes after it went up, switched on once by the user's word,
-  「打開一次之後就沒再動它」. But the count is from the last sentence and not from the
-  window going up, and the same pictures show 清除, which stands only when a sentence
-  has been recognised since the app started: so one was, at some time that morning,
-  and if it ended in the five minutes before the pictures the window was doing what
-  the code says. The reviewing session first took it for a fault and told the user so
-  before that was seen. Asked whether they had dictated between the trial and the
-  pictures, the user said 「沒有說過話」: that points back to a fault and does not settle
-  it, since nobody knows what sentence 清除 stands for. The trial of the 0.6B shows on
-  its own screen what this code logs of the window, so that run may say. `end` writes a
-  line to the log when it first asks the system to take the window down (`asking the window
-  to go after N s`, with one of the code's two reasons), so that the log can tell asked
-  and not obeyed from never asked; it wrote nothing before, and the line is in no
-  build on the phone yet. **It is a
+  takes it, or after five minutes with no sentence. **That last does
+  not happen behind another app, as far as can be told** (2026-12-27, section 62). In
+  the trial of the 0.6B the code asked the window to go at 300 s, and heard that it had
+  gone at 729 s, one second after the app was on the screen again. Other developers
+  report of their own phones that `stopPictureInPicture()` does nothing unless the app
+  is in front. What was on the glass in between nobody has said, so a simulated iPad is
+  to show it before it is called a fault, and no mend is written. `end` writes a line
+  when it first asks (`asking the window to go after N s`, with one of the code's two
+  reasons), so that the log can tell asked and not obeyed from never asked; the build
+  on the phone since 14:48 that day has it. The count is from the last sentence and not
+  from the window going up. That is the likely reason the window was still up eleven
+  minutes on in the trial of section 60, which the reviewing session first told the user
+  was a fault: its pictures show 清除, which stands only when a sentence has been
+  recognised since the app started, though the user said 「沒有說過話」. **It is a
   window made for film**:
   Apple says nothing either way about this use, so App Review may refuse it and a
   release may end it. Public calls only, the window says what it is, and **the
@@ -669,12 +666,24 @@ until the app is deleted; the user has not been told what to do with it.
   21.5% for the Mac's built-in recogniser, and 16.4% and 15.4% for the 1.7B. Its peak
   footprint on the Mac is 1.8 to 2.8 GB, the last for a two-minute recording, under
   the phone's 3375 MB; the 1.7B's is over it from the first sentence. One voice, 25
-  sentences, and a Mac's memory. It passed the line drawn before measuring, so the
-  second part was asked for: a trial build on the phone with a buffer that has work in
-  it, MLX multiplying and then the model. **The user said yes to that one trial**,
-  「可以，做手機上的第二步，沒有說過話」, and it went on their phone the same day at 14:15;
-  passing it is a question to them and not a build. MLX does not run in a simulator, so
-  those steps run first on the phone. The downloads and the trial copies are in the other
+  sentences, and a Mac's memory. It passed the line drawn before measuring.
+  **The second part was made on the phone the same afternoon**, at the user's word for
+  one trial, 「可以，做手機上的第二步，沒有說過話」: one build, run twice, section 62.
+  Behind the window, 2 s, two minutes and four minutes after the app left the screen, a
+  buffer with work in it completed, MLX multiplied right, and a 5.9 s sentence took 0.47
+  to 0.76 s and came out as the Mac writes it. The app held 1776 MB at the most of its
+  3375. Every part of the line drawn for it was met. **It ran on no promise**: Apple's
+  page still refuses the graphics processor in the background, a refusal was never seen,
+  and no locked phone, no recording over 20 s and no voice but a generated one was
+  tried. MLX does not run in a simulator. It ends the program at a failed buffer only
+  when nobody has set a handler, and the engine sets none; sections 57 and 60 had that
+  wrong. **A trial's screen must say which of its parts were not run**: the first run
+  was cut short by the app coming back to the screen, and the screen called it finished.
+  The user asked to read a design first, 「可以，先寫設計給我看」. It is written, in no
+  repository, **and nothing of it is built**. Before anything is, the phone's own
+  built-in recogniser and the 0.6B are to be given the user's 25 recordings on the
+  phone, at their word 「可以，做測量版，做好就裝」: the 21.5% is the Mac's recogniser,
+  and the phone's has never been measured. The downloads and the trial copies are in the other
   session's scratch folder and in no repository. Whisper answers nothing for `zh-TW`: it wants `zh`. Both
   engine targets compile for a phone as they stand; the keyboard must never link
   either. A trial's download, its build and the phone on the cable are each asked of

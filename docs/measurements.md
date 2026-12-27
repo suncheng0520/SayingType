@@ -5068,6 +5068,8 @@ Only read, what developers report:
   Insufficient Permission (to submit GPU work from background)
   (00000006:kIOGPUCommandBufferCallbackErrorBackgroundExecutionNotPermitted)", and a
   maintainer's advice to finish what is outstanding before the app leaves the screen.
+  (Section 62 read what the pinned mlx-swift does with such a failure: it hands it to a
+  handler and ends the program only when none is set, as none was there.)
 - Flutter, issue 158913 (`github.com/flutter/flutter/issues/158913`): a
   picture-in-picture window with a view drawn by Metal in it, the app sent to the Home
   Screen, and the same error "all the time"; a plain label in the same window went on
@@ -6178,7 +6180,9 @@ in section 57 are of buffers with work in them, at the moment of running. It say
 nothing of how quickly work would be done for an app that is not in front, nor for how
 long. And MLX is more than Metal's permission: by those reports it ends the program
 when a buffer fails, where the trial's buffer would have returned an error, and what it
-holds for the graphics processor counts against the app's 3375 MB.
+holds for the graphics processor counts against the app's 3375 MB. (Corrected in
+section 62: in the mlx-swift this is pinned to, a failed buffer is handed to a handler,
+and the program is ended only when no handler is set. The engine sets none today.)
 
 **The smallest trial that would settle it has a part on the Mac that may end it for
 nothing.**
@@ -6221,7 +6225,8 @@ nothing.**
   it, and a sentence said while the Neural Engine's memory is away.
 - Why the Neural Engine was given without the entitlement, and whether it will be next
   time.
-- Whether a buffer with work in it runs behind the window.
+- Whether a buffer with work in it runs behind the window. (It did, at 2 s, two
+  minutes and four minutes after the app left the screen: section 62.)
 - A first load behind the window, a load in a process just started, and what is left of
   Core ML's copy after an update of iOS or a phone short of room.
 - How much of the 2044 MB is the Neural Engine's.
@@ -6233,6 +6238,8 @@ nothing.**
 - When the sentence was said that the pictures show, and so whether the window at
   11:37 is explained by it: the user says they said none in that time, and the button
   says one was recognised. And whether the window ends itself on a phone at all.
+  (Section 62 saw it asked to go at 300 s and reported gone at 729 s, and says what
+  that points to about this morning.)
 
 ## 61. A smaller Qwen3-ASR, on the Mac: whether it is worth a phone
 
@@ -6425,3 +6432,432 @@ scratch folder and nowhere else.
   party's card the 4-bit one is far worse on Mandarin (section 57).
 - Why Whisper's 626 MB model is five characters worse than in section 24.
 - Why the footprint is twice the weights, and whether it need be.
+
+## 62. Qwen3-ASR's 0.6B on the phone, behind the window: section 61's second part, made
+
+2026-12-27, afternoon. Section 61 ended with the 0.6B over the line drawn for it and a
+trial on the phone worth asking for. The reviewing session asked, and the user's words
+at 13:22 were 「可以，做手機上的第二步，沒有說過話」, and at 13:30 「手機還接著，裝好跟我說」.
+That session read the consent as one trial build signed with what is on this Mac, one
+install, one run, and the repository's build put back: no second trial, no entitlement
+for memory or any other capability, no provisioning update, nothing of theirs copied on
+or off the phone, nothing built into the app.
+
+The first run was cut short by a fault of the trial's own, below. The reviewing session
+asked the user for a second run of the build that was already on the phone, in a process
+newly started, and they made it at 14:31. The phone's clock shows twelve hours, so 2:31
+in its pictures is 14:31 here.
+
+**What it found.** On this phone, behind the app's window, the graphics processor did
+the 0.6B's work 2 s, two minutes and four minutes after the app left the screen. Each
+time the trial's own buffer completed with the right answer and MLX multiplied right,
+and the 5.9 s sentence took 0.49, 0.47 and 0.76 s and came out as the Mac writes it. The
+app held 1767 MB at the most of the 3375 MB it is given, 1776 in the first run, and was
+never left less than 2150 MB. No memory warning; the phone called itself 正常 throughout.
+**Every part of the line is met**, in one whole run and the first third of another. It
+is one phone, one version of iOS, work asked for over four minutes behind the window,
+invented sentences in a generated voice, and Apple's page still says such work is
+refused to an app in the background. Two things beside the question: the trial called a run that was
+cut short finished, which cost the first run its last two rounds; and the window, asked
+by its own code to go at 300 s, was reported gone at 729 s, a second after the app was
+in front again. Which of two things that was is not shown yet.
+
+### The line, drawn before anything was measured
+
+The reviewing session's, as it was sent: it ends here if, behind the window, the
+trial's own Metal buffer or MLX is refused at any of the three times, or the app is
+ended in a step, or the 5.9 s sentence takes more than 3 s at any of the three times, or
+less than 300 MB is left to the app after any sentence. Before the build went on the
+phone it added that the 300 MB is to be held as well to the 3375 MB the phone gave the
+app in section 60 less the highest the app held at any moment. Passing means a question
+to the user and not a build.
+
+### The build that went on the phone
+
+A copy of the worktree at `9dec794`, outside the repository, with eight files added or
+changed and a folder of data: an executable for the Mac and six lines for it in
+`Package.swift`; one change in `Qwen3ASREngine`, which keeps the error of a model that
+is on disk and will not load, where `try?` dropped it; the engine's half of the trial in
+the engine's target, the same code on the Mac and on the phone; the trial's own two
+files in the app and two lines in the main screen to show its panel; and the engine
+linked into the app target with the folder as a resource, which is eleven lines of the
+project file. The folder has the three recordings of section 60, the text this code
+wrote for them on the Mac, and the model's five files. The keyboard was not touched:
+542 KB, nothing linked but the system's, no MLX and no Qwen in it.
+
+- **Never the network.** The model is in the bundle, 1,006,229,426 bytes, and the app
+  was 1000 MB in 40 files. The 0.6B is not among the models the engine has fingerprints
+  for, so it loads it from where it is told or not at all. The five files' SHA-256 read
+  from inside the signed app are section 61's.
+- **Never the microphone.** The recordings are read as files. The reviewing session
+  held every file under the app, the keyboard, the phone's packages and the core to the
+  repository's, byte for byte, but for the two lines in the main screen and the two new
+  files, and those name no audio session, recorder or recogniser.
+- **Steps, each written down before it begins**, to a file in the app's cache folder.
+  On the screen: a Metal command buffer with work in it, MLX multiplying two matrices,
+  the model loaded, the three sentences. Then the person switches 鍵盤待命 on with the
+  app's own switch and goes to the Home Screen, and behind the window, as soon as the
+  app has been seen there four times half a second apart: the buffer, the multiplying,
+  the three sentences, no load. Again at about two and about four minutes after it left
+  the screen: the buffer, the multiplying, the 5.9 s sentence. All of it is over before
+  the window's 300 s. A step behind the window is not begun anywhere else, and one that
+  began in one place and ended in another says so.
+- **The buffer** is the trial's own kernel: a million numbers mixed on the graphics
+  processor, the answers wiped before each run, read back and held to the same
+  arithmetic done by the processor, with the buffer's status, its error's domain and
+  code, and its own two clocks. **The multiplying** is two 512 by 512 matrices of small
+  whole numbers, so that every order of adding gives the same answer, held number for
+  number to three loops on the processor.
+- **Once the buffer is refused behind the window, nothing more is asked of MLX there**,
+  and the same after MLX itself is refused. The buffer is still tried at the later times.
+- **Four ends told apart**: done; refused and caught, with MLX's words; ended by the
+  program itself, with the signal; ended from outside with nothing said, which is the
+  system, or a person sweeping the app away. See the next heading for the two things
+  that made the second and third true.
+- **Memory**: what the system says the app may still take, what it holds, and the
+  highest it has held since it was opened, by the system's own ledger, after every
+  step; and MLX's own count of what is in use, what it keeps and its peak, after the
+  multiplying, the load and each sentence.
+- **The window, watched and not touched.** `Standby.swift` is the repository's. The
+  trial reads whether the window is up, and reads the lines the window's code writes to
+  the log, from the process's own log, never while a step is in hand: up, asked to go,
+  gone. It keeps when the app left the screen and returned and when the phone locked, as
+  they happen, and how many sentences the app's list held at the start and at the end,
+  the number only.
+- **What it leaves.** It lists the names in the app's cache and temporary folders before
+  the first run, says how much was written, and takes away every name that was not
+  there, by itself when the run ends and again at the button. It looks at nothing
+  outside those two folders.
+- **The screen**, in Chinese: the button; wait for the front part to be said done;
+  switch 鍵盤待命 on; the Home Screen, no microphone, no coming back, the screen moved
+  now and then; back when the window has gone by itself or after seven minutes; the
+  figures over the whole screen in two pages, a picture of each; the button that clears.
+- **Signed as the builds before it**: the profiles already on the Mac, no
+  `-allowProvisioningUpdates`, the same four entitlement keys in the app and the
+  keyboard, the same identifiers, so that it took the app's place and the container,
+  the dictionary and the keyboard stayed. Installed at 14:15:02, in 28 s. The signed
+  product was deleted from the Mac after the install.
+
+### What reading and rehearsing found before the phone was asked
+
+**How MLX fails, in the version this is pinned to (mlx-swift 0.33.1), read in its
+source.** A command buffer that fails stores `[METAL] Command buffer execution failed`
+with Metal's words, and the thread that waits for the result throws it. MLX's C layer
+catches that and hands the message to a handler. With no handler set, mlx-swift ends the
+program with `fatalError`. `withError` sets one for the task, keeps the message and
+throws a Swift error when its block ends. A task made inside inherits the handler; a
+detached one does not, so it has to be set inside the work.
+
+**This corrects sections 57 and 60**, which had it from developers' reports that MLX
+ends the program when a buffer fails. It ends the program when nobody has set a handler.
+That is how the apps in those reports were written, and how this repository's engine is
+written today.
+
+**`withError` does not stop the work.** The handler only keeps the message, and the
+code goes on with whatever MLX handed back, which after an error at the making of an
+array is no array at all. Tried on the Mac with an error that has nothing to do with a
+graphics processor, two shapes that cannot be multiplied: the program evaluated the
+result and ended with a bad access, exit 139, nothing printed. So the trial's own MLX
+code asks after every call whether anything was reported. The engine's code cannot ask
+without being changed, so its work runs in a task of its own under a handler that keeps
+the message and never returns: the thread stops where the error was reported, the trial
+is told at once, and the app lives on, one thread short. The same error, met by code
+that asks nothing after its calls, came back as refused, with exit 0 and a product that
+could be made afterwards. **A refusal by Metal itself was not rehearsed**: the only way
+on this Mac is to disturb its graphics processor, and the user was working on it.
+
+**A signal handler that only writes and returns is entered again without end.** The
+trial tells a program that ended itself from one ended from outside by a line written
+on the way out, from a handler for the signals a Swift `fatalError`, an `abort` and a
+bad access raise. It was set to be handled once, with `SA_RESETHAND`, which is not
+honoured for a trap or an illegal instruction. Rehearsed in a simulator, the program
+never ended and wrote its line a million and a half times, 16.6 MB, in a few seconds.
+On a phone that is a hung app filling its cache. The handler now gives the signal back
+to the system first. Rehearsed again: one line of 12 bytes, the process gone, and the
+next opening says 程式自己結束（訊號 5，Swift 的 fatalError）. **That rehearsal put the
+system's dialog for a program that quit on the user's screen.** The end from outside
+was rehearsed with a kill, which leaves no report.
+
+### On the Mac and in a simulator first
+
+**On the Mac**, the engine's half as an executable, optimised, the model read from the
+payload's own folder, under `sandbox-exec` with the network denied:
+
+| the 0.6B, on the Mac | multiplying | load | 5.9 s | 14.4 s | 20.3 s | 5.9 s again | MLX's peak | peak footprint |
+|---|---|---|---|---|---|---|---|---|
+| two runs | 0.007 s, then 0.002 s | 0.43, 0.42 s | 0.13, 0.11 s | 0.25 s | 0.36, 0.35 s | 0.11 s | 1953 MB | 2264, 2254 MB |
+
+MLX held 959 MB after the load and after each sentence; its peak was 1222 MB at the
+load, 1612 after the first sentence, 1850 after the second and 1953 after the third. A
+run straight after a rebuild loaded in 2.75 s and took 0.42 s for its first sentence.
+The texts are the same in every run, and converted they are section 61's to the
+character; they are what the phone's were held to.
+
+**In a simulator** (iPhone 18 Pro Max, the app unsigned and built for debugging, opened
+with a sentence to show so that the system is asked nothing). MLX and its Metal library
+build for a simulator and do not run there, so the multiplying, the load and the
+sentences are stand-ins; the buffer is real. Every state of the screen was photographed,
+with stand-ins for a buffer refused, MLX refused and caught, and each of the two ends.
+The runner itself ran end to end with a pretended window and short waits: six steps on
+the screen, the app sent behind another, the first round two seconds after it left, the
+second and third at their times, back to the screen, finished; 11.4 MB written, Metal's
+own cache, taken away by itself; the cache folder empty after the button. The reading of
+the log was tried on the one line the window's code writes in a simulator. Its figures
+say nothing of a phone.
+
+### On the phone, the first of two runs
+
+Read from two pictures the user took at 14:22 and gave to the reviewing session, which
+read them first; the figures here were read again from the pictures where they are, and
+the two readings agree. The times of day are the phone's. One run, three invented
+sentences in a generated voice. iOS 27.3, low power mode off, the phone's own word for
+its warmth 正常 at the start and at the end, no memory warning.
+
+| step | began | answer | seconds | left to the app, held, highest held (MB) | MLX in use, kept, peak (MB) |
+|---|---|---|---|---|---|
+| on the screen: the buffer | 14:18:11 | `completed`, right | 0.4 ms by its own clocks | | |
+| on the screen: MLX multiplying | 14:18:12 | right, on `Device(gpu, 0)` | 0.776 | 3288, 87, 87 | 0, 5, 5 |
+| on the screen: the model loaded | 14:18:13 | | 4.16 | 2252, 1123, 1235 | 959, 3, 1029 |
+| on the screen: 5.9 s | 14:18:18 | the Mac's text | 0.87 | 2187, 1188, 1411 | 960, 6, 1206 |
+| on the screen: 14.4 s | 14:18:19 | the Mac's text | 1.15 | 2246, 1129, 1456 | 959, 18, 1260 |
+| on the screen: 20.3 s | 14:18:21 | the Mac's text | 1.52 | 2176, 1199, 1763 | 961, 23, 1563 |
+| behind, 2 s after leaving: the buffer | 14:20:52 | `completed`, right | 0.3 ms by its own clocks | | |
+| behind: MLX multiplying | 14:20:52 | right | 0.009 | 2232, 1143, 1763 | 959, 29, 1563 |
+| behind: 5.9 s | 14:20:52 | the Mac's text | 0.62 | 2185, 1190, 1763 | 962, 6, 1563 |
+| behind: 14.4 s | 14:20:52 | the Mac's text | 1.30 | 2236, 1139, 1763 | 961, 10, 1563 |
+| behind: 20.3 s | 14:20:54 | the Mac's text | 1.94 | 2225, 1150, 1776 | 961, 19, 1563 |
+| behind, about 2 minutes: the buffer, MLX, 5.9 s | | **not done**: the app was on the screen | | | |
+| behind, about 4 minutes: the buffer, MLX, 5.9 s | | **not done**: the app was on the screen | | | |
+
+- The app left the screen at 14:20:50 and was back on it at 14:21:17, 27 s later. The
+  first round ran from 14:20:52 to about 14:20:56. **So what this run says is that the
+  graphics processor worked for this app in the first six seconds after it left the
+  screen.** It says nothing of minutes later, and a short grace after leaving would look
+  exactly like this.
+- **The rounds at two and four minutes were not run, and that is the trial's fault and
+  not the person's.** A round waits for its time and stops waiting when the app is on
+  the screen again; each step then looks for three seconds for the app behind its
+  window and is passed over; and the screen then said 試驗做完了，請拍兩張照. It should
+  have said that two rounds were still to be done and asked the person to go back. The
+  builder wrote it so and the reviewing session passed it. The user did what the screen
+  told them. The window was by then pushed off the side of the screen, as the grey tab
+  at the left of both pictures shows, so "wait until the window has gone" had no clear
+  meaning either.
+- The sentences took 0.62, 1.30 and 1.94 s behind the window against 0.87, 1.15 and
+  1.52 s on the screen, where the first of them was the first sentence after the load.
+  On the Mac the three took 0.11, 0.25 and 0.35 s.
+- MLX's first multiplying took 0.776 s, most of it the making of its kernels, and the
+  second 0.009 s.
+- The trial wrote 20 MB to the app's cache and temporary folders, which held nothing
+  before, and took it away by itself: nothing after.
+- The events have the app off the screen for one second at 14:19:29, between the switch
+  and the real leaving.
+
+### On the phone, the second run
+
+The same build, not installed again. The user swept the app away, opened it, pressed the
+button that clears and then the one that begins, switched 鍵盤待命 on when the front
+part was said done, went to the Home Screen eight seconds after the window was up, and
+stayed away twelve minutes. Read from two pictures taken at 14:44, in the way of the
+first run's, and the two readings agree. iOS 27.3, low power mode off, charging, 正常
+at the start and at the end, no memory warning.
+
+| step | began | answer | seconds | left to the app, held, highest held (MB) | MLX in use, kept, peak (MB) |
+|---|---|---|---|---|---|
+| on the screen: the buffer | 14:31:48 | `completed`, right | 0.4 ms by its own clocks | | |
+| on the screen: MLX multiplying | 14:31:49 | right, on `Device(gpu, 0)` | 0.762 | 3292, 83, 83 | 0, 5, 5 |
+| on the screen: the model loaded | 14:31:50 | | 4.15 | 2264, 1111, 1234 | 959, 3, 1029 |
+| on the screen: 5.9 s | 14:31:55 | the Mac's text | 0.88 | 2173, 1203, 1406 | 961, 6, 1206 |
+| on the screen: 14.4 s | 14:31:56 | the Mac's text | 1.15 | 2233, 1142, 1465 | 961, 16, 1260 |
+| on the screen: 20.3 s | 14:31:58 | the Mac's text | 1.51 | 2158, 1217, 1762 | 965, 19, 1563 |
+| behind, 2 s after leaving: the buffer | 14:32:12 | `completed`, right | 0.8 ms by its own clocks | | |
+| behind, 2 s: MLX multiplying | 14:32:12 | right | 0.005 | 2248, 1127, 1762 | 959, 29, 1563 |
+| behind, 2 s: 5.9 s | 14:32:12 | the Mac's text | 0.49 | 2161, 1214, 1762 | 960, 7, 1563 |
+| behind, 2 s: 14.4 s | 14:32:12 | the Mac's text | 1.04 | 2182, 1193, 1762 | 961, 16, 1563 |
+| behind, 2 s: 20.3 s | 14:32:13 | the Mac's text | 1.51 | 2150, 1225, 1767 | 966, 18, 1563 |
+| behind, 121 s: the buffer | 14:34:11 | `completed`, right | 0.9 ms by its own clocks | | |
+| behind, 121 s: MLX multiplying | 14:34:11 | right | 0.005 | 2262, 1113, 1767 | 959, 29, 1563 |
+| behind, 121 s: 5.9 s | 14:34:11 | the Mac's text | 0.47 | 2170, 1206, 1767 | 962, 5, 1563 |
+| behind, 240 s: the buffer | 14:36:10 | `completed`, right | 0.9 ms by its own clocks | | |
+| behind, 240 s: MLX multiplying | 14:36:10 | right | 0.006 | 2275, 1100, 1767 | 959, 13, 1563 |
+| behind, 240 s: 5.9 s | 14:36:10 | the Mac's text | 0.76 | 2189, 1187, 1767 | 960, 7, 1563 |
+
+- The app left the screen at 14:32:10 and was not on it again until 14:44:11. The rounds
+  began 2, 121 and 240 s after it left. The last was 248 s after the window went up, so
+  all three were inside the window's own 300 s.
+- The 5.9 s sentence took 0.49, 0.47 and 0.76 s behind the window, and 0.88 s on the
+  screen as the first sentence after the load. Why the third round's was half as long
+  again was not found out; nothing else that was recorded differs.
+- The front part repeated the first run's: the load in 4.15 and 4.16 s, the sentences
+  in 0.88, 1.15 and 1.51 s against 0.87, 1.15 and 1.52.
+- The app's list held no sentence at the start and none at the end. 20 MB written,
+  taken away by itself.
+
+### The line, held to the two runs
+
+| the line | first run | second run |
+|---|---|---|
+| the buffer or MLX refused behind the window, at any of the three times | not at the one time it was asked | not at any of the three |
+| the app ended in a step | no | no |
+| the 5.9 s sentence over 3 s behind the window | 0.62 s, once | 0.49, 0.47, 0.76 s |
+| under 300 MB left to the app after a sentence | 2176 MB at the least | 2150 MB at the least |
+| the same, as 3375 MB less the highest held | 1599 MB | 1608 MB |
+
+The second run meets every part by itself. Passing means a question to the user and not
+a build. The reviewing session put it, and their words were 「可以，先寫設計給我看，
+已經按清掉了」. A design was written that afternoon, outside the repository. **Nothing
+of it is built.**
+
+### Memory
+
+Before the model the phone would give the app 3288 and 3292 MB more and it held 87 and
+83, which is section 60's 3375 MB both times. With the model loaded it held 1123 and
+1111 MB, and between 1100 and 1225 after every later step. The least left to the app
+after any sentence was 2176 MB in the first run and 2150 in the second. **The highest
+it held at any moment was 1776 MB and 1767 MB**, by the system's own ledger, each
+reached inside the 20.3 s sentence behind the window; 1763 and 1762 inside the same
+sentence on the screen. That is 1599 and 1608 MB under the 3375. MLX's own peak was
+1563 MB both times, against 1953 MB for the same three sentences on the Mac, where the
+process held 2254 to 2274 MB at the most. **The phone held about 500 MB less than the
+Mac for the same work**, which answers section 61's doubt in the phone's favour as far
+as 20.3 s. Nothing longer was run on the phone.
+
+### The window
+
+**The first run did not see the window end itself.** The window's own code wrote one
+line in that run's time: that it went up, at 14:18:28, and the trial saw it up at the
+same second. The app left the screen at 14:20:50. At the run's end, 14:21:36, the window
+was still up, as it should be 188 s after it went up. The app's list held no sentence
+when that run began and five when it ended. The reviewing session has asked the user
+about them; until their answer only the count is written.
+
+**The second run saw the count run out.** The window's own lines: up at 14:32:02; asked
+to go at 14:37:02, after 300 s with no sentence; gone at 14:44:12, 729 s after it went
+up. The app was on the screen again at 14:44:11. The trial, which reads only what the
+app believes (`isUp`), had the window up at 14:44:11 and gone at 14:44:14.
+
+So the window was asked at 300 s, as the code says, and the app heard that it had gone
+429 s later, one second after it was in front again. `Standby.end` asks again at every
+tick until the system says the window has gone, so if the app was running all that time
+it asked some 429 times. **What was on the glass in those seven minutes the app cannot
+say**, and there are two readings:
+
+- A. A stop asked for from behind is not carried out. The window stood there until the
+  app was in front, where the next tick's asking was obeyed.
+- B. The window went at 14:37, the app was suspended before it was told, and it heard at
+  its return.
+
+**Neither is shown, and until one is this is not called a fault.** The reviewing
+session has asked the user what they saw. If it is A, the main screen's sentence that
+the window ends itself after five minutes is untrue in the one place it matters, behind
+another app.
+
+Read, without the phone, by a search made for this; the pages were read by a search
+agent and what follows is its account of them, none of it tried here. The reviewing
+session opened the four reports named below and they say what is said of them:
+
+- Apple's page for `stopPictureInPicture()` says that it stops the window if one is
+  active, and nothing about an app that is not in front.
+- Developers on iOS 26.5 to 27.4 beta report a stop from the background ignored, with
+  no callback and the controller still saying it is active: for a window fed sample
+  buffers, as this one is (`github.com/streamyfin/streamyfin/pull/2723`,
+  `github.com/homebase-id/chat-kmp/pull/1896`, whose author read the simulator's AVKit
+  and found the stop acting only for a scene in front), and for one fed by a player
+  (`github.com/NativePHP/mobile-media-player/pull/12`).
+- Where a window did close behind another app, the callbacks came at once and the app
+  was suspended a quarter of a second later
+  (`github.com/superuser404notfound/AetherEngine/issues/1372`). That is against B's
+  "suspended before it was told", from one report.
+- Two ways are reported to close a window from behind: setting the controller's
+  `contentSource` to nil, and letting the controller go.
+- One of the same reports has a window that did close on a stop from behind, once, and
+  does not explain it.
+
+That is A's shape, on other people's phones.
+
+**What the second run points to about the morning** (section 60). Once the count had
+run out, the window went within a second of the app being in front, under either
+reading. In section 60's pictures the window was up at 11:37 with the app in front, and
+still at 11:38. A window whose count had run out would by this run have gone within a
+second of that. So its count had probably not run out, which means it had begun again
+after about 11:33, and that agrees with the button 清除 in those pictures, which says a
+sentence was recognised after 11:15. The user's words, 「沒有說過話」, stay as they are.
+The two are still not put together.
+
+### Longer recordings on the Mac, and what else was read, for the design
+
+On the Mac only, the same afternoon, the scratch tool with the network denied, a process
+for each figure. The 20.3 s sentence joined to itself and cut to length, so invented
+sentences in a generated voice. One line of the scratch copy's engine was changed to
+take the longest piece from the environment and put back. Peak footprint of the process
+/ MLX's own peak, MB:
+
+| recording | pieces of at most 60 s, as shipped | at most 30 s | at most 20 s |
+|---|---|---|---|
+| 20.3 s | 2274 / 1953 | | |
+| 30 s | 2327 / 2148 | | |
+| 45 s | 2526 / 2341 | 2244 / 2065 | |
+| 59.5 s | 2756 / 2617 | 2281 / 2118 | |
+| 120 s | 2751 / 2596 | 2330 / 2145 | 2224 / 1899 |
+
+- **The peak follows the longest piece and not the recording**: two minutes in pieces
+  of 30 s peaks where one 30 s sentence does.
+- Two minutes, six sayings begun in every cut, none lost and none repeated. Pieces of
+  60 and of 30 wrote the same words and differ in commas and full stops, 25 full stops
+  and 24. Pieces of 20 wrote one word wrong.
+- Seconds: 0.35, 0.53, 0.84, 1.15 and 2.3. The phone took 4.3 to 5.5 times the Mac's at
+  20.3 s. **Nothing past 20.3 s was run on the phone.**
+
+Read in mlx-swift 0.33.1 beyond what is above: `eval` schedules the work under its lock
+and waits for it outside the lock, drops the result code and returns; `checkedEval` is
+`withError` around `eval`; the handler for the whole program is called inside the
+handler's own lock, so one that never returns holds it. The engine makes MLX compute in
+three places and nowhere else: the question of language, and two lines of the loop that
+writes a token.
+
+An unsigned build of the trial's copy for a phone, made to read sizes and deleted: the
+app's program is 29,317,008 bytes with the engine linked, against 4,010,832 in the
+repository's build, and MLX's bundle with its Metal library is 5,488,512. About 31 MB,
+a little of it the trial's own code. The keyboard is the same size in both.
+
+### Afterwards
+
+- **The repository's build is back on the phone**, installed from 14:48:56 to 14:48:58.
+  From a clean tree at `cb49daa`, whose app code is `9dec794`'s: the difference between
+  the two over `iOS`, `Sources` and `Package.swift` is empty. Release, the profiles on
+  the Mac, no provisioning update, the same four entitlement keys in the app and the
+  keyboard. 5909 KB in 29 files; no trial name, no MLX and no Qwen in the app or the
+  keyboard; the keyboard 542,112 bytes.
+- **What the trial left on the phone**: the user pressed the button that clears after
+  each run. Before the install the app's cache folder was listed from the Mac, the count
+  only: seven entries, none of them the trial's. Nothing else was read from the phone,
+  and nothing was fetched from it at any time.
+- **Deleted from the Mac**: both signed products with their build folders, the copy of
+  the signing settings in the trial's copy, and the build made for sizes.
+- **Kept in the session's scratch folder** until the reviewing session says otherwise:
+  the trial's copy, 2118 lines added in eight files, with its payload; the 0.6B's store;
+  the logs and the simulator's unsigned products; the design.
+- On this Mac one thing happened that was not meant: the dialog above. Both simulators
+  that were started are shut down with the app taken out.
+
+### What is not known
+
+- **A third run, another phone, another version of iOS.** Twelve minutes of one
+  afternoon, the phone charging in the second run's pictures.
+- **A refusal.** Every buffer completed, so what MLX, the engine and an app do after
+  one on a phone has never been seen; it was rehearsed only with an error that has
+  nothing to do with a graphics processor.
+- Longer than four minutes behind the window; a locked phone; low power mode; a warm
+  phone; something in front that wants the graphics processor.
+- A recording longer than 20.3 s on the phone, its memory and its seconds. A load
+  behind the window, and a second load.
+- The user's own voice through the 0.6B on a phone, the microphone, and a sentence
+  typed with it.
+- Whether the system ends an app that holds 1.1 GB behind its window sooner than one
+  that holds 90 MB.
+- Heat and the battery over hours.
+- Why the third round's sentence took 0.76 s.
+- What was on the glass between 14:37:02 and 14:44:12.
+- The five sentences in the app's list at the end of the first run.
+- And Apple's page says the graphics processor is refused to an app in the background.
+  Whatever ran here ran on no promise.
