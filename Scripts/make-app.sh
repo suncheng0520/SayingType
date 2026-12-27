@@ -72,6 +72,28 @@ cp "$BIN" "$OUT/Contents/MacOS/$APP_NAME"
 cp -R dictionary "$OUT/Contents/Resources/dictionary"
 cp -R rules "$OUT/Contents/Resources/rules"
 
+# The icon. A Mac's icon file holds ten sizes, and they are made here from the one master
+# that Scripts/make-mac-icon.swift drew from the logo. `sips` and `iconutil` come with
+# macOS, so this adds nothing to install. The app has no Dock icon; this is what Finder,
+# the privacy lists in System Settings and the system's permission prompts show.
+ICON_MASTER="branding/mac/AppIcon-1024.png"
+if [ ! -f "$ICON_MASTER" ]; then
+    echo "error: no icon master at $ICON_MASTER; run: swift Scripts/make-mac-icon.swift" >&2
+    rm -rf "$OUT"
+    exit 1
+fi
+ICONSET="build/AppIcon.iconset"
+rm -rf "$ICONSET"
+mkdir -p "$ICONSET"
+for size in 16 32 128 256 512; do
+    double=$((size * 2))
+    sips -z "$size" "$size" "$ICON_MASTER" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+    sips -z "$double" "$double" "$ICON_MASTER" \
+        --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$OUT/Contents/Resources/AppIcon.icns"
+rm -rf "$ICONSET"
+
 # MLX's GPU kernels are Metal shaders, compiled by the build into a resource bundle that sits
 # beside the executable. MLX looks for that bundle in the app's Resources at run time, and
 # without it the Qwen3-ASR engine fails the first time it touches the GPU. Checked for, not
@@ -113,6 +135,7 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
     <key>CFBundleExecutable</key><string>$APP_NAME</string>
     <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>CFBundleVersion</key><string>$VERSION</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>

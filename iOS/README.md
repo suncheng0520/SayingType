@@ -345,7 +345,7 @@ SayingType.xcodeproj/      two targets and no code
 word 「logo 套用所有應用」): `App/Assets.xcassets/AppIcon.appiconset`, one image 1024 pixels a
 side with its dark and its tinted form, the same bytes as the pack's. Nothing in it is
 redrawn or recoloured here; a change to the logo is a new pack from the user, and the
-pack's originals are in `branding/` on `main`. The app's target names the set
+pack's originals are in `branding/`. The app's target names the set
 (`ASSETCATALOG_COMPILER_APPICON_NAME`). The keyboard has no icon of its own and the
 build asks for none. **Seen on a simulator's Home Screen in its ordinary form and
 nowhere else**: the dark and tinted forms are in the compiled catalog, which was read,

@@ -30,11 +30,16 @@ import Foundation
 /// phrases, and in a clause that is Simplified the table's spelling of a phrase is laid
 /// over ICU's. The table is not believed entirely, because it has faults of its own:
 /// `ConversionGuards.prefersSystem` says where ICU's spelling stands, and where another
-/// phrase of the table over the same character agrees with ICU, ICU's stands too. Text
+/// phrase of the table over the same character agrees with ICU, ICU's stands too, unless
+/// the text divides into words so that only the first was there (`WordDivision`). Text
 /// that is Traditional is never looked up.
 ///
+/// **A few things neither writes**, and `TaiwanSpellings` does: 啟 where ICU has 啓, the
+/// 裡 of 公司裡, and a short list of words. Section 67.
+///
 /// Every character of the result is the character that was given, the one ICU offered
-/// for it, or the one the table writes for a phrase it is in. Nothing is invented here.
+/// for it, the one the table writes for a phrase it is in, or one of those few. A test
+/// holds that. Nothing is invented here.
 /// The script is converted and not the vocabulary: mainland wording such as `軟件`,
 /// `網絡` and `視頻` comes back as it was said. Taiwan wording is left to the dictionary
 /// layer, where it is structurally just alias-to-canonical mapping.
@@ -89,15 +94,26 @@ public struct ScriptNormalizer: Sendable {
     /// the dictionary arrives as `后里` from a sentence taken for Traditional, and as
     /// `後里` from one taken for Simplified. So the dictionary indexes a term under each
     /// of these.
+    ///
+    /// A 里 is written as one or the other by what stands before it in the sentence, and
+    /// the term is asked about by itself, so a term that has one is listed under both.
     public func spellings(of term: String) -> Set<String> {
         guard direction == .simplifiedToTraditional else { return [convert(term)] }
         let simplified = Self.transform(term, Direction.traditionalToSimplified.transformIdentifier)
-        return [
+        let spellings: Set = [
             convert(term),
             Self.traditional(from: term, assuming: .simplified, phrases: phrases),
             convert(simplified),
             Self.traditional(from: simplified, assuming: .simplified, phrases: phrases),
         ]
+        guard simplified.contains("里") else { return spellings }
+        return spellings.union(
+            spellings.flatMap {
+                [
+                    $0.replacingOccurrences(of: "里", with: "裡"),
+                    $0.replacingOccurrences(of: "裡", with: "里"),
+                ]
+            })
     }
 
     // MARK: - Simplified to Traditional
@@ -115,6 +131,9 @@ public struct ScriptNormalizer: Sendable {
         // ICU has not been seen to change the length of Chinese text. If it ever does,
         // nothing here can be lined up, and its answer is taken whole, as it used to be.
         guard offered.count == source.count else { return String(offered) }
+        for index in source.indices where offered[index] != source[index] {
+            if let form = TaiwanSpellings.forms[offered[index]] { offered[index] = form }
+        }
 
         // A character that the opposite conversion would change exists only in Traditional.
         let folded = Array(transform(input, Direction.traditionalToSimplified.transformIdentifier))
@@ -141,31 +160,10 @@ public struct ScriptNormalizer: Sendable {
         // Where the table knows the phrase, its spelling is the one offered, and that
         // includes leaving a character as it is. Only in Simplified text: the phrases are
         // Simplified ones, and Traditional text is not to be touched.
+        var settled: Set<Int> = []
         if let phrases {
-            let system = offered
-            let isSimplified = { scripts[$0] == .simplified }
-            for phrase in phrases.matches(in: source, where: isSimplified) {
-                // A phrase that changes nothing is in the table only to keep a character
-                // from being changed, and a short one is not believed; see
-                // `ConversionGuards.shortestPhraseThatKeeps`.
-                let onlyKeeps = phrase.written.indices.allSatisfy {
-                    phrase.written[$0] == source[phrase.start + $0]
-                }
-                for (offset, written) in phrase.written.enumerated() {
-                    let index = phrase.start + offset
-                    guard written != system[index],
-                        !ConversionGuards.prefersSystem(
-                            to: written,
-                            inPhraseOf: phrase.written.count, whichOnlyKeeps: onlyKeeps,
-                            at: index, source: source, system: system),
-                        // Read another way, the table agrees with the system. Two against
-                        // one, and the one is only the reading that came first.
-                        !phrases.hasPhrase(
-                            writing: system[index], at: index, in: source, where: isSimplified)
-                    else { continue }
-                    offered[index] = written
-                }
-            }
+            settled = Self.lay(
+                phrases, over: source, offered: &offered, where: { scripts[$0] == .simplified })
         }
 
         let changed = source.indices.filter { offered[$0] != source[$0] }
@@ -178,10 +176,122 @@ public struct ScriptNormalizer: Sendable {
             // the wrong way, and would write 剃发 for 剃髮.
             if isTraditionalOnly[index] { continue }
             if scripts[index] == .traditional, !isSimplifiedOnly(source[index]) { continue }
-            if objected.contains(index) { continue }
+            if objected.contains(index), !settled.contains(index) { continue }
             result[index] = offered[index]
         }
         return String(result)
+    }
+
+    /// Writes what the phrases say over what the system offered.
+    ///
+    /// The table's phrases are found, the longest first from the left. Where one of them
+    /// differs from the system and another agrees with it, the division of the text into
+    /// words says which of the two was there. Then the characters the table has not spoken
+    /// for are looked at again, for a phrase the first pass went past: 太后悔 is read as 太后
+    /// from the left, and 后悔 is the word. And last the words neither source has.
+    ///
+    /// - Returns: The positions of those last, which no guard may object to.
+    private static func lay(
+        _ phrases: PhraseTable, over source: [Character], offered: inout [Character],
+        where isSimplified: (Int) -> Bool
+    ) -> Set<Int> {
+        // Dividing takes a tenth of a millisecond, and the dictionary converts every one of
+        // its terms four times. Most have no character that could be written two ways.
+        let isOpen = source.indices.map {
+            phrases.hasSeveralSpellings(source[$0]) && isSimplified($0)
+        }
+        lazy var words = WordDivision(of: source)
+
+        // The system has phrases too, and finds them wherever their characters meet. 歌手表演
+        // has a watch in it, 手表, and came out 歌手錶演; so did 選手錶現 and 舉手錶決. Where a
+        // character is not written as it is by itself, and a word begins with it, the word
+        // is asked about without what came before.
+        for index in source.indices.dropFirst()
+        where isOpen[index] && offered[index] != Self.systemSpelling(of: source[index...index]) {
+            if let length = words.lengthOfWord(from: index), length > 1 {
+                offered[index] = Self.systemSpelling(of: source[index..<(index + length)])
+            }
+        }
+        let system = offered
+
+        for phrase in phrases.matches(in: source, where: isSimplified) {
+            let length = phrase.written.count
+            // A phrase that changes nothing is in the table only to keep a character from
+            // being changed, and a short one is not believed; see
+            // `ConversionGuards.shortestPhraseThatKeeps`.
+            let onlyKeeps = phrase.written.indices.allSatisfy {
+                phrase.written[$0] == source[phrase.start + $0]
+            }
+            for (offset, written) in phrase.written.enumerated() {
+                let index = phrase.start + offset
+                guard written != system[index],
+                    !ConversionGuards.prefersSystem(
+                        to: written, inPhraseOf: length, whichOnlyKeeps: onlyKeeps,
+                        at: index, source: source, system: system,
+                        isCertainlyOneWord: {
+                            !phrase.hasOtherSpellings
+                                && words.isOneWord(from: phrase.start, length: length)
+                        })
+                else { continue }
+                // Read another way, the table agrees with the system. Two against one, and
+                // the one is only the reading that came first, unless it is the one made
+                // of whole words.
+                let against = phrases.readings(at: index, in: source, where: isSimplified)
+                    .filter { $0.written == system[index] }
+                if !against.isEmpty {
+                    guard words.isWhole(from: phrase.start, length: length),
+                        !against.contains(where: {
+                            words.isWhole(from: $0.start, length: $0.length)
+                        })
+                    else { continue }
+                }
+                offered[index] = written
+            }
+        }
+
+        for index in source.indices where isOpen[index] && offered[index] == system[index] {
+            let readings = phrases.readings(at: index, in: source, where: isSimplified)
+            if let written = readings.first(where: {
+                $0.written != system[index] && $0.written != source[index]
+            })?.written {
+                let whole = readings.filter { words.isWhole(from: $0.start, length: $0.length) }
+                if let first = whole.first, whole.allSatisfy({ $0.written == written }),
+                    !ConversionGuards.prefersSystem(
+                        to: written, inPhraseOf: first.length, whichOnlyKeeps: false,
+                        at: index, source: source, system: system,
+                        isCertainlyOneWord: { true })
+                {
+                    offered[index] = written
+                    continue
+                }
+            }
+            if source[index] == "里",
+                TaiwanSpellings.isInside(at: index, of: source, words: words, keptBy: readings)
+            {
+                offered[index] = "裡"
+            }
+        }
+
+        var settled: Set<Int> = []
+        let own = TaiwanSpellings.words.matches(in: source, where: isSimplified) {
+            words.isWhole(from: $0, length: $1)
+        }
+        for word in own {
+            for (offset, written) in word.written.enumerated() {
+                offered[word.start + offset] = written
+                settled.insert(word.start + offset)
+            }
+        }
+        return settled
+    }
+
+    /// How the system writes the first character of some text, in the form Taiwan writes.
+    private static func systemSpelling(of text: ArraySlice<Character>) -> Character {
+        let written = transform(
+            String(text), Direction.simplifiedToTraditional.transformIdentifier
+        ).first
+        guard let first = written ?? text.first else { preconditionFailure("asked about nothing") }
+        return TaiwanSpellings.forms[first] ?? first
     }
 
     /// The script each character's clause is written in.

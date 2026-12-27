@@ -3058,7 +3058,9 @@ it is the part of it that could be found without hearing them speak.
 preference, and the first acceptance case ends in a full stop that must stay there for
 whoever has not asked. It is switched on as the hesitation rule is (section 40): the
 setting 句尾不加句號, `--enable-rule punctuation.final-full-stop`, or `enable:` in a
-rule file of one's own, whose `disable:` still has the last word.
+rule file of one's own, whose `disable:` still has the last word. (The setting has been
+said the other way round since 2026-12-26: 句尾加句號, on until changed, and **off** is
+this rule on. Section 55.)
 
 It leaves off one full-width full stop standing at the very end, and that is all:
 
@@ -4485,6 +4487,200 @@ first third. Nothing of Typeless's own.
 - What Apple makes of B or of C. Nothing read has Apple saying either is allowed, or
   that it is not.
 
+## 53. Digits said one by one, written as figures
+
+2026-12-25, at the user's word. This is section 53 and not 51 because 51 and 52 are
+taken on the `ios` branch, by the phone's first build and by what a keyboard is allowed
+to do; numbered otherwise the two would collide when that branch is merged.
+
+They read an error code aloud and got ten Chinese numerals, 二零零三三二九三九六, and
+asked whether a run of digits could be written as figures. They were shown a table of
+what would change and what would not, agreed to it, and set the shortest run at four.
+Quantities, 二十三 to 23, they were told are not part of it.
+
+### What the engines write
+
+Fifteen invented sentences, each said once by the system's voice (`say -v Meijia`),
+through each engine with nothing sent to it and nothing done afterwards but script
+conversion. One voice and it is not a person's, so this says which way each engine
+leans and not how often:
+
+| | sentences with a figure in what was written |
+|---|---|
+| Qwen3-ASR | 0 of 15 |
+| Whisper large-v3-turbo | 13 of 15 |
+
+Qwen3-ASR wrote every digit as a Chinese numeral, in one unbroken run, including a
+telephone number said in three groups. Whisper wrote figures by itself, and quantities
+too: 23個, 12月31日, 3.14159. The two it left were 星期一二三四五 and 三三兩兩. So the
+rule is for the default engine, and has next to nothing to do after Whisper. The
+built-in recogniser was not run.
+
+One thing Qwen3-ASR did that matters to the rule: a list said without a pause,
+星期一二三四五, it wrote with a mark between each, 星期一、二、三、四、五, which is no
+run at all.
+
+### The rule
+
+`numbers.spoken-digits` in `rules/default.yaml`, with `enabled: false`: 二零二六 is not
+wrong, and which is wanted is a preference. It is switched on as the other two are
+(sections 40 and 44): the setting 一串數字寫成阿拉伯數字, `--enable-rule
+numbers.spoken-digits`, or `enable:` in a rule file of one's own, whose `disable:`
+still has the last word.
+
+| heard | typed |
+|---|---|
+| 錯誤碼是二零零三三二九三九六 | 錯誤碼是2003329396 |
+| 二零二六年 | 2026年 |
+| 零九一二三四五六七八 | 0912345678 |
+| 二〇二六年 | 2026年 |
+| 二零二六年十二月二十五日 | 2026年十二月二十五日 |
+| 一零一, 九二一, 二二八, 一二三木頭人 | as heard |
+| 二十三, 三百五十, 一五一十, 三三兩兩 | as heard |
+| 一二三四五六七八九十 | as heard |
+| 圓周率是三點一四一五九 | as heard |
+| 型號是一二三四A | 型號是 1234A |
+
+**A run is four or more of 零〇一二三四五六七八九 and nothing else, and it is the whole
+stretch of numerals that is judged.** One with 十百千萬億兆 or 兩 anywhere in it, or
+touching it, is a quantity or a saying, and nothing in it changes: counting to ten is
+not nine digits and a ten.
+
+**A run across 點 from a number is left**, which is the one case the design did not
+settle: 三點一四一五九 would have come out 三點14159. It stops a change and makes none.
+點 with nothing numeral before it is a word like any other, so 重點二零二六年 is
+重點2026年. The cost is a sentence such as 第三點二零二六年, where 點 is a word and a
+numeral happens to stand before it: left as heard.
+
+**A run that touches a figure already written is left**, half-width or full-width, on
+either side. The review found it: A1二零二六 came out A12026, the figures written
+running on from the one that was there into a number nobody said. Like the one for 點
+it stops a change and makes none. A letter beside a run is no figure: A二零二六B is
+A2026B.
+
+**In both of those guards a figure one space off counts as beside the run**, and that
+is for a second reading and not for the first. Mending the fault above showed another
+that had been there since the guard for 點 was written. The spacing rules run after
+this one and put a space between a word with a letter in it and the Chinese after it:
+A1二零二六 is left by this rule and comes out A1 二零二六, and read again the run has
+a space before it and not a figure, so the second pass wrote A1 2026. The same with
+A3點一四一五, 二零二六1A and 一二三四點5A, four of six such strings tried. Whatever
+is left on a first reading is now left on a second. A test makes four thousand strings
+out of runs, short runs, 十, 兩, 點, figures of both widths, letters, spaces and marks,
+and holds that a second pass of all the rules changes none of them; the same over three
+hundred thousand from another start, run once, found none either.
+
+A dictionary term is never opened, and a stretch that reaches into one is left whole:
+the engine refuses the edit, as it does any rule's.
+
+It stands after the punctuation rules and before the spacing rules. After, so that a
+half-width comma between two runs is still between Chinese characters when the comma
+rules look: 一九九九,二零二六. is 1999，2026。 Before, so that the spacing rules see
+figures: 一二三四A is set off as 1234A is when an engine wrote the figures itself, and
+a bare number gets no space, which is how one is left today.
+
+### What it takes in the rule file
+
+A rule was a pattern and one replacement, and no template can give each character of a
+match a figure of its own. `translate` is the addition: in place of `replace`, a table
+from one character to what it is written as, and a character with no entry stays. The
+schema only grew. `RuleEngine.change` still takes away what the match and what is
+written share at either end, so a rule that matches 第１２３號 to write the figures
+half-width records only the figures as its work. `RuleLoader.fault` refuses a rule with
+both a `replace` and a `translate`, an empty table, and a key that is not one
+character, which would never be met in a text read a character at a time and would do
+nothing without a word. Usable from a person's own rule file, and tested from one.
+
+In the history window the change is listed, 二零零三三二九三九六 to 2003329396, and
+not counted with the marks: it is how something a person said is written, and they
+should see it.
+
+### Measured
+
+| what | sentences | changed by the rule |
+|---|---|---|
+| `Tests/Fixtures/script/everyday-sentences.txt`, through the whole pipeline | 212 | 0 |
+| the 25 recordings through Qwen3-ASR, with this person's dictionary and rules | 25 | 0 |
+| the fifteen synthesised sentences as Qwen3-ASR wrote them | 15 | 10 |
+
+The first two say that the rule leaves alone what it should, and nothing about what it
+writes: neither has a run in it. Of the 212, 39 have a Chinese numeral and none has
+four digit characters together. Of the 25 as typed today, 12 have a numeral, 2 have
+十百千萬億兆 or 兩, 1 has two or three digit characters standing alone, none has four.
+The score is the same to the digit with the rule on and off, 15.4% of characters wrong
+and 7 of 25 exact.
+
+The fifteen are where it writes, and where what it writes can be judged:
+
+| said | Qwen3-ASR, then the rule |
+|---|---|
+| 錯誤碼是二零零三三二九三九六 | 錯誤碼是2003329396。 |
+| 我的電話是零九一二三四五六七八 | 我的電話是0912345678。 |
+| 這是二零二六年的計畫 | 這是2026年的計劃。 |
+| 驗證碼是四七一九 | 驗證碼是4719。 |
+| 訂單編號是七七八八五五六六 | 訂單編號是77885566。 |
+| 密碼是一二三四 | 密碼是1234。 |
+| 一九九九年十二月三十一號 | 1999年十二月三十一號。 |
+| 電話是零九一二，三四五，六七八 | 電話是0912345678。 |
+| 倒數五四三二一 | 倒數：54321。 |
+| 大概準備得七七八八了 | 大概準備得7788了。 |
+| 房間號碼是一零一 | as heard |
+| 我有二十三個蘋果 | as heard |
+| 圓周率是三點一四一五九 | as heard |
+| 星期一二三四五都要上班 | as heard, with the marks the engine put in |
+| 他們三三兩兩地走過來 | as heard |
+
+### What it writes that a person may not want
+
+Found by thinking of them and by the last two written rows above, and shown to nobody
+yet. The rule cannot tell any of these from a code, and no guard was built for them,
+because each guard would also refuse a code that looks the same:
+
+- **Counting, up or down.** 倒數五四三二一 is 倒數54321, and 一二三四 said as a beat
+  is 1234. Leaving alone every run that only counts would also leave 密碼是一二三四,
+  which is the first thing a person trying the switch is likely to say.
+- **A saying made only of digits.** 七七八八, of something nearly done, is 7788, and
+  三三五五 would be 3355. OpenCC's 49,270 phrases have no entry with four digit
+  characters together, so nothing shipped here lists such words. A person keeps one by
+  making it a dictionary term, which the rule will not open; then the same four said
+  as a code stay too.
+- **A list said without a pause**, 第一二三四五章, is 第12345章. Qwen3-ASR put marks
+  into the one such list it was given, which is one sentence by one voice.
+- **A number said in groups**, where the engine writes the pauses: 零九一二，三四五，
+  六七八 would be 0912，三四五，六七八, the first group in figures and the others not.
+  The engine wrote the one it was given as a single run.
+- **Two numbers in a sentence, one short**: 一零二四乘七六八 is 1024乘七六八.
+
+### What is not known
+
+- Nobody has dictated with it on. The switch is off for everybody, this person
+  included.
+- How a person's own voice has its digits written. The fifteen were one synthetic
+  voice, each said once; whether Qwen3-ASR writes a comma into a telephone number that
+  a person says in groups is exactly what that cannot show.
+- What the built-in recogniser writes for digits was not run.
+- 么 for one and 洞 for nought, as some say them in a telephone number, are not in the
+  table.
+
+### Tests
+
+711 in 75 suites, from 685 in 73. `SpokenDigitsRuleTests`, sixteen: off until asked
+for, written in nine shapes, left when short in eight, left in a stretch with a
+quantity's character in ten, left across 點 in five and written after a 點 that is a
+word, left beside a written figure in four, a dictionary term and a stretch reaching
+into one, its place among the marks and
+the spacing, on record and listed, a second pass, a second pass where the spacing rules
+moved what stood beside a run in six, and over four thousand made strings, with the
+other two rules, a person's
+own files asking and refusing, and the everyday sentences with the first acceptance
+case. `TranslateRuleTests`, nine: each character by its entry and only the changed ones
+recorded, with a literal, a match with nothing in the table, a dictionary term, from a
+file, as a person's own rule after the shipped ones, four faults, a rule with neither,
+and a rule that deletes with an empty `replace` as before. One for the wording of the
+setting, and the first-launch, relaunch and each-switch tests carry it. The drawings
+`settings-4-history`, given the height the new switch took from it, and
+`settings-5-digits`, with the switch on, were looked at.
+
 ## 54. An app that stands by behind a picture-in-picture window
 
 2026-12-26, at the user's word. Having made the trip of section 52 they said it is not
@@ -4747,6 +4943,193 @@ All of it is the phone's to answer:
   film, and whether the second is needed.
 - Whether a keyboard that says it has a dictation key may record.
 - What Apple makes of any of it.
+
+## 55. The settings window, with its explanations closed
+
+2026-12-26, at the user's word. This is section 55 and not 54 because 54 is taken on
+the `ios` branch, as 51 and 52 are.
+
+They said the settings on the Mac had too many words in them and that things were hard
+to find; that 句尾不加句號 should be said the positive way, 句尾加句號, a switch that is
+on or off; and that an explanation should be something to press: press the mark and
+the explanation grows out below.
+
+### What was in view
+
+On a first launch the window had ten explanations in view, one under nearly every
+setting, each a row of its own behind an ⓘ that was a picture and did nothing. An
+eleventh appeared when 輸入完成時顯示提示 was switched off. The window is 720 points tall
+and its form scrolls. Only one of the old drawings was tall enough to show where the
+form ended, the one with keeping switched on: 1,786 points of form.
+
+### What it does now
+
+- **Every explanation is closed when the window opens.** The ⓘ stands on the setting's
+  own row, after its name, and is a button. Pressed, the explanation opens under the
+  setting; pressed again, it closes. One open closes no other.
+- **Nothing about it is saved.** Which are open is in `SettingsNotes`, which the window
+  owns. The window is kept when it is closed, so what was open in it would have been
+  too: `SettingsWindow.opens(alreadyShowing:)` empties it each time the window opens,
+  and leaves it when 設定… is chosen while the window is already on the screen, which
+  would otherwise shut what somebody was reading.
+- **The five warnings are not explanations and are always in view**: the key waiting
+  for the Accessibility permission, the mouse waiting for it, a chosen microphone that
+  is not connected, the preview switched on with a model too slow for it, and a history
+  file that could not be read. The lines under each section are as they were. Four of
+  them were warnings before. The fifth, 目前的模型不夠快，說話時不會顯示文字, was an
+  explanation and went behind its mark with the rest, until the review: a switch that
+  is on and doing nothing is a thing to be told, not to go looking for
+  (`SettingsView.previewWarning`).
+- **A setting and its explanation are one row to the form**, so no line is drawn
+  between them. As separate rows the explanation stood between two lines and belonged
+  to neither.
+- **The mark is outside the switch.** A switch that is disabled disables whatever is in
+  its label, and the three rule switches are disabled in "Raw", which is when their
+  explanation, 「原樣」不套用規則，這個選項不會作用, is the thing wanted. So the row is a
+  name, the mark, and a switch with no label of its own, named for the setting to a
+  screen reader; the name is greyed by hand.
+- The mark is the outline `info.circle` in the secondary colour while closed and the
+  filled one in the accent colour while open. It takes a press over 22 by 16 points,
+  no taller than its line: at 20 points tall the ten rows with a mark were 36 points
+  taller between them than rows without, 1,249 points of form against 1,213.
+- It opens over 0.18 s, and at once with Reduce Motion.
+- Two switches have something to say only some of the time and a mark only then.
+  說話時顯示文字 says what it offers while off and has nothing to explain while on;
+  with a model that cannot, its warning stands under it. 輸入完成時顯示提示 says
+  something only while off.
+
+With keeping on and everything closed the form is 1,254 points, from 1,786. As the
+window opens on a first launch it is 1,213, and with all eleven open 1,600.
+
+### 句尾加句號
+
+The switch shows what is saved, turned round. Nothing new is saved:
+`AppSettings.endsWithFullStop` is `dropsFinalFullStop` read and written the other way,
+so the key, the rule's identifier, and a choice made before the wording changed all
+keep their sense.
+
+| saved as `rules.fullstop.drop` | `punctuation.final-full-stop` | 句尾加句號 shows |
+|---|---|---|
+| nothing, a first launch | off | on |
+| false | off | on |
+| true, chosen before today | on | off |
+
+**The window's switch off is the rule on.** `--enable-rule`, `enable:` in a rule file
+and the rule's own description in `rules/default.yaml` say it as they did.
+
+What it says, on: 句尾的句號照辨識引擎寫的留著。有些引擎每次放開按鍵都會補上句號，一段話
+分幾次講就成了好幾句；關掉後，最後那個句號不會打出來。Apple 內建的辨識本來就不寫句號，
+打開也不會替它補。 Off: 每次聽寫最後的句號不會打出來，例如「我覺得可以。」會打成
+「我覺得可以」。中間的句號、問號和驚嘆號都留著。
+
+Two things the positive wording brings with it, neither changed here:
+
+- **On adds nothing.** The name says 加, and on is the engine's own full stop left
+  where it is. The built-in recogniser writes none (section 43) and none is written
+  for it. The explanation says so; the name does not.
+- In "Raw" the switch is greyed out and still shows what is saved turned round, so a
+  person who switched it off sees it off while no rule runs and the engine's full stop
+  is typed.
+
+### The drawings
+
+`SAYINGTYPE_SNAPSHOTS` with `--filter settingsWindow`, eleven drawings where there were
+six. Each now holds the whole form with a little of the window after it; the heights
+are fixed in the test.
+
+| drawing | height was | is | what was seen |
+|---|---|---|---|
+| `settings-1-ready`, dark and light | 960 | 1,240 | as it opens: no explanation, a mark on ten rows, none on 輸入完成時顯示提示, every row the same height |
+| `settings-2-troubles` | 1,220 | 1,480 | nothing open, and the key's warning, the microphone's, the slow model's under the preview switched on, and the two files that could not be read all in view |
+| `settings-3-mouse` | 1,060 | 1,360 | the mouse on and its explanation open, above 按住左鍵幾秒開始 |
+| `settings-4-history` | 1,880 | 1,340 | keeping on, its explanation open, 已保留 and the button under it |
+| `settings-5-digits` | 1,500 | 1,300 | the digits switch on and its explanation open |
+| `settings-6-full-stop-on` | new | 1,300 | 句尾加句號 on, the words above for on |
+| `settings-6-full-stop-off` | new | 1,280 | off, the words for off |
+| `settings-7-all-open`, dark and light | new | 1,640 | all eleven open, each under its own setting with no line between |
+| `settings-8-raw` | new | 1,260 | "Raw": three names and switches greyed, their marks not, one open |
+
+The old drawings were of a form longer than they were, all but the fourth, so four
+of the five showed its upper part only.
+
+### On the screen
+
+The settings window is not among the on-screen tests, which show the indicator, the
+ring, the result and the history window. Its real window is 520 by 720, not resizable,
+with the form scrolling inside, so an explanation that opens cannot change its size.
+Nothing of this was put on the screen. The on-screen tests were run once together with
+the tests below, because those set an attribute on the application while they read:
+fourteen in two suites passed.
+
+### Read as a screen reader is told it
+
+`SettingsTreeTests` puts the view in a window that is never shown and reads what it
+hands to an assistive application, inside the process. SwiftUI builds that only when
+something is listening, and the one way found to make it is the attribute a screen
+reader sets on an application, `AXEnhancedUserInterface`, through the method AppKit
+deprecated in macOS 10.10, called by name so the build has no warning. Neither is
+documented to do this. `AXManualAccessibility` did not. The attribute is put back
+after each reading, and where a system hands nothing over the suite is skipped.
+
+What it read, on this machine:
+
+- Each mark is a button named for its setting, 「句尾加句號」的說明, with the value
+  已收合 or 已展開. The switch beside it is named 句尾加句號.
+- Pressing the mark, by the method a screen reader's press ends in, opens the
+  explanation between that setting's switch and the next setting's name, and pressing
+  again closes it.
+- In "Raw" the three switches are not enabled and their three marks are, and open.
+- With a key that cannot be watched, a microphone that is not connected and the
+  preview on with a model too slow for it, all three warnings are read with no
+  explanation open, and the preview has no mark. With a model that can, or with the
+  switch off, the third is gone.
+
+These five were written after the code. They were seen to fail by breaking the row two
+ways at once, the whole row disabled with its switch and the switch bound to what is
+saved: thirteen expectations in two tests.
+
+### What is not known
+
+- **Nobody has pressed a mark**, with a mouse or with a key. The press in the tests is
+  a method called on a view that is not on the screen.
+- VoiceOver has not been run. What it says aloud for a name and a value was not heard.
+- The mark is a button like any other, so the Tab key reaches it only with keyboard
+  navigation switched on in the system's settings, as with every switch in the window.
+  That was not tried.
+- The opening has not been seen to move: the drawings are still.
+- The app was not built or opened with this. That the real window closes its
+  explanations when it is opened again is held as `opens(alreadyShowing:)` and the one
+  line in `show()` that calls it, and showing the window in a test would take the
+  keyboard from whoever is at the machine.
+- Whether the machine that runs CI hands the tree over, or skips those five.
+- Whether fewer words is what makes things easy to find. The settings are in the order
+  they were.
+
+### Left where it was
+
+Nothing was moved but one line: the mouse's explanation opens under its switch, above
+the seconds, where it used to stand below them. These looked out of place once the
+explanations were closed, and were not touched:
+
+- The mouse's explanation is the only place the window says how a recording begun
+  with the mouse is ended, and to let go before moving. Behind a mark too.
+- The microphone's row showed its explanation or its warning, never both. The mark is
+  there in both cases now and the warning stands under the row.
+- 輸入完成時顯示提示 gains a mark when it is switched off and loses it when on.
+
+### Tests
+
+721 in 76 suites, from 711 in 75; the interface's are 88 in 11, from 78 in 10. Written
+first and seen not to compile, for want of `endsWithFullStop`, `SettingsNotes` and
+`fullStopNote(ends:mode:)`: the switch against what is saved both ways with each change
+announced once, a choice saved before today read as it was and nothing written by
+reading it, the words for on, off and "Raw", explanations closed until asked for and
+closed together, and each mark named for its setting. One more, written with the
+code, for what the window does to them as it opens. The first-launch and relaunch
+tests carry the switch. The slow model's warning was written test first in the review:
+the test of the preview's words and the tree's test of warnings were changed, and did
+not compile until `previewWarning` was there. The count did not change.
+`SettingsTreeTests`, five, above. `./Scripts/lint.sh` ended with 0.
 
 ## 56. Standing by, on a phone: two trials, and what was built
 
@@ -5437,6 +5820,75 @@ of these and to none of the rest.
 
 The copy with the two trial switches is in this session's scratch folder and nowhere
 else, and goes when that is cleared.
+
+## 58. A sound-alike written where it stood before the terms ahead of it were written
+
+2026-12-27. Numbered 58 because 56 and 57 are taken on the `ios` branch. Found by the
+session building the phone's teaching screen, which met it in a photograph and
+reported it without mending it; reproduced and mended on `main`.
+
+**The fault.** `DictionaryResolver.resolve` found the exact terms and the sound-alikes
+in the text as given, wrote the exact terms from the end backwards, and then wrote the
+sound-alikes, from the end backwards, into the text the first pass had left. Going
+backwards keeps places valid inside one pass. It does not across two: every title
+written before a sound-alike is two characters longer than what was heard, and the
+second pass wrote that much too early. It has been so since the resolver's first
+commit.
+
+Through `sayingtype correct --no-user-dictionary --no-user-rules`, the old resolver
+and the new, each run and copied here:
+
+| said | before | now |
+|---|---|---|
+| 鼠疫去澳德賽 | 《鼠疫《奧德賽》德賽 | 《鼠疫》去《奧德賽》 |
+| 鼠疫之後讀澳德賽兩次 | 《鼠疫》之《奧德賽》德賽兩次 | 《鼠疫》之後讀《奧德賽》兩次 |
+| 讀鼠疫跟異鄉人，再讀澳德賽 | 讀《鼠疫》和《異鄉人《奧德賽》讀澳德賽 | 讀《鼠疫》和《異鄉人》，再讀《奧德賽》 |
+| 澳德賽跟鼠疫，還有奧得賽 | 《奧德賽》和《鼠疫》，《奧德賽》得賽 | 《奧德賽》和《鼠疫》，還有《奧德賽》 |
+| 用 Whisper Kit 讀澳德賽 | `Error: offsets 15..<18 fall outside text of length 17` | 用 WhisperKit 讀《奧德賽》 |
+
+The edit is two characters early for every title before it. It writes over whatever
+stands there, the closing mark of the title when the two are close, and leaves the
+tail of the word it meant. A sound-alike with nothing before it that changed length
+was always right, which is the first one in the fourth row and every sentence the
+tests had. The last row is the worse one. A term written shorter than it was heard moves
+the edit late, and near the end of a sentence it falls outside the text;
+`AnnotatedText.replace` throws, the pipeline throws, and in the app that is 辨識失敗
+with nothing typed and nothing in the history. The record of such an edit was wrong
+too, since its original is read from where the edit lands, and so was the place a
+suggestion gave.
+
+**Who meets it.** A sentence with an exact term whose written form differs in length
+from what was heard, and after it a run matched by sound. Three shipped entries match
+by sound. Whether the user's own entries do was not looked at.
+
+**Whether anybody met it cannot be told.** The app's catch for an error after
+recognition showed the notice and logged nothing, so the log of the last seven days,
+which has no such line, says nothing either way. That catch now logs the kind of
+error, never its words. That the sentence itself is lost there is backlog 21d and is
+not mended.
+
+**The mend.** One list of what is to be written, exact terms and sound-alikes
+together, sorted by place and applied from the end. They cannot overlap, because a
+sound-alike is looked for only outside what the exact terms cover. A suggestion, which
+changes nothing, is raised afterwards with its place moved by however much what was
+written before it grew or shrank, so that it stands on its own word in the text the
+resolver returns. Suggestions are still raised last one first, as before. Nothing reads
+a suggestion's place today; the count and the words are what is shown.
+
+**Checked.** Three tests in `PhoneticResolutionTests`, written first and seen to fail
+for this reason, the thrown error among the failures: the last four sentences of the
+table, to which the first was added afterwards, from the run that made the table; that
+the edit's record says 澳德賽 was heard, where it said
+後讀澳; that a suggestion's place holds 奧德瑟 after a title, where it held 後讀奧.
+Then 429 core tests in 48 suites, 116 platform in 9, 88 interface in 11, 78 Qwen3-ASR
+in 7 and 13 built-in in 1 pass, and `./Scripts/lint.sh` ended with 0. The reporting
+session's three sentences, which use another word for the sound-alike, were run
+through the command before and after as well, and are right now.
+
+**Not checked.** No sentence of the user's was run through both. That 奧德薩, a city,
+is written 《奧德賽》 by the shipped entry's own choice to match by sound is a separate
+matter and is as it was. The `ios` branch has the fault until this commit is brought
+over.
 
 ## 59. One's own dictionary on the phone: carried over the cable, and taught
 
@@ -7450,6 +7902,129 @@ Traditional and only when a word was changed (`Pipeline.heard`).
 model and a scripted clock, and one what was heard. The runner was broken 27 ways, one at
 a time, and each was caught.
 
+## 67. Where a word ends, and the forms Taiwan writes
+
+2026-12-27. Numbered past the sections the `ios` branch holds. The user saw that the
+smaller Qwen3-ASR writes Simplified and asked whether that could be mended, or whether
+Simplified is all it can do.
+
+### Can the model be asked for Traditional
+
+Three invented sentences in a synthetic zh_TW voice, both sizes, four ways:
+
+| | 0.6B | 1.7B |
+|---|---|---|
+| as it is asked now | 0 of 3 | 0 of 3 |
+| told in Chinese to write Taiwan's characters | 1 of 3, a word changed | 0 of 3 |
+| shown a Traditional example | 1 of 3, a word changed | 0 of 3 |
+| the language named as Traditional Chinese | 0 of 3 | 0 of 3 |
+
+So conversion stays this program's work, and the question became how good it is. Section
+33 had left 17 of 231 sentences wrong, with the note that most need to know where a word
+ends.
+
+### A yardstick larger than what can be invented
+
+macOS has its interface in the Chinese of Taiwan: 122,945 different strings of six
+characters or more, 2.27 million characters. They were read on this Mac, kept outside
+the repository, folded into Simplified by ICU, converted back and compared. It is not
+how people talk, so beside it stand 252 invented sentences of the kind that are said, 227
+short ones about food, hair, dates and the like, and the 878 Chinese strings of this
+program's own two apps.
+
+| wrong | before | now |
+|---|---|---|
+| macOS, strings | 7,653 | 2,379 |
+| sentences said, of 252 | 58 | 11 |
+| short ones, of 227 | 12 | 7 |
+| this program's own strings, of 878 | 66 | 27 |
+| the 714 words of section 33, alone | 55 | 46 |
+| the 212 sentences of section 33 | 0 | 0 |
+
+In the macOS text 5,810 characters came right that were wrong, and 131 the other way:
+108 are 回覆 where Apple means 回復, 7 are 儘快 for 盡快, and of the rest six or so are
+plainly wrong. What is left there is mostly Apple's own choices, some of which this
+program refuses on purpose: 佈, 瞭解, 計畫, 回復. Of the eleven sentences, eight have a
+spelling that is also written in Taiwan (計劃, 儘量, 發黴, 佔, 一夥, 酸, 個中).
+
+### What was wrong
+
+**The system writes 啓, and Taiwan writes 啟.** 5,093 of the 8,296 wrong characters.
+请开启这个功能 has come out 請開啓這個功能 since the first commit, in every sentence with
+开启, 启动 or 启用 in it, and nobody saw it: the two are nearly the same at the size of
+text. The table's list of variants has the pair, and it was used on the table's phrases
+only. `TaiwanSpellings.forms` is applied to what the system offers. All 6,763 characters
+of GB 2312 were looked through for others: the system gives 580 of them a form outside
+the 5,401 Taiwan uses most, and fifteen have a common one (竪, 鈎, 醖, 鰐, 鉢).
+
+**The system finds its phrases where two words meet.** 歌手表演 has a watch in it, 手表,
+and came out 歌手錶演. So did 選手錶現, 請舉手錶決, 對手錶達不滿 and 一隻手錶示拒絕. Where
+a character is not written as it is by itself and a word begins with it, the word is now
+asked about without what stands before it. A list of eight words did as well by every
+count, and would have written 我的手表現在停了, because 錶現 is there too. Only the
+beginning of a word is asked about: at the end of one, 下面条 is as often 下 and 麵條.
+
+**里.** 公司里, 包包里, 函数里. The system knows some forty words with 裡. The table has
+860 phrases in which 里 stays, because the program it was made for writes 裏 for every 里
+not among them, and this one took the list and not the rule it is the exceptions to. But
+names are not all in it, and the first version wrote 伊裡亞德. So 里 is inside when it
+follows a word of two characters or more, or one of a list of things that have an inside
+(書, 車, 杯), and is a distance after a number. In the macOS text 375 came right and two
+names went wrong.
+
+**Two phrases that disagree.** Section 33 let the system stand wherever another phrase of
+the table agreed with it: 历年 kept 农历年 at 農歷年, and 复交 kept 重复交易 at 重復交易.
+Now the one that is made of whole words is believed. And a character the table has not
+spoken for is looked at again, for a whole word the first pass went past: 太后悔 was read
+as 太后 from the left, and 我再回复你 as 再回.
+
+**Words neither has.** 很準, 很睏, 沖一杯咖啡, 繫安全帶, 麵線, 迴轉壽司 and some fifty more,
+in `TaiwanSpellings.words`. Each is believed only where it is made of whole words, so
+很准 is not found in 很准时, and then over everything, guards included.
+
+### The division into words
+
+The system's own (`CFStringTokenizer`), which the core already used for sound-alikes.
+Two things about it are easy to get wrong. **Asked in the person's language it is useless here**:
+`zh_TW` divides by a Traditional lexicon, and 困难, 农历 and 时间 came apart into single
+characters. `zh-Hans` is stated in the code. **And it divides a clause by what came
+before it**: 考卷发下来了 is right by itself and wrong after 问卷发下去了. It is given one
+clause at a time.
+
+It is asked to settle things and is not an authority. Believing only phrases made of whole
+words was tried twice: with the wrong lexicon it mended 48 and spoiled 111, and with the
+right one it mended 18 and spoiled 32. A vote for the longer phrase was tried and
+changed nothing in any of the texts, and was taken out.
+
+A phrase of two characters that only keeps one is now believed when it is one word where
+it stands, which gives 尼采, 斗笠 and 游牧 back. Not when the table has a second
+spelling for it (海里, 天后), and never for 后: 歌后 is a word, and was found in
+听完这首歌后.
+
+### What it costs
+
+A sentence of 36 characters takes 0.15 ms where it took 0.07, and 1,845 characters 9.5 ms
+where they took 3.6. Listing the spellings of 714 dictionary terms takes 112 ms where it
+took 13, once at launch and once whenever a personal file changes. A term with 里 in it
+is listed with 裡 as well, because the sentence decides and the term is asked about alone.
+
+The 25 bench recordings are the same to the sentence, with the old program and the new
+run one after the other: 16.4% recognised, 15.4% corrected, 7 of 25 exact.
+
+### How it is held
+
+Each rule was taken out by itself, in copies, and the tests' sentences run: every one
+costs at least one sentence, after two that cost none were deleted and three were given a
+sentence. 235 of the 252 sentences have joined `everyday-sentences.txt`.
+
+### What is not done
+
+- 下麵 and 下面, 不准 and 不準 where nothing follows, are left as they were.
+- 后里, the place, comes out 後里. A name belongs in the dictionary.
+- 旧历年 came out right and now comes out 舊歷年; 农历年 is the other way round.
+- The phone has none of this until `main` is merged into `ios`.
+- Nobody has dictated with it.
+
 ## 68. The 0.6B's files on a phone: held to the published ones, and a load that ends the app
 
 2026-12-27, on the Mac and in a simulator. The stage after section 66: what the app needs
@@ -7497,6 +8072,23 @@ Release builds, unsigned, before the review's changes below; they add a few line
 - **The app said in one place only that it had taken a choice back**: in the sheet, where
   nobody had a reason to look. The run that does it says so on the main screen as well.
 
+### The conversion of section 67, with iOS's own word division
+
+`main` was merged the same evening and brought section 67's conversion, which asks the
+system where words end, and that is the phone's system there and not the Mac's. The same
+program was built for both and given the same text, iOS 27.3's in a simulator:
+
+| | strings | wrong on the Mac | wrong on iOS | that differ between the two |
+|---|---|---|---|---|
+| macOS's own Taiwanese strings | 122,945 | 2,379 | 2,379 | 0 |
+| everyday sentences, which must all be right | 447 | 0 | 0 | 0 |
+| sentences of the kind people say | 252 | 11 | 11 | 0 |
+| short ones | 227 | 7 | 7 | 0 |
+| words | 714 | 46 | 46 | 0 |
+| the apps' own strings | 878 | 27 | 27 | 0 |
+
+So what is measured of the conversion on the Mac holds for a phone with that system.
+
 ### What this does not show
 
 - `Scripts/phone-model.sh --to-phone`, which has never run. Its other half has, on the real
@@ -7507,6 +8099,6 @@ Release builds, unsigned, before the review's changes below; they add a few line
 - That a backup leaves the folder out. The app sets the mark on the models folder and reads
   it back, and nothing here can see a backup.
 
-957 tests pass. The stage's logic was broken 57 ways by its builder and four more in the
+957 tests pass, and 1,012 with `main` merged. The stage's logic was broken 57 ways by its builder and four more in the
 review, one at a time. Three were not caught at first: two tests were added or made strict,
 and a branch that nothing reached was taken out.

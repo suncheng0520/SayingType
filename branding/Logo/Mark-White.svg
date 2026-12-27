@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<title>Saying Type — Monoline 44</title>
+
+<path id="wave-short" d="M146 400 V509" fill="none" stroke="#FFFFFF" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="wave-tall" d="M252 250 V634" fill="none" stroke="#FFFFFF" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="y-left" d="M358 401 V604" fill="none" stroke="#FFFFFF" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="y-tail" d="M464 401 V655 c0 56 -15 79 -48 113 l-60 61" fill="none" stroke="#FFFFFF" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="p-comma" d="M670 467 c0 -38 -27 -66 -60 -66 c-25 0 -44 19 -44 44 v44 c0 25 19 44 44 44 c33 0 60 -28 60 -66 Z M670 467 C670 539 648 590 586 634" fill="none" stroke="#FFFFFF" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="e-comma" d="M896 461 c0 -33 -28 -60 -66 -60 c-38 0 -66 27 -66 60 c0 25 19 44 44 44 h44 c25 0 44 -19 44 -44 Z M896 461 C896 541 869 590 802 634" fill="none" stroke="#FFFFFF" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

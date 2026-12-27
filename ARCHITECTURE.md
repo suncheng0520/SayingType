@@ -105,11 +105,22 @@ first (平臺, 傢俱), it finds its two-character protective entries across wor
 (影后 in 看完电影后), and it reads a sentence one way (他钟 before 钟爱). So a guard can
 stop its changes as it stops ICU's, a phrase that changes nothing is believed only at
 three characters or more, and where another phrase of the table over the same character
-agrees with ICU, ICU's spelling stands. Every character that comes out is the one given,
-the one ICU offered, or the one the table writes for a phrase it is in. Traditional text
-is never looked up, so an engine that writes Traditional is untouched by all of this.
-When the resource cannot be found the conversion is ICU's alone and the app says so in
-its log; nothing stops (section 33).
+agrees with ICU, ICU's spelling stands. Traditional text is never looked up, so an
+engine that writes Traditional is untouched by all of this. When the resource cannot be
+found the conversion is ICU's alone and the app says so in its log; nothing stops
+(section 33).
+
+**The system's word division settles what the phrases leave open.** Both sources match
+characters and know nothing of words, so ICU finds a watch in 歌手表演 and the table an
+empress in 太后悔. `WordDivision` says where words end, by the Simplified lexicon and a
+clause at a time, and is asked in four places: which of two phrases that disagree was
+there, whether the system's phrase ran over the beginning of a word, whether a short
+phrase that keeps a character is a word, and whether a 里 follows something that has an
+inside. It is never an authority: believing only whole words spoiled more than it
+mended. `TaiwanSpellings` holds what neither source offers, and is meant to stay small:
+fifteen forms (啟 for ICU's 啓), the 裡 of 公司裡, and some fifty words. Every character
+that comes out is the one given, one of the two sources', or one of those, and a test
+holds it (section 67).
 
 **The dictionary runs before the rules** for two independent reasons. It outranks them, so
 running it first means its output is already in place when the rules try to edit, and the
@@ -415,6 +426,7 @@ rules:
     description: "..."               # for humans and for the "what changed" view
     match: { literal: "," }          # or { regex: "..." }
     replace: "，"                    # $1 templates available with regex
+    # translate: { "一": "1" }       # in place of replace: each character by its entry
     when:
       left: { script: han }
       right: { script: han }
@@ -436,6 +448,22 @@ a person's own files are read, so a file that lists the rule under `disable:` ha
 last word, and within one file off wins over on. `unlessWholeText` is there for it: an
 utterance that is only that sound is an answer, and dropping it would type nothing.
 
+Two more wait in the same way and for another reason, that each is a preference:
+`punctuation.final-full-stop` leaves the full stop off the end of a dictation, and
+`numbers.spoken-digits` writes four or more digits said one by one as figures.
+
+**`translate` is for what one replacement cannot say.** A code read out digit by digit
+is ten characters, each with a figure of its own; a pattern finds the run and no
+template can write it. A rule with a `translate` has no `replace`: each character of the
+match that has an entry is written as that entry, and the rest stay
+(`RuleEngine.translated`). It is the one thing `numbers.spoken-digits` needed that the
+schema did not have. What decides whether a run is digits said one by one is all in
+that rule's pattern: the whole stretch of numerals is matched or none of it, so a
+stretch with 十百千萬億兆 or 兩 in it or beside it is never divided, and a run across
+點 from a number, or touching a figure already written, is left. A figure one space off
+counts as touching, because the spacing rules that run afterwards put that space there,
+and what a first pass left a second must leave. `docs/measurements.md` section 53.
+
 **An edit is the characters that change, not the characters that matched.** A rule that
 corrects a word only in some company has to match the company: `(明天)在(見)` to
 `$1再$2`. Replacing the whole match would record 明天 and 見 as the rule's work, and
@@ -447,7 +475,9 @@ still judged on the whole match.
 **A rule file is checked when it is loaded.** A pattern that does not compile would throw
 on every sentence. A `$3` the pattern has no group for is replaced with nothing, and `\1`
 is read as the digit 1; neither is an error to the system's regular expressions, and each
-quietly damages text. `RuleLoader.fault` refuses all three and names the rule.
+quietly damages text. `RuleLoader.fault` refuses all three and names the rule. Of a
+`translate` it refuses an empty table, a key that is not one character, which would
+never be met and would do nothing, and a rule that has a `replace` as well.
 
 A profile layers over `default.yaml`. A redefined rule replaces the earlier one in place
 rather than being appended, so adjusting a default rule does not move where it runs in the
@@ -988,6 +1018,22 @@ that whoever builds the rest does not rediscover it.
   because an animation in flight goes on writing the window's frame and opacity, and a
   key pressed straight after a sentence would otherwise open on a panel half faded.
   Section 41.
+- **A setting's explanation is closed until it is asked for, and where its parts
+  stand was decided by what goes wrong.** Which explanations are open is in
+  `SettingsNotes`, which the window owns and empties each time it opens
+  (`SettingsWindow.opens(alreadyShowing:)`): the window is kept when it is closed, so
+  SwiftUI's own state would have kept them open, and nothing about them is saved. The
+  mark that opens one stands beside its switch and never inside the switch's label,
+  because a disabled switch disables whatever is in its label, and "Raw", where three
+  switches are greyed out, is where their explanation is wanted. A setting and its
+  explanation are one row to the form, so no line is drawn between them. A warning is
+  not one of these and is always in view. And a switch said the other way round from
+  what is saved is a computed property over the saved one
+  (`AppSettings.endsWithFullStop` over `dropsFinalFullStop`), so the key, the rule and
+  a choice made before the wording changed keep their sense: the window's 句尾加句號
+  **off** is `punctuation.final-full-stop` **on**. `SettingsTreeTests` reads the window
+  as a screen reader is told it, inside the process, by an attribute that is not
+  documented to allow it, and is skipped where that stops working. Section 55.
 
 Platform code belongs in the app target, behind protocols the core can fake in tests.
 

@@ -114,7 +114,16 @@ public struct Rule: Sendable, Codable, Hashable, Identifiable {
     public var description: String
     public var match: RulePattern
     /// The replacement. `$1`-style references are available when `match.regex` is used.
+    /// Empty, and not looked at, in a rule that has a `translate`.
     public var replace: String
+    /// In place of `replace`: what each character of the match is written as. A character
+    /// with no entry here stays as it is.
+    ///
+    /// For what one replacement cannot say. A code read out digit by digit is ten
+    /// characters and each has a figure of its own; a pattern can find the run, and no
+    /// template can write it. The keys are single characters, kept as strings because
+    /// that is what a rule file holds.
+    public var translate: [String: String]?
     public var when: RuleConditions?
     public var enabled: Bool
 
@@ -123,6 +132,7 @@ public struct Rule: Sendable, Codable, Hashable, Identifiable {
         description: String = "",
         match: RulePattern,
         replace: String,
+        translate: [String: String]? = nil,
         when: RuleConditions? = nil,
         enabled: Bool = true
     ) {
@@ -130,6 +140,7 @@ public struct Rule: Sendable, Codable, Hashable, Identifiable {
         self.description = description
         self.match = match
         self.replace = replace
+        self.translate = translate
         self.when = when
         self.enabled = enabled
     }
@@ -138,7 +149,7 @@ public struct Rule: Sendable, Codable, Hashable, Identifiable {
     // key is absent, so `description` and `enabled` are handled by hand. Without this every
     // rule in every file would have to spell out `enabled: true`.
     private enum CodingKeys: String, CodingKey {
-        case id, description, match, replace, when, enabled
+        case id, description, match, replace, translate, when, enabled
     }
 
     public init(from decoder: any Decoder) throws {
@@ -146,7 +157,14 @@ public struct Rule: Sendable, Codable, Hashable, Identifiable {
         id = try container.decode(String.self, forKey: .id)
         description = try container.decodeIfPresent(String.self, forKey: .description) ?? ""
         match = try container.decode(RulePattern.self, forKey: .match)
-        replace = try container.decode(String.self, forKey: .replace)
+        translate = try container.decodeIfPresent([String: String].self, forKey: .translate)
+        // One or the other. A rule with a `translate` need not say `replace`; a rule with
+        // neither has not said what to write, and is refused as it always was.
+        if translate == nil {
+            replace = try container.decode(String.self, forKey: .replace)
+        } else {
+            replace = try container.decodeIfPresent(String.self, forKey: .replace) ?? ""
+        }
         when = try container.decodeIfPresent(RuleConditions.self, forKey: .when)
         enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
     }
@@ -161,6 +179,10 @@ extension Rule {
     /// somebody asks for it, because it is a preference: an engine that ends every hold
     /// of the key with a full stop makes three sentences of a thought said in three holds.
     public static let finalFullStop = "punctuation.final-full-stop"
+
+    /// The shipped rule that writes four or more digits said one by one as figures. Off
+    /// until somebody asks for it, because it is a preference: 二零二六 is not wrong.
+    public static let spokenDigits = "numbers.spoken-digits"
 }
 
 /// One `rules/*.yaml` file.

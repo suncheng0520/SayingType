@@ -20,6 +20,10 @@ public struct PhraseTable: Sendable {
 
     /// Each Simplified phrase, with the Traditional it is written as. The same length.
     private let phrases: [String: String]
+    /// The phrases the table gives more than one spelling for: 天后, and 天後.
+    private let severalSpellings: Set<String>
+    /// The characters that are not written the same in every phrase they are in: 里, 发, 后.
+    private let spelledSeveralWays: Set<Character>
     /// The lengths of the phrases that begin with a character, longest first.
     private let lengths: [Character: [Int]]
     /// A character of OpenCC's own standard, with the one Taiwan writes: 裏 and 裡.
@@ -32,24 +36,43 @@ public struct PhraseTable: Sendable {
     ///     of which the first is the usual one. Lines beginning with `#` are comments.
     ///   - variants: the same, for single characters.
     public init(phrases text: String, variants variantText: String) {
+        var variants: [Character: Character] = [:]
+        for (key, value, _) in Self.entries(of: variantText)
+        where key.count == 1 && value.count == 1 {
+            if let from = key.first, let to = value.first, from != to { variants[from] = to }
+        }
+        self.init(entries: Self.entries(of: text), variants: variants)
+    }
+
+    /// A table written in the program.
+    init(_ phrases: KeyValuePairs<String, String>) {
+        self.init(entries: phrases.map { ($0.key, $0.value, false) }, variants: [:])
+    }
+
+    private init(entries: [Entry], variants: [Character: Character]) {
         var phrases: [String: String] = [:]
+        var severalSpellings: Set<String> = []
+        var spellings: [Character: Character] = [:]
+        var spelledSeveralWays: Set<Character> = []
         var lengths: [Character: Set<Int>] = [:]
-        for (key, value) in Self.entries(of: text) {
+        for (key, value, hasOthers) in entries {
             let length = key.count
             // A phrase of one character is the system's business, and one whose spelling
             // is a different length cannot be laid over the text it replaces. The
             // published table has neither.
             guard length > 1, value.count == length, let first = key.first else { continue }
             phrases[key] = value
+            if hasOthers { severalSpellings.insert(key) }
+            for (from, to) in zip(key, value)
+            where spellings.updateValue(to, forKey: from) ?? to != to {
+                spelledSeveralWays.insert(from)
+            }
             lengths[first, default: []].insert(length)
         }
         self.phrases = phrases
+        self.severalSpellings = severalSpellings
+        self.spelledSeveralWays = spelledSeveralWays
         self.lengths = lengths.mapValues { $0.sorted(by: >) }
-
-        var variants: [Character: Character] = [:]
-        for (key, value) in Self.entries(of: variantText) where key.count == 1 && value.count == 1 {
-            if let from = key.first, let to = value.first, from != to { variants[from] = to }
-        }
         self.variants = variants
     }
 
@@ -65,12 +88,14 @@ public struct PhraseTable: Sendable {
     public static let phrasesFile = "STPhrases.txt"
     public static let variantsFile = "TWVariants.txt"
 
-    private static func entries(of text: String) -> [(key: String, value: String)] {
+    private typealias Entry = (key: String, value: String, hasOthers: Bool)
+
+    private static func entries(of text: String) -> [Entry] {
         text.split(whereSeparator: \.isNewline).compactMap { line in
             guard !line.hasPrefix("#"), let tab = line.firstIndex(of: "\t") else { return nil }
             let spellings = line[line.index(after: tab)...].split(separator: " ")
             guard let usual = spellings.first else { return nil }
-            return (String(line[..<tab]), String(usual))
+            return (String(line[..<tab]), String(usual), spellings.count > 1)
         }
     }
 
@@ -80,37 +105,63 @@ public struct PhraseTable: Sendable {
         let start: Int
         /// As long as the phrase. A character the table leaves as it is, is here too.
         let written: [Character]
+        /// Whether the table has another spelling for it as well.
+        let hasOtherSpellings: Bool
     }
 
     /// The phrases of the table found in `source`, the longest first from the left.
     ///
-    /// - Parameter isEligible: whether the character at a position may be part of a
-    ///   phrase. A phrase is matched only where every character of it is.
-    func matches(in source: [Character], where isEligible: (Int) -> Bool) -> [Match] {
+    /// - Parameters:
+    ///   - isEligible: whether the character at a position may be part of a phrase. A
+    ///     phrase is matched only where every character of it is.
+    ///   - isAccepted: whether a phrase found may be taken, by where it begins and how
+    ///     long it is. A shorter one from the same place is tried when it may not.
+    func matches(
+        in source: [Character], where isEligible: (Int) -> Bool,
+        accepting isAccepted: (_ start: Int, _ length: Int) -> Bool = { _, _ in true }
+    ) -> [Match] {
         var found: [Match] = []
         var index = 0
         while index < source.count {
-            guard let length = longestPhrase(in: source, at: index, where: isEligible),
-                let written = phrases[String(source[index..<(index + length)])]
+            guard
+                let length = longestPhrase(
+                    in: source, at: index, where: isEligible, accepting: isAccepted),
+                case let phrase = String(source[index..<(index + length)]),
+                let written = phrases[phrase]
             else {
                 index += 1
                 continue
             }
-            found.append(Match(start: index, written: written.map { variants[$0] ?? $0 }))
+            found.append(
+                Match(
+                    start: index, written: written.map { variants[$0] ?? $0 },
+                    hasOtherSpellings: severalSpellings.contains(phrase)))
             index += length
         }
         return found
     }
 
-    /// Whether some phrase of the table lying over `index` writes `character` there.
+    /// Whether it takes a phrase to say how this character is written. For most it does not.
+    func hasSeveralSpellings(_ character: Character) -> Bool {
+        spelledSeveralWays.contains(character)
+    }
+
+    /// What one phrase of the table says about one character.
+    struct Reading {
+        let start: Int
+        let length: Int
+        /// The character as this phrase writes it.
+        let written: Character
+    }
+
+    /// Every phrase of the table lying over `index`, and what it writes there.
     ///
-    /// Not the phrase that was matched, necessarily. The match takes the longest phrase
-    /// from the left and never looks back, so 他钟爱 is read as 他钟 and 爱, when 钟爱 was
-    /// there to be found.
-    func hasPhrase(
-        writing character: Character, at index: Int, in source: [Character],
-        where isEligible: (Int) -> Bool
-    ) -> Bool {
+    /// The match takes the longest phrase from the left and never looks back, so 他钟爱 is
+    /// read as 他钟 and 爱, when 钟爱 was there to be found. These are all that were there.
+    func readings(
+        at index: Int, in source: [Character], where isEligible: (Int) -> Bool
+    ) -> [Reading] {
+        var found: [Reading] = []
         for start in stride(from: index, through: max(0, index - Self.longestKnown + 1), by: -1) {
             guard let lengths = lengths[source[start]] else { continue }
             for length in lengths where start + length > index && start + length <= source.count {
@@ -118,23 +169,26 @@ public struct PhraseTable: Sendable {
                     (start..<(start + length)).allSatisfy(isEligible)
                 else { continue }
                 let there = Array(written)[index - start]
-                if (variants[there] ?? there) == character { return true }
+                found.append(
+                    Reading(start: start, length: length, written: variants[there] ?? there))
             }
         }
-        return false
+        return found
     }
 
     /// No phrase in the published table is longer.
     private static let longestKnown = 12
 
     private func longestPhrase(
-        in source: [Character], at index: Int, where isEligible: (Int) -> Bool
+        in source: [Character], at index: Int, where isEligible: (Int) -> Bool,
+        accepting isAccepted: (_ start: Int, _ length: Int) -> Bool
     ) -> Int? {
         guard isEligible(index), let lengths = lengths[source[index]] else { return nil }
         return lengths.first { length in
             index + length <= source.count
                 && phrases[String(source[index..<(index + length)])] != nil
                 && ((index + 1)..<(index + length)).allSatisfy(isEligible)
+                && isAccepted(index, length)
         }
     }
 }

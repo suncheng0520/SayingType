@@ -27,13 +27,13 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-27)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 427 core tests in
-49 suites, 116 platform tests in 9, 77 interface tests in 10, 116 Qwen3-ASR engine tests in
-9, 13 built-in engine tests in 1 and 208 phone tests in 14 pass: 957 in 92 on the `ios`
-branch. `main` has gone on since the branch was cut and has what this one lacks (digits
-written as figures, the settings' closed explanations). Eight of the Qwen3-ASR tests run the real model and
-are skipped on a machine that does not have it, CI included, and in a worktree that has not
-run `Scripts/make-fixture-audio.sh`, because the recording they read is not in git. Fourteen of the interface tests draw the screens or show the real windows, and
+run end to end, with either engine. The menu-bar app exists and dictates. 465 core tests in
+52 suites, 116 platform tests in 9, 94 interface tests in 12, 116 Qwen3-ASR engine tests in
+9, 13 built-in engine tests in 1 and 208 phone tests in 14 pass: 1,012 in 97 on the `ios`
+branch, which has all of `main` as of `f42c654`. Eight of the Qwen3-ASR tests run the real
+model and are skipped on a machine that does not have it, CI included, and in a worktree
+that has not run `Scripts/make-fixture-audio.sh`, because the recording they read is not in
+git. Fifteen of the interface tests draw the screens, the menu-bar mark or the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
 when asked.
 
@@ -44,15 +44,16 @@ Built and covered by tests:
 - `DictionaryResolver`, exact longest-match, idempotent, annotating canonical terms so rules
   see the same structure however the user phrased something. **Exact terms and
   sound-alikes are found in the text as given and written as one list, from the end**
-  (2026-12-27, mended on `main` and brought here file for file, `f322ce5` there). They
-  were two passes, and the second wrote where its words had stood before the first
-  changed the text's length; after a term written shorter than it was heard the edit
-  fell past the end and threw, which costs the sentence. Found by the session building
-  the phone's teaching screen. Do not give the resolver a second pass over text an
-  earlier pass has changed. The Mac's controller logs the kind of error when
-  correcting throws and still loses the sentence (backlog 21d on `main`); the phone's
-  `DictationModel` already logged it and shows the sentence as it was heard. Section
-  58, which is in `main`'s `docs/measurements.md` and not this branch's
+  (2026-12-27). They were two passes, and the second wrote where its words had stood
+  before the first changed the text's length: 鼠疫去澳德賽 came out 《鼠疫《奧德賽》德賽,
+  and after a term written shorter than it was heard the edit fell past the end and
+  threw, which in the app is 辨識失敗 with the sentence gone. In the code since its
+  first commit, found by the session building the phone's teaching screen. Do not
+  give the resolver a second pass over text an earlier pass has changed. **The app
+  logged nothing when correcting threw**, so whether anybody met it cannot be told;
+  it logs the kind of error now, and that the sentence is lost there is backlog 21d,
+  open. The phone's `DictationModel` always logged it and shows the sentence as it was
+  heard. `docs/measurements.md` section 58
 - `ScriptNormalizer`, Simplified to Traditional, which **leaves alone what is already
   Traditional** (2026-12-19). ICU does the converting and this decides which of its
   changes to make. The text is asked which script it is in, clause by clause: Whisper
@@ -60,9 +61,9 @@ Built and covered by tests:
   and needs nearly all of them. In Traditional text only characters that exist only in
   Simplified are converted. `ConversionGuards` then stops the changes Taiwan does not
   write (沉 to 沈, 了解 to 瞭解, 公布 to 公佈, 家具 to 傢具, 挽回 to 輓回). **A guard can
-  only stop a change**: every character that comes out is the one given or the one ICU
-  offered. Do not add a guard for two characters that can meet across a word boundary
-  with the other meaning (天后 in 三天后); nothing here knows where words end. On the 25
+  only stop a change**: where one objects, the character given stays. Do not add a guard
+  for two characters that can meet across a word boundary with the other meaning (天后 in
+  三天后): a guard does not know where words end, and `WordDivision` below does. On the 25
   recordings conversion now makes no wrong change with either engine;
   `docs/measurements.md` sections 22 and 31
 - `PhraseTable`, OpenCC's phrases laid over ICU where the text is Simplified
@@ -82,6 +83,26 @@ Built and covered by tests:
   anything new, run it over those. The bundle is found by `PhraseTable.shippedFolder`
   and not by SwiftPM's `Bundle.module`, which stops the program when the bundle is
   missing; without it conversion is ICU's alone and the app's log says so. Section 33
+- `WordDivision` and `TaiwanSpellings`, what conversion lacked (2026-12-27, backlog 27l,
+  after the user asked whether the Simplified could be mended). **The model cannot be
+  asked for Traditional**: told to, shown an example or given the language's name, the
+  0.6B did it for one sentence of three and changed a word, and the 1.7B never. Measured
+  on macOS's own Taiwanese interface text and on 252 sentences of the kind people say, 58
+  of those came back wrong and 11 do, most of them with a spelling that is also Taiwan's.
+  **ICU writes 啓 for 启, and 開啓 and 啓動 had been typed since the first commit**;
+  `TaiwanSpellings.forms` has fifteen such. Neither source knows words, so 歌手表演 was
+  typed 歌手錶演 and 太后悔 kept its 后. The system's word division now settles what the
+  phrases leave open, **and is not an authority**: believing only whole words spoiled
+  more than it mended, twice. **It is asked in `zh-Hans`, stated in the code, and a
+  clause at a time**: in `zh_TW` it cuts Simplified words into single characters, and
+  given a whole text it divides a clause by what came before it. 里 becomes 裡 after a
+  word of two characters or one of `holders`, and not after a number. **Do not put a
+  character names are spelled with in `holders`**, or 伊里亞德 is 伊裡亞德. A word in
+  `TaiwanSpellings.words` is believed over everything, wherever it is made of whole
+  words: before adding one, think of the sentence where those characters mean something
+  else. A dictionary term with 里 in it is listed under both spellings. Still wrong: 下麵
+  and 下面, 不准 where nothing follows, the place 后里. Nobody has dictated with it;
+  `docs/measurements.md` section 67
 - `RuleEngine`, YAML rules with span-aware conditions, profiles default/writing/coding/chat.
   A space goes between Chinese and an English word, in every profile (backlog 27g,
   decided by the user on 2026-12-19: 統一加). A number with no letter in it is left as
@@ -144,13 +165,43 @@ Built and covered by tests:
   the very end and nothing else: full stops inside, ？ and ！, a run of full stops, an
   ellipsis and an English period all stay, and text that is only a full stop is left.
   **It ships `enabled: false` because it is a preference**, and is asked for as the
-  hesitation rule is: the setting 句尾不加句號 (`AppSettings.dropsFinalFullStop`),
-  `--enable-rule`, or `enable:`. Its identifier begins `punctuation.`, so the history
+  hesitation rule is: the setting 句尾加句號 switched off (`AppSettings.dropsFinalFullStop`),
+  `--enable-rule`, or `enable:`. **The switch is said the positive way since
+  2026-12-26, at the user's word, and what is saved did not change**: it shows
+  `AppSettings.endsWithFullStop`, which is `dropsFinalFullStop` turned round, so it is
+  on until a person switches it off and on means the engine's own full stop is left
+  where it is. Nothing is added for an engine that writes none. Its identifier begins `punctuation.`, so the history
   window counts it with the other marks and does not list it. Of 25 recordings through
   Qwen3-ASR, 24 ended in a full stop and none does with the rule, nothing else
   changed. **It does not touch a full stop at a pause inside one hold**, and whether
   that is the break the user sees has not been answered. Nobody has dictated with it
   on; `docs/measurements.md` section 44
+- Digits said one by one, written as figures (2026-12-25, backlog 18k, at the user's
+  word; built in another session and reviewed in this one). They read out an error
+  code and got ten Chinese numerals, which is what Qwen3-ASR writes every time; Whisper
+  writes figures by itself. `numbers.spoken-digits` writes a run of four or more of
+  零〇一二三四五六七八九 as figures: 二零零三三二九三九六 is 2003329396 and 二零二六年
+  is 2026年. **It ships `enabled: false` because it is a preference**, asked for as the
+  other two are: the setting 一串數字寫成阿拉伯數字
+  (`AppSettings.writesDigitsAsFigures`), `--enable-rule`, or `enable:`. Four is the
+  user's choice over three, so 一零一, 九二一 and 二二八 stay as heard. **The whole
+  stretch of numerals is judged or none of it**: one with 十百千萬億兆 or 兩 in it or
+  touching it is a quantity or a saying (二十三, 一五一十, 三三兩兩, counting to ten)
+  and nothing in it changes. A run across 點 from a number is left (三點一四一五九),
+  and so is one that touches a figure already written or stands one space from it,
+  which is what keeps a second pass from writing what the first left. **Quantities are
+  not its work and were refused on purpose** (二十三 to 23, backlog 18l): that would
+  have to understand 一百多, 萬一 and 十分. A rule was a pattern and one replacement, which
+  cannot give each character a figure of its own, so the schema grew by `translate`, a
+  table from one character to what it is written as, checked by `RuleLoader.fault` and
+  usable from a person's own file. **What it writes that a person may not want, and
+  has no guard**: counting (倒數五四三二一 is 倒數54321), a saying made of digits
+  (七七八八 is 7788; a dictionary term keeps it), a list said without a pause, and a
+  number said in groups if the engine writes the pauses. Each guard would refuse a
+  code that looks the same. Of 25 recordings and 212 everyday sentences it changes
+  none, because none has such a run; where it writes was seen on fifteen sentences in
+  a synthetic voice. Nobody has dictated with it on; `docs/measurements.md` section
+  53, numbered past the two the `ios` branch holds
 - `Pipeline`, script then dictionary then rules, with modes raw/correct/polish
 - `TranscriptionEngine` and `WhisperKitEngine`. The engine itself has no tests, because it
   cannot run without a model; what it decides is in `docs/measurements.md` section 24. Its
@@ -402,8 +453,10 @@ Built and covered by tests:
   dictionary term, and what the dictionary and rules change most. **It writes nothing
   and changes nothing**: a person reads it and decides. **When this session runs it on
   a real history, what it prints leaves the machine by way of the conversation**, so
-  the user is asked each time, or runs it themselves. Nobody has switched keeping on,
-  and the report has never seen a real history; `docs/measurements.md` section 50
+  the user is asked each time, or runs it themselves. Keeping is switched on on the
+  user's Mac: the log at a launch on 2026-12-27 says `put back 26 of 26 kept
+  sentences`. The report has never seen that history or any real one;
+  `docs/measurements.md` section 50
 - The history window and teaching a word (2026-12-19, step 8 of the second plan).
   `HistoryWindow` in the interface target, an ordinary window that takes the keyboard,
   opened from the top of the menu's history. Each sentence shows what the dictionary and
@@ -494,7 +547,21 @@ Built and covered by tests:
   `DictationStatus` is what the controller is doing, for views to read. The menu is short
   now: warnings, how to dictate, 歷史記錄, the last result, Correct Clipboard, 設定…. All
   that is chosen once and left is in the settings window, which also opens when the app is
-  opened a second time. Polish is not offered there, because it is not built. **A panel is
+  opened a second time. Polish is not offered there, because it is not built. **Every
+  explanation in the settings is closed until its ⓘ is pressed** (2026-12-26, at the
+  user's word: too many words, and things were hard to find). The mark stands after the
+  setting's name and opens the explanation under it; which are open is in
+  `SettingsNotes`, saved nowhere, and emptied each time the window opens. **A warning is
+  not an explanation and is always in view**: a permission waited for, a chosen
+  microphone that is not connected, a history file that cannot be read, a preview
+  switched on with a model too slow for it. Put a new setting's words behind a mark, and
+  a thing the person must be told in a warning. The mark is outside the switch, because
+  a disabled switch disables what is in its label and 原樣 is when a rule's explanation
+  is wanted. `SettingsTreeTests` reads the window as a screen reader is told it, from a
+  view in a window that is never shown, and presses the marks by the method a screen
+  reader's press ends in; how it gets the tree is not documented to work, and it is
+  skipped where nothing is handed over. Nobody has pressed a mark with a mouse, and
+  VoiceOver and Tab have not been tried; section 55. **A panel is
   sized by asking SwiftUI (`NSHostingController.sizeThatFits`), never from the hosting
   view's `fittingSize`**, which answered zero in the real window while every drawing of it
   looked right. `SAYINGTYPE_SNAPSHOTS=folder` draws every screen to PNG, which is how to
@@ -509,6 +576,35 @@ Built and covered by tests:
   changed size. And the room for the words in the indicator is a stated height, because
   the panel is sized once, before there are any words, and empty text asked for 22 points
   less than one word did; `docs/measurements.md` sections 28 and 29
+- The logo, and the Mac app's icon made from it (2026-12-27, at the user's word:
+  「logo 套用所有應用」, with the pack they had made). `branding/` holds the pack as it
+  came, less its Android part, which has no app, and its iOS icon set, which belongs
+  to the phone's project on the `ios` branch: the vector originals, their renderings
+  and the designer's `README.txt`. **Nothing in `branding/` is redrawn or recoloured
+  here; a change to the logo is a new pack from the user.** The logo's rounded square
+  fills its canvas, which is right for a phone, where the system cuts the shape; a Mac
+  draws an icon as given, and every other icon leaves a margin. So
+  `Scripts/make-mac-icon.swift` draws the body at 824 of 1024 with a soft shadow, once,
+  into `branding/mac/AppIcon-1024.png`, which is kept; run it again when the logo
+  changes. `make-app.sh` makes the ten sizes from that with `sips` and `iconutil`,
+  which come with macOS, and stops if the master is missing. The app has no Dock icon:
+  this is what Finder, the privacy lists in System Settings and the permission prompts
+  show. Drawn as the system gives it (`NSWorkspace.icon(forFile:)`) beside Notes and
+  Calculator, it is their size and shape, with no plate behind it, down to 16 points.
+  **The menu-bar item is the logo's mark**, where it was the character 聽 (the same
+  day, at the user's word: 「選單列的聽字換成標誌」). `MenuBarMark`, in the interface
+  target, draws the six strokes of `branding/Logo/Mark-White.svg` as a template, 18
+  points high, so the system colours it for a light bar or a dark one. **The strokes in
+  the code are that file's path data word for word, and a test holds them to the
+  file**: a new logo changes those six lines. They are drawn and not loaded from the
+  bundle, because the item is the app's only door; if they cannot be read the item
+  falls back to 聽. A command the logo does not use today is refused, not guessed at.
+  With a permission missing, ⚠ stands beside the mark, as it stood beside the
+  character. `SAYINGTYPE_SNAPSHOTS=folder ./Scripts/test.sh --filter MenuBarMarkTests`
+  draws it at 16 and 18 points on a light bar and a dark one beside two of the
+  system's symbols, which is how 18 was chosen: at 16 its strokes were thinner than
+  its neighbours'. **Nothing here can photograph the real menu bar**, and nobody has
+  said how the mark looks there, or the icon in Finder or in System Settings
 
 Acceptance case 001 passes from text, and from its synthesised audio with either engine
 and no vocabulary sent (run on 2026-12-19; Whisper mishears two names in it and the
@@ -848,8 +944,8 @@ until the app is deleted; the user has not been told what to do with it.
   「logo 套用所有應用」). `iOS/App/Assets.xcassets/AppIcon.appiconset` is the iOS set
   of the pack they gave, the same bytes: one image with its dark and its tinted
   form. **Nothing in it is redrawn or recoloured here; a change to the logo is a new
-  pack from the user.** The pack's originals and the Mac's icon are in `branding/`
-  on `main`, where the menu bar shows the mark too. The app's target names the set
+  pack from the user.** The pack's originals and the Mac's icon are in `branding/`,
+  and the Mac's menu bar shows the mark too. The app's target names the set
   and the keyboard has none. Seen on a simulator's Home Screen in its ordinary form;
   the dark and tinted forms are in the compiled catalog and nobody has looked at
   them. On the phone with the build of 2026-12-27, where nobody has said how it looks
@@ -889,7 +985,7 @@ system's own question
 about speech
 recognition says the sound is sent to Apple, above our line that says it is not; the
 engine refuses when the device cannot do it alone. `iOS/README.md`,
-`docs/measurements.md` sections 51, 52, 54, 56, 57, 59, 60 and 61; 58 is `main`'s.
+`docs/measurements.md` sections 51, 52, 54, 56, 57, 59 to 66 and 68.
 
 Not built: Polish mode.
 
@@ -912,7 +1008,7 @@ issues needs a remote and the user's go-ahead.
 
 ## Dev environment (verified 2026-12-16)
 
-- macOS 27.3, arm64. Xcode 27.3 from the App Store is the active developer directory (`xcode-select -p`), with Swift 6.4.4. `swift build`, `swift test`, `swift format` and `xcodebuild` all work with no environment set.
+- macOS 27.4 on 2026-12-27, and 27.3 when the rest of this was verified; arm64. Xcode 27.3 from the App Store is the active developer directory (`xcode-select -p`), with Swift 6.4.4. `swift build`, `swift test`, `swift format` and `xcodebuild` all work with no environment set.
 - The build is SwiftPM-only by choice now rather than by necessity. Do not add `.xcodeproj` or `.xcworkspace` files. The one exception is `iOS/SayingType.xcodeproj`, which the user allowed on 2026-12-24 for the phone app's folder only: an app with an extension cannot be made by SwiftPM alone.
 - **There is no toolchain workaround any more.** Until 2026-12-16 this machine had only the Command Line Tools, whose stale Swift 5.10 `*.private.swiftinterface` files broke SwiftPM, and every `swift` command needed `SWIFTPM_CUSTOM_LIBS_DIR` from `Scripts/env.sh`. That file, `Scripts/bootstrap-toolchain.sh` and the mirror in `~/.local/swiftpm-fix` are deleted. If `Undefined symbols: PackageDescription.Package.__allocating_init(...)` or `no such module 'PackagePlugin'` ever comes back, the active developer directory has returned to the Command Line Tools: check `xcode-select -p` before anything else. `docs/measurements.md` sections 1 and 23 have the history.
 - After Xcode is installed or updated, every developer tool stops until its licence is accepted, `git` included, with `You have not agreed to the Xcode license agreements`. The fix is `sudo xcodebuild -license accept`, which needs the user's password, so ask them.
@@ -950,6 +1046,7 @@ swift run -c release sayingtype words                                        # w
 swift run sayingtype correct --no-user-dictionary --no-user-rules "text"     # shipped files only
 swift run sayingtype correct --enable-rule fillers.hesitation-clause --explain "嗯，text"   # a rule that waits to be asked for
 swift run sayingtype correct --enable-rule punctuation.final-full-stop "text。"             # and the other one
+swift run sayingtype correct --enable-rule numbers.spoken-digits "錯誤碼是二零零三"         # and the third
 swift run sayingtype bench-record                           # record yourself reading sentences
 swift run sayingtype bench --details                        # compare engines on those recordings
 ./Scripts/as-app.sh bench --models apple-speech,qwen3-asr   # the same as the app, which the built-in engine needs
@@ -979,7 +1076,7 @@ Package.swift                 # name is set explicitly; the directory name has s
 Sources/
   SayingTypeCore/              # pure Swift: no AppKit, AVFoundation or WhisperKit
     Text/                     # AnnotatedText, Layer, Edit, ScriptNormalizer, ConversionGuards,
-                              #   PhraseTable, ChangeSummary
+                              #   PhraseTable, WordDivision, TaiwanSpellings, ChangeSummary
     Resources/opencc/         # OpenCC's two tables and its licence: data, never edited
     Dictionary/               # TermDictionary, DictionaryLoader, DictionaryResolver,
                               #   TaughtTerms
@@ -1013,8 +1110,9 @@ Tests/
                               #   and everyday sentences it must get right from Simplified
   Fixtures/audio/             # generated by Scripts/make-fixture-audio.sh, git-ignored
 Scripts/                      # test, lint, make-app, make-signing-cert,
-                              #   make-fixture-audio, as-app, phone-dictionary,
-                              #   phone-model
+                              #   make-fixture-audio, as-app, make-mac-icon,
+                              #   phone-dictionary, phone-model
+branding/                     # the logo as the user gave it, and mac/, the icon's master
 dictionary/                   # global, books, people, ai, programming, projects/
 rules/                        # default, writing, coding, chat
 docs/                         # measurements.md (the evidence base), backlog.md
@@ -1086,7 +1184,7 @@ Resolver semantics:
 
 ### Rule Engine
 
-Rules are YAML data in `rules/`, applied in file order, deterministic, and unit-tested as before/after pairs. A person's own rule files run after them. A rule's edit is only the characters it changes, whatever its pattern matched. Expected rule kinds: punctuation normalization (full-width in Chinese text, half-width in code), CJK/Latin spacing, optional filler removal (built for a clause that is only 嗯 or 哦, off until asked for; 那個 and 就是 cannot be told from words by a rule), number formatting, and conjunction normalization with structural context. A rule with `enabled: false` waits for `enable:` or a setting; a rule that removes text leaves a record of it. Rules may read dictionary spans and their categories. Rules may not modify text inside a dictionary span.
+Rules are YAML data in `rules/`, applied in file order, deterministic, and unit-tested as before/after pairs. A person's own rule files run after them. A rule's edit is only the characters it changes, whatever its pattern matched. Expected rule kinds: punctuation normalization (full-width in Chinese text, half-width in code), CJK/Latin spacing, optional filler removal (built for a clause that is only 嗯 or 哦, off until asked for; 那個 and 就是 cannot be told from words by a rule), number formatting, and conjunction normalization with structural context. A rule says what to write with `replace`, or with `translate`, a table from one character to what it is written as, for what one replacement cannot say. A rule with `enabled: false` waits for `enable:` or a setting; a rule that removes text leaves a record of it. Rules may read dictionary spans and their categories. Rules may not modify text inside a dictionary span.
 
 ### LLM (Polish mode only)
 

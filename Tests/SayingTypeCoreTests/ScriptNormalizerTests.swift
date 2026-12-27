@@ -265,18 +265,23 @@ struct TraditionalIsLeftAloneTests {
                     Array(text), Array(system(text)), Array(convert(text))
                 )
                 #expect(result.count == given.count)
+                // The system's, in the form Taiwan writes that character.
+                let formed = offered.map { TaiwanSpellings.forms[$0] ?? $0 }
                 for index in result.indices {
+                    let phrases = [table, TaiwanSpellings.words].flatMap {
+                        $0.readings(at: index, in: given, where: { _ in true })
+                    }
                     #expect(
-                        result[index] == given[index] || result[index] == offered[index]
-                            || table.hasPhrase(
-                                writing: result[index], at: index, in: given, where: { _ in true }),
+                        result[index] == given[index] || result[index] == formed[index]
+                            || phrases.contains { $0.written == result[index] }
+                            || (given[index] == "里" && result[index] == "裡"),
                         "\(text) at \(index)")
                 }
                 // And with no table there are only the first two.
                 let plain = Array(alone.convert(text))
                 #expect(
                     plain.indices.allSatisfy {
-                        plain[$0] == given[$0] || plain[$0] == offered[$0]
+                        plain[$0] == given[$0] || plain[$0] == formed[$0]
                     }, "\(text)")
             }
         }

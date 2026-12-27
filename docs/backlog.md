@@ -287,11 +287,32 @@ Qwen3-ASR and Whisper close whatever they are given with a full stop, so a thoug
 in three holds of the key is three sentences. The built-in recogniser writes no full stop
 at all, and the person using the app found its text broke less badly for it (section
 43). `punctuation.final-full-stop` leaves the last full stop off a dictation and nothing
-else, off until asked for as the hesitation rule is: the setting 句尾不加句號,
-`--enable-rule`, or `enable:`. Of 25 recordings through Qwen3-ASR, 24 ended in one and
+else, off until asked for as the hesitation rule is: the setting, `--enable-rule`, or
+`enable:`. The setting was 句尾不加句號 and since 2026-12-26 is 句尾加句號, on until
+changed, where **off** is the rule on (item 34b); what is saved kept its sense. Of 25 recordings through Qwen3-ASR, 24 ended in one and
 none does with the rule, with no other character changed. Built at the person's word;
 whether a full stop at the end of a hold is what they meant by a bad break has not been
 answered, and a full stop at a pause inside a hold is not touched. Section 44.
+
+**18k. Digits said one by one** `area:rules` **done as a rule to ask for, not yet dictated with**
+An error code read aloud came out as ten Chinese numerals, which is how Qwen3-ASR writes
+every digit; Whisper writes figures by itself. `numbers.spoken-digits` writes a run of
+four or more of 零〇一二三四五六七八九 as figures, off until asked for as the two rules
+above are: the setting 一串數字寫成阿拉伯數字, `--enable-rule`, or `enable:`. A stretch
+with 十百千萬億兆 or 兩 in it or beside it is left whole, so is a run across 點 from a
+number or touching a figure already written, and a dictionary term is never opened. Four is the person's choice, so that
+一零一 and 二二八 stay. It needed one addition to a rule file, `translate`, a table from
+a character to what it is written as, which a person's own rules may use. The 212
+everyday sentences and the 25 recordings have no such run and are unchanged by it; what
+it writes was seen on fifteen synthesised sentences. **Not settled, and the person has
+not seen them:** counting is written too (倒數54321), so is a saying made only of digits
+(七七八八 as 7788), and a number said in groups with marks between would have only its
+long groups in figures. Section 53.
+
+**18l. Quantities as figures** `area:rules`
+二十三 to 23, 三百五十 to 350. Asked about with 18k and left out: it would have to tell
+一百多, 萬一, 十分 and 一五一十 from numbers, which a pattern cannot. Whisper does it by
+itself. Not planned.
 
 **18i. The audio system took twelve seconds to answer, twice** `area:app`
 `the audio system answered in 12605 ms` and `12125 ms` in the log, both at a launch
@@ -458,6 +479,23 @@ condition, so it applied everywhere. A key that is not an entry's, and a `match`
 is neither of the two, now stop the file, and the message names the entry and offers
 the key that was meant (2026-12-19). Section 42.
 
+**27k. A sound-alike written in the wrong place** `area:dict` **done**
+A term matched by sound, standing after an exact term whose written form is longer or
+shorter than what was heard, was written at the place it had before the exact term was
+written: 鼠疫去澳德賽 came out 《鼠疫《奧德賽》德賽, and with a term written shorter
+the edit fell past the end, which threw and cost the sentence. In the resolver since
+its first commit; found on 2026-12-27 while the phone's teaching screen was being
+photographed. Both kinds are one list now, applied from the end. Section 58.
+
+**21d. A sentence lost when correcting it fails** `area:app`
+When the pipeline throws after the engine has answered, the app says 辨識失敗 and what
+the engine wrote goes nowhere: not to the cursor, not to the history. It logged nothing
+either, until 2026-12-27, when the kind of error began to be logged. What was
+recognised should reach the history at least, as a sentence that did not reach the
+cursor does, so that a fault in correcting costs the correction and not the sentence.
+Not built: what the notice says, and whether the uncorrected text is typed, are a
+person's to choose. Section 58.
+
 **27b. Script conversion damages ordinary Traditional words** `area:core` **done**
 Measured in section 22: 沉默 becomes 沈默, 干擾 becomes 乾擾. Dictionary terms are protected;
 everything else is not. Needs real recordings to choose a rule, because the simple gate
@@ -483,6 +521,15 @@ writes 平臺 and 傢俱, and it finds 影后 in 看完电影后. With what was 
 everyday words wrong fell from 99 of 714 to 55 and everyday sentences from 39 of 231 to
 19, with none made worse. Text that is already Traditional is not looked up at all.
 Section 33.
+
+**27l. Conversion that knows where a word ends** `area:core` **done**
+The user, on hearing that Qwen3-ASR writes Simplified, asked whether it could be mended.
+The model cannot be asked for Traditional, and what converts it was measured on a much
+larger text: 啓 for 啟 in every 開啟 and 啟動, 歌手錶演, 公司里, 農歷年, 很准. Of 252
+sentences of the kind people say, 58 were wrong and 11 are, most of those a spelling that
+is also Taiwan's. The system's word division settles what the phrases leave open, and
+`TaiwanSpellings` holds the little that neither source has. Not yet dictated with.
+Section 67.
 
 **27f. A camel-case term heard as two words** `area:core`
 A dictionary term matches whatever its capitals, and not when its spacing differs. Both
@@ -549,6 +596,23 @@ A way to record a shortcut of one's own: the chords offered are a fixed list. Pr
 while a model downloads (item 12): the status line says it is downloading and no more. The
 history as a window. Launching at login. Polish mode, which is not offered because it is
 not built.
+
+**34b. Too many words in the settings** `area:app` **done, not yet seen by the person who asked**
+The person using it said the settings had too many words in them and that things were
+hard to find: ten explanations were in view as the window opened, one under nearly every
+setting. Each is closed now until the ⓘ beside the setting's name is pressed, opens
+under that setting, and is closed again the next time the window opens; nothing about
+it is saved (`SettingsNotes`). The five warnings are not explanations and stay in view,
+and the lines under each section are as they were. 句尾不加句號 is said the positive
+way, 句尾加句號, on until changed: the switch shows what is saved turned round
+(`AppSettings.endsWithFullStop`), so `rules.fullstop.drop`, the rule and a choice made
+before all keep their sense, and the window's switch **off** is the rule **on**. With
+keeping on the form was 1,786 points long and is 1,254. Nothing else was moved. One
+explanation became a warning in the review, 目前的模型不夠快，說話時不會顯示文字: a
+switch that is on and doing nothing is told, not looked for. Left where it was and
+worth a look: the only place the window says how a recording begun with the mouse is
+ended is now behind a mark. Nobody has pressed a mark with a mouse or a key, VoiceOver
+has not been run, and the real window has not been opened with it. Section 55.
 
 **35. Retire the SwiftPM toolchain workaround** `area:ci` **done**
 Done 2026-12-16 with Xcode 27.3. `swift build` works unaided, so `Scripts/env.sh`,
