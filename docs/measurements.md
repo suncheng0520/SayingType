@@ -6861,3 +6861,266 @@ a little of it the trial's own code. The keyboard is the same size in both.
 - The five sentences in the app's list at the end of the first run.
 - And Apple's page says the graphics processor is refused to an app in the background.
   Whatever ran here ran on no promise.
+
+## 63. Whether the 0.6B hears this person better than the phone's own recogniser: measured on the phone
+
+2026-12-27, afternoon. Section 62 showed that the 0.6B can do its work on this phone
+behind the window. It did not show that it is worth having there: the only figures that
+set it beside the built-in recogniser were the Mac's (section 61: 17.6% and 17.0%
+against 22.1% and 21.5%), and the phone's recogniser is not the Mac's, nor is it asked
+in the same way, since the phone app gives it the dictionary's terms as hints. A design
+for the 0.6B in the phone app had been written, outside the repository, and the
+reviewing session made this measurement its step 0, before anything of it is built. The
+user's words were 「可以，做測量版，做好就裝」. What that session read them as: a
+measurement build with their 25 bench recordings and the texts read for them inside it,
+one install once reviewed, one run, and the repository's build back. Nothing else of
+theirs copied, no entitlement, nothing registered, nothing in the repository, nothing of
+the design begun.
+
+**What it found.** On the phone, corrected, the 0.6B had 86 characters wrong of 506 and
+the built-in recogniser as the app asks it today had 109: 23 fewer, and it answered all
+25. **That is over the line drawn beforehand**, which was 15. As recognised it was 89
+against 112. The 0.6B has as many wrong as on the Mac in every one of the recordings,
+and the phone's built-in recogniser has the Mac's totals.
+The hints the app gives the built-in recogniser changed no count in any recording. The
+0.6B took 0.46 s for a sentence where the built-in one took 0.18 s. A recording of 30 s
+in one piece took it 2.26 s and one of a minute 5.02 s, both with the Mac's text, and
+the minute left the app 1065 MB at its lowest where the half minute left 1631. Which of
+the two recognisers is better on these recordings is fairly firm; by how much is not:
+it is 25 read sentences in one voice, and resampling them puts the 23 anywhere from 4
+to 43. Passing the line is a question to the user, not a build.
+
+### The line, drawn before anything was measured
+
+The reviewing session's, as it was sent: corrected, the 0.6B has at least 15 characters
+fewer wrong than the built-in recogniser as the app uses it today, and answered all 25.
+Under that the design is not built, and that is the answer. Over it is a question to the
+user, as before.
+
+### What was measured
+
+All of it with the app on the screen: no window, no microphone, no network.
+
+1. The 25 recordings, each recogniser given the same samples, after one warm-up that is
+   not counted, as `bench` does:
+   - the built-in recogniser as the app asks it today, with the terms `ContextEngine`
+     chooses from the dictionary the app has loaded, by the app's own two lines, and
+     the recording given whole, as the app gives it once the person has let go;
+   - the built-in recogniser with no hints, to stand beside the Mac's 22.1% and 21.5%;
+   - the 0.6B, language given, no vocabulary.
+
+   Scored with the core's `CharacterErrorRate` as `bench` scores: as recognised, after
+   script conversion only, and corrected, through the pipeline the app loads on that
+   phone, by `DictationModel.loadPipeline`'s own call. An answer that is an error is
+   every character wrong. The built-in rounds went first, so that their figures were on
+   disk before MLX was asked for anything.
+2. Only when those figures were written: the invented recordings of 30.0 s and 59.5 s
+   from section 62, through the 0.6B in one piece each, with seconds, whether the text
+   is the Mac's, the least the system would still give the app while it ran, read twenty
+   times a second, and what the app held after. That was to settle whether a long
+   dictation is cut into pieces of 30 s or of 60 on the phone.
+
+### The recordings and the words
+
+They are one person's voice and what they read. The rule the reviewing session set: no
+sentence, said, expected or recognised, on the screen, in the record, in a log, in a
+test, in a picture or in a message; recognised text is scored in memory and dropped; the
+record holds numbers.
+
+How the code held to it. `BenchMeasure`, in the engine's target, is the one place the
+sentences were: a sample's text is not public, so the app that holds the samples cannot
+read it; what a recogniser writes lives inside `score` and is gone when it returns; what
+comes back is seconds, two counts of wrong characters, the length, and whether there was
+an answer, with the kind of error when there was none and never the error's own words.
+The record on the phone was those numbers and the code's own words. No count of the
+person's dictionary was in it either: only whether hints were given, whether their own
+dictionary was there and whether one of their files was left out, each as yes or no. The
+recordings were copied into the scratch copy's payload by a script that prints counts
+and exit codes, into a folder the copy's git ignores, for the one signed build, and
+taken out straight after the install.
+
+### On the Mac first
+
+The same scorer, from a small tool, over the 25 recordings where they are, with the
+pipeline `bench` loads and the network denied:
+
+| | section 61, `bench` | the scorer |
+|---|---|---|
+| as recognised | 17.6% | 89 of 506, 17.6% |
+| corrected | 17.0% | 86 of 506, 17.0% |
+
+Exact 6 of 25, none unanswered, median 0.11 s, slowest 0.17 s. Three recordings hold 37
+of the 86. Run three times as the scorer changed, the same each time.
+
+### In a simulator, with stand-ins
+
+MLX does not run in a simulator and a simulator has no recogniser, so every recogniser
+was a stand-in that writes an invented sentence with its end left off, and the 25
+recordings were the trial's three invented ones in turn. The microphone was revoked and
+the app launched only with a sentence given. Photographed: a whole run; the model
+refusing at its tenth recording; the model silent from its tenth, which waits a minute
+and asks no more; the built-in stand-in giving nothing for two of its 25, one as nothing
+heard and one as an error; stopped by the person; the notice to come back; the app ended
+from outside in the first part and in the second, then opened again with what was done
+still on the page. The page of figures fits one photograph on the largest and the
+smallest phone there is here. A release build for a phone, unsigned and with no
+recordings in it, compiled the code a simulator leaves out and has none of the
+simulator's launch arguments in it.
+
+**What no rehearsal reached.** The built-in recogniser's two rounds: a simulator has no
+recogniser, and a bare tool on the Mac is killed for asking the system for one. They ran
+for the first time on the phone.
+
+### What went wrong on the way
+
+- **The first run in the simulator ended itself.** One statement read the record and
+  wrote it at once (`record?.leastAvailable = min(record?.leastAvailable ?? .max, …)`),
+  which Swift catches at run time under `@Observable` and ends the program for. It
+  compiled. It would have ended the app on the phone at the first recording. It left a
+  crash report on the Mac and may have put the system's dialog on the user's screen,
+  the second time this session has done that; the reviewing session was told at once.
+  Since then a simulator run of the scratch copy that meets a signal ends itself
+  quietly, with no report, and a phone's is as it was.
+- **The record said the recording last done and not the one in hand**, so a record the
+  app was ended in would have named the wrong place. Found by ending the simulator's
+  run from outside and reading what it left.
+- **The reviewing session sent the build back once**, for the part no rehearsal could
+  reach. As first written, a recording the built-in recogniser gave nothing for was
+  only counted, so that if some had come back empty the page could not have said why,
+  and there was to be one run. Three things were added: why a recording was not
+  answered, as a kind (nothing heard, or a case, or a domain and a code), listed with
+  counts under its round; the verdict line saying when the built-in recogniser left any
+  unanswered, since a margin made of its failures is not a margin of hearing; and
+  whether the person's own dictionary was there, because the shipped files alone also
+  load and also give hints. None of the three was needed in the event: every recording
+  was answered and their dictionary was there. They are what made that knowable.
+
+### The build that went on the phone
+
+The trial's copy of section 62, outside the repository, with the measurement added: 10
+files changed against the trial as it had gone on the phone, three of them new, some
+1,400 lines added, read whole by the reviewing session, and the three additions read
+again.
+Staged at 15:57:19: 25 recordings and 25 texts, none seen by the copy's git. Signed as
+the builds before it, Release, nothing overridden, no provisioning update. Verified
+before it went: the signature; the same four entitlement keys on the app and the
+keyboard as every build; 25 and 25 in the product, byte for byte the person's own; the
+model's five files identical to the checked store's; none of the simulator's launch
+names in the program; the keyboard 542,432 bytes with nothing of MLX or the measurement
+in it. 1.0 GB in 92 files, nearly all of it the model. Installed once, 15:58:36 to
+15:59:04.
+
+Straight after: the recordings out of the copy's payload (50 files, none left), the
+signed product and its derived data deleted (2,390 files, 50 of them the recordings),
+the copy's signing configuration deleted, and no folder named for the recordings left
+under the scratch folder, Xcode's derived data, the temporary folder or the user's
+caches. The person's own folder was read and not changed.
+
+### On the phone
+
+One run, 16:03:11 to 16:03:50, from the user's one photograph of the page. iOS 27.3,
+7.5 GB of memory, low power off, the phone calling itself 正常 at both ends, no memory
+warning. All five parts whole, nothing asked a second time. 25 recordings, 157 s,
+506 characters. The dictionary and rules read, the person's own dictionary there, hints
+given.
+
+| | as recognised | corrected | exact | unanswered | median | slowest |
+|---|---|---|---|---|---|---|
+| built-in, with the app's hints | 112, 22.1% | 109, 21.5% | 4 | 0 | 0.18 s | 0.42 s |
+| built-in, no hints | 112, 22.1% | 109, 21.5% | 4 | 0 | 0.18 s | 0.40 s |
+| 0.6B | 89, 17.6% | 86, 17.0% | 6 | 0 | 0.46 s | 0.82 s |
+
+The built-in recogniser was ready in 0.00 s. The 0.6B loaded in 5.19 s; after loading
+the system would still give the app 2258 MB, the app held 1118 and had held 1230 at the
+most, and MLX counted 959 MB in use.
+
+**The line.** 109 less 86 is 23, and all 25 were answered: over it.
+
+The long recordings, each in one piece:
+
+| | seconds | text | least the system would give while it ran | highest the app had held | after: would give, held |
+|---|---|---|---|---|---|
+| 30.0 s | 2.26 | the Mac's, to the character | 1631 MB | 1853 MB | 2166, 1210 |
+| 59.5 s | 5.02 | the Mac's, to the character | 1065 MB | 2343 MB | 2198, 1178 |
+
+MLX's own peak was 1691 MB after the first and 2141 after the second. After any of the
+25 recordings the least the system would give was 2136 MB. The app's cache folders held
+nothing before, 20 MB when the run was done, and nothing once swept; after the user
+pressed the button that clears, the app's cache folder on the phone was listed from the
+Mac as counts: seven entries, none of the measurement's.
+
+### What to make of it
+
+- **By recording, the 0.6B was better in 12, worse in 4 and the same in 9.** The three
+  largest gains hold 14 of the 23, and its worst loss is 4 characters in one recording.
+  The 23 has a standard error of about 10. Resampling the 25 recordings gives 4 to 43
+  at 95%, under 15 one time in five, and none or worse about once in a hundred. So
+  that the 0.6B hears these recordings better is fairly firm, and by how much is not.
+- **What was measured on the Mac held on the phone, for these two.** The 0.6B's count
+  is the Mac's in every one of the 25. The phone's built-in recogniser came to the
+  Mac's totals of section 61: 22.1%, 21.5%, 4 exact. A next comparison of these two can
+  begin on the Mac, without the user's phone.
+- **The hints changed nothing**: the built-in recogniser's count is the same in every
+  recording with the app's terms and without them. Section 43 found the same on the
+  Mac with thirty terms. It is recorded and nothing is changed for it: the correction
+  after recognition is the part that does the work, three characters here.
+- **Pieces of 30 s stand** for the design. Two of them cost 4.5 s and leave 1631 MB;
+  one of 60 costs 5.0 s and leaves 1065, of the 3375 MB the phone gives the app. So the
+  shorter pieces are the quicker as well as the lighter, and what they cost is one more
+  join, which the model closes with a full stop (backlog 18f). The design had estimated
+  2.3 to 2.9 s and 5 to 6.4 s from the Mac's figures; the phone was at the quick end of
+  both.
+- The 0.6B is two and a half times slower than the built-in recogniser on a sentence,
+  0.46 s against 0.18 s, and four times slower than itself on the Mac (0.11 s). Section
+  62 had 0.47 to 0.76 s for a 5.9 s sentence behind the window.
+
+### Holding the two to each other, on the Mac
+
+Told the result, the user asked 「兩者一起確認可以提高準確率嗎？」. The reviewing session
+measured it on the Mac the same afternoon, over the same 25 recordings: the built-in
+recogniser through the app's command mode, the 0.6B through section 61's copy with the
+network denied, both corrected with the person's dictionary and rules. Both texts were
+held in one script's memory and only counts came out. The two totals were 109 and 86
+again.
+
+| | wrong, of 506 |
+|---|---|
+| the 0.6B alone | 86 |
+| the better of the two sentences, every time | 79 |
+| the better version at every place where they differ, every time | 75 |
+| wrong where both wrote the same | 47 |
+
+- They differ at 36 places, in 19 of the 25. The 0.6B's version is the better at 21 of
+  them, the built-in recogniser's at 8, and at 7 the choice changes no count.
+- **So a judge that was never wrong would take 11 characters off the 86**, and one that
+  can be wrong has to be right more often than the 21 in 29 that always believing the
+  0.6B already gets. Nothing here is such a judge: the choices in the table were made
+  knowing what had been read.
+- No comparing finds the 47.
+- What comparing does give is where to look. The other 39 are at places where the two
+  differ, so marking those places for the person to choose could be built. It has not
+  been asked for, and would ask them to look at every sentence twice.
+
+### Afterwards
+
+The user pressed the button that clears what the measurement left. The repository's
+build went back the same afternoon: `c4e7f4c` from the worktree, which was clean and had
+the same tree before the build and after it, signed as before, the app's program
+4,010,832 bytes and the keyboard's 542,112 as at 14:48, nothing of the trial, the
+measurement, MLX or Whisper in either, installed 16:07:50 to 16:07:52. The signed
+product and its derived data were deleted. Nothing of the 0.6B's design is begun.
+
+### What is not known
+
+- How it hears this person when they dictate. These are 25 sentences read aloud from a
+  list in one sitting, the longest 10.6 s, in one voice.
+- How it hears through the phone's microphone. The recordings were made through the
+  Mac's.
+- Whether these figures hold behind the window. The app was in front throughout;
+  section 62 is what there is for behind, on invented sentences.
+- Whether they hold a second time, for the seconds and the memory. One run. The counts
+  of wrong characters were the Mac's, which is two machines agreeing.
+- What a recording of 30 s or a minute of a person's own speech costs: the two long
+  ones are invented sentences in a generated voice.
+- Why the app's hints change nothing: whether the recogniser ignores them on the
+  device, or these sentences hold none of the terms.

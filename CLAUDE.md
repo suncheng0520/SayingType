@@ -680,16 +680,25 @@ until the app is deleted; the user has not been told what to do with it.
   wrong. **A trial's screen must say which of its parts were not run**: the first run
   was cut short by the app coming back to the screen, and the screen called it finished.
   The user asked to read a design first, 「可以，先寫設計給我看」. It is written, in no
-  repository, **and nothing of it is built**. Before anything is, the phone's own
-  built-in recogniser and the 0.6B are to be given the user's 25 recordings on the
-  phone, at their word 「可以，做測量版，做好就裝」: the 21.5% is the Mac's recogniser,
-  and the phone's has never been measured. The downloads and the trial copies are in the other
-  session's scratch folder and in no repository. Whisper answers nothing for `zh-TW`: it wants `zh`. Both
+  repository, **and nothing of it is built**. **Its first step was a measurement on the
+  phone, made the same day at their word 「可以，做測量版，做好就裝」; section 63.** On
+  their 25 recordings, corrected, the 0.6B has 86 characters wrong of 506 and the
+  phone's own recogniser 109, over the line of 15 drawn beforehand, at 0.46 s a sentence
+  against 0.18 s. Resampled, the 23 between them is anywhere from 4 to 43: one voice, 25
+  read sentences. Both came out as they do on the Mac, so a comparison of these two can
+  begin there, with no phone. **Holding the two to each other gives little**: the better
+  version at every place where they differ would leave 75, nothing here can tell which
+  that is, and 47 are wrong the same way in both. **A part that cannot be rehearsed has
+  to say why when it fails**: the built-in rounds ran for the first time on the phone,
+  and as first written a recording with no answer was only counted. Whether to build is
+  the user's to say, and they have been asked. The downloads and the trial copies are in
+  the other session's scratch folder and in no repository. Whisper answers nothing for
+  `zh-TW`: it wants `zh`. Both
   engine targets compile for a phone as they stand; the keyboard must never link
   either. A trial's download, its build and the phone on the cable are each asked of
   the user when they come. The app already hands the dictionary's terms to the recogniser,
-  **which measured as no help on the Mac** (section 43), so what is sure of a
-  dictionary is the correction and not the hearing.
+  **which measured as no help on the Mac or on the phone** (sections 43 and 63), so what
+  is sure of a dictionary is the correction and not the hearing.
 - **A person's own dictionary and rules on the phone** (2026-12-27, at the user's word,
   backlog P6, section 59). The app reads two folders in its own container, never the
   one it shares with the keyboard, which holds no dictionary. Three ways for files to

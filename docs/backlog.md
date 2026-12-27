@@ -734,8 +734,10 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
 - [ ] **P7. A better engine on the phone: which, if any.** The user's word on 2026-12-26
   was 「先量引擎」, after some words were misheard. It was read and measured on the Mac
   that night, section 57, and tried on their phone the next morning, on their word for
-  that one trial, section 60. **Nothing is being built. On 2026-12-27 the user asked for
-  a design of the 0.6B in the app, to read first.** What stands:
+  that one trial, section 60. **Nothing is being built. A design of the 0.6B in the app
+  is written, outside the repository, and its step 0, a measurement on the phone,
+  passed its line on 2026-12-27 (section 63). Whether to build is the user's to say.**
+  What stands:
   - **Qwen3-ASR as the Mac runs it** cannot be counted on with the app off the screen:
     Apple's documentation refuses the graphics processor to an app that is not in front
     and states no exception for a window, and MLX on the processor took 140 s for a 6 s
@@ -783,6 +785,24 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   same trial saw the window asked to go at 300 s and reported gone at 729 s; what that
   was is open in section 62. A Qwen3-ASR made for the Neural Engine exists in other
   people's conversions; it would be an engine written anew.
+
+  **The design's step 0 was measured the same afternoon, section 63**, on the user's
+  word for a measurement build with their 25 recordings inside it, one install and one
+  run. On the phone, corrected, the 0.6B had 86 characters wrong of 506 and the
+  built-in recogniser as the app asks it had 109, and all 25 were answered: 23 fewer,
+  over the line of 15 drawn beforehand. By recording it was better in 12, worse in 4
+  and the same in 9, and resampling the 25 puts the 23 anywhere from 4 to 43, so which
+  is better is fairly firm and by how much is not. The 0.6B had the Mac's count in
+  every recording, the built-in recogniser came to the Mac's totals, and the terms the
+  app gives it as hints changed no count. 0.46 s a sentence against 0.18 s. A
+  recording of 30 s in one piece took 2.26 s and left the app 1631 MB at its lowest,
+  one of a minute 5.02 s and 1065 MB, so the design cuts at 30 s. Read sentences, one
+  voice, the Mac's microphone, the app in front, one run. The repository's build is
+  back on the phone. **Passing the line is a question to the user and not a build:
+  nothing of the design is begun.** They asked whether the two together would do
+  better. Little: the better version at every place where they differ would leave 75
+  wrong in place of 86, nothing here can tell which that is, and 47 are wrong the same
+  way in both.
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.
 - [x] **P9. An icon.** The iOS set of the user's logo pack of 2026-12-27, as it came, in
