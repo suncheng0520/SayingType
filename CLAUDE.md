@@ -28,9 +28,9 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 429 core tests in
-48 suites, 116 platform tests in 9, 88 interface tests in 11, 78 Qwen3-ASR engine tests in
+48 suites, 116 platform tests in 9, 94 interface tests in 12, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
-are skipped on a machine that does not have it, CI included. Fourteen of the interface tests draw the screens or show the real windows, and
+are skipped on a machine that does not have it, CI included. Fifteen of the interface tests draw the screens, the menu-bar mark or the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
 when asked.
 
@@ -557,9 +557,20 @@ Built and covered by tests:
   this is what Finder, the privacy lists in System Settings and the permission prompts
   show. Drawn as the system gives it (`NSWorkspace.icon(forFile:)`) beside Notes and
   Calculator, it is their size and shape, with no plate behind it, down to 16 points.
-  **The menu-bar item is still the character 聽**, which changes with what the app is
-  doing; whether the mark takes its place is the user's, asked and not answered.
-  Nobody has said how it looks in Finder or in System Settings
+  **The menu-bar item is the logo's mark**, where it was the character 聽 (the same
+  day, at the user's word: 「選單列的聽字換成標誌」). `MenuBarMark`, in the interface
+  target, draws the six strokes of `branding/Logo/Mark-White.svg` as a template, 18
+  points high, so the system colours it for a light bar or a dark one. **The strokes in
+  the code are that file's path data word for word, and a test holds them to the
+  file**: a new logo changes those six lines. They are drawn and not loaded from the
+  bundle, because the item is the app's only door; if they cannot be read the item
+  falls back to 聽. A command the logo does not use today is refused, not guessed at.
+  With a permission missing, ⚠ stands beside the mark, as it stood beside the
+  character. `SAYINGTYPE_SNAPSHOTS=folder ./Scripts/test.sh --filter MenuBarMarkTests`
+  draws it at 16 and 18 points on a light bar and a dark one beside two of the
+  system's symbols, which is how 18 was chosen: at 16 its strokes were thinner than
+  its neighbours'. **Nothing here can photograph the real menu bar**, and nobody has
+  said how the mark looks there, or the icon in Finder or in System Settings
 
 Acceptance case 001 passes from text, and from its synthesised audio with either engine
 and no vocabulary sent (run on 2026-12-19; Whisper mishears two names in it and the

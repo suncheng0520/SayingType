@@ -15,6 +15,8 @@ import SayingTypePlatform
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
+    /// Whether the menu bar is showing the mark alone, with no warning beside it.
+    private var statusShowsReady = true
     private var permissionTimer: Timer?
 
     /// Whether the app can actually put text at the cursor.
@@ -114,9 +116,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return bar
     }
 
+    /// What the menu bar shows: the logo's mark, and a warning sign beside it while a
+    /// permission is missing.
+    ///
+    /// It was the character 聽 until 2026-12-27, and is again if the mark cannot be drawn,
+    /// because the item is the app's only door and must never be empty.
+    private func show(ready: Bool, on button: NSStatusBarButton) {
+        if let mark = MenuBarMark.image() {
+            button.image = mark
+            button.title = ready ? "" : "⚠"
+            button.imagePosition = ready ? .imageOnly : .imageLeading
+        } else {
+            button.image = nil
+            button.title = ready ? "聽" : "聽⚠"
+        }
+        statusShowsReady = ready
+    }
+
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.title = "聽"
+        if let button = item.button { show(ready: true, on: button) }
         item.button?.toolTip = "SayingType"
         item.menu = buildMenu()
         statusItem = item
@@ -128,9 +147,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 guard let self, let button = self.statusItem?.button else { return }
                 let ok = self.isReady
-                let title = ok ? "聽" : "聽⚠"
-                guard button.title != title else { return }
-                button.title = title
+                guard self.statusShowsReady != ok else { return }
+                self.show(ready: ok, on: button)
                 button.toolTip =
                     ok
                     ? "SayingType"
