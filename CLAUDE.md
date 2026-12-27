@@ -559,11 +559,18 @@ until the app is deleted; the user has not been told what to do with it.
   anybody leaving the field they type in. **The window goes up only at that tap**, never
   by itself, and comes down at the switch, at its own close button, when the system
   takes it, or after five minutes with no sentence. **That last has never been seen on
-  the phone, and once it was seen not to happen** (2026-12-27): the window was still up
-  eleven minutes after it went up, with no sentence said and, by the user's word,
-  「打開一次之後就沒再動它」. It was during the trial of section 60, whose build had
-  this code unchanged. Not explained; the microphone is not open while it stands by,
-  so what it costs is the battery and a line of the screen that is not true. **It is a
+  the phone, and whether it failed once is not settled** (2026-12-27): during the trial
+  of section 60, whose build had this code unchanged, the window was still up eleven
+  minutes after it went up, switched on once by the user's word,
+  「打開一次之後就沒再動它」. But the count is from the last sentence and not from the
+  window going up, and the same pictures show 清除, which stands only when a sentence
+  has been recognised since the app started: so one was, at some time that morning,
+  and if it ended in the five minutes before the pictures the window was doing what
+  the code says. The reviewing session first took it for a fault and told the user so
+  before that was seen. The user is asked whether they dictated, and to watch six
+  minutes from the Home Screen with no press of any microphone. `end` writes no line
+  to the log when it asks the system to take the window down, so the log cannot tell
+  asked and not obeyed from never asked. **It is a
   window made for film**:
   Apple says nothing either way about this use, so App Review may refuse it and a
   release may end it. Public calls only, the window says what it is, and **the
