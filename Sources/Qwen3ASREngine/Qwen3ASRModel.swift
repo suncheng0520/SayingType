@@ -469,6 +469,28 @@ final class Qwen3ASRModel {
         var noSpeechLogProbability: Float?
     }
 
+    /// The places in a decode where MLX is made to compute. Everything between them only
+    /// writes down what is to be computed.
+    ///
+    /// They are where a failure of MLX's shows itself: a command buffer the graphics
+    /// processor refused is recorded by MLX when the buffer ends and thrown to whoever
+    /// next waits for a result. MLX's own answer to an error nobody has asked to hear of
+    /// is to end the program, which here is the app gone in the middle of a sentence. So
+    /// each place asks, and throws what MLX said before anything reads what was to be
+    /// computed. An error anywhere else in a decode ends the program as it always did.
+    enum Compute: CaseIterable, Sendable {
+        /// The prompt read through, and whether anybody spoke. The first and the longest.
+        case verdict
+        /// The step after a token, begun before that token is read.
+        case nextStep
+        /// A token read.
+        case token
+    }
+
+    /// Something put in the way of one of those places, so that what follows a failure
+    /// there can be rehearsed with a real error of MLX's. Nil except in a test.
+    var spoiling: ((Compute, MLXArray) -> MLXArray)?
+
     let prompt: Qwen3Prompt
     let features: LogMelSpectrogram
     private let encoder: AudioEncoder
@@ -530,10 +552,14 @@ final class Qwen3ASRModel {
     ///   - context: words to listen for, as plain text.
     ///   - languageName: the model's name for the language, or nil to let it decide.
     ///   - tokenLimit: the most tokens it may write.
+    ///
+    /// - Throws: `MLXError`, when MLX could not compute; see `Compute`. A decode changes
+    ///   nothing of the model, so it may be asked again; that the next answer is then
+    ///   right is shown for a rehearsed error only (`InstalledModelTests`).
     func transcribe(
         samples: [Float], context: String, languageName: String?, tokenLimit: Int
-    ) -> Answer {
-        decode(
+    ) throws -> Answer {
+        try decode(
             samples: samples, context: context, languageName: languageName,
             tokenLimit: tokenLimit, stoppingAtSilence: true)
     }
@@ -544,16 +570,42 @@ final class Qwen3ASRModel {
     /// kernels are compiled, which takes several times longer than the step itself.
     /// Silence would normally end the decode at the verdict, before the steps that write
     /// text, so the verdict is ignored here.
-    func warmUp() {
-        _ = decode(
+    func warmUp() throws {
+        _ = try decode(
             samples: [Float](repeating: 0, count: LogMelSpectrogram.sampleRate), context: "",
             languageName: "Chinese", tokenLimit: 2, stoppingAtSilence: false)
+    }
+
+    /// Has MLX compute `array` now, and throws what MLX says if it cannot.
+    ///
+    /// The asking is inside `withError` and nothing else is: the handler it sets only keeps
+    /// MLX's words and lets the work go on, so anything that went on to read a result that
+    /// was never computed would be reading what is not there. Here nothing does. What is
+    /// returned has been computed.
+    private func computed(_ array: MLXArray, at place: Compute) throws -> MLXArray {
+        let array = spoiling?(place, array) ?? array
+        try withError { eval(array) }
+        return array
+    }
+
+    /// Waits for what an earlier decode began and nobody waited for, and hears what MLX has
+    /// to say of it, so that it is not said to this one.
+    ///
+    /// A decode that writes text ends with a step begun and thrown away; see `decode`. MLX
+    /// keeps a failure for whoever waits next, so when that step was the one that failed,
+    /// the sentence it belonged to was written and the next one was refused for nothing.
+    /// That step has as a rule ended long ago, and then there is nothing to wait for.
+    private static func settle() {
+        for stream in [MLX.Stream.defaultStream, MLX.Stream.cpu] {
+            try? withError { stream.synchronize() }
+        }
     }
 
     private func decode(
         samples: [Float], context: String, languageName: String?, tokenLimit: Int,
         stoppingAtSilence: Bool
-    ) -> Answer {
+    ) throws -> Answer {
+        Self.settle()
         let heard = encodedAudio(for: samples)
         // The prompt is read in one pass with the language already written into it. That
         // is sound because a position sees only what precedes it: the model's verdict at
@@ -582,7 +634,9 @@ final class Qwen3ASRModel {
         // `Qwen3Prompt`.
         if let noLanguage = prompt.noLanguage {
             let verdict = scored[0].asType(.float32)
-            let likelihood = (verdict[noLanguage] - logSumExp(verdict)).item(Float.self)
+            let likelihood = try computed(
+                verdict[noLanguage] - logSumExp(verdict), at: .verdict
+            ).item(Float.self)
             answer.noSpeechLogProbability = likelihood
             if likelihood > Self.silenceThreshold, stoppingAtSilence {
                 answer.heardNothing = true
@@ -603,11 +657,13 @@ final class Qwen3ASRModel {
             // waits for the GPU, and this way the GPU already has its next job when it
             // finishes; otherwise it would sit idle while the next step was being set up.
             // The price is one step computed and thrown away at the end.
-            let following = language.scores(
+            var following = language.scores(
                 language.read(language.embed(token.reshaped(1)), memory: &memory)
             ).argMax()
-            asyncEval(following)
-            let number = Int(token.item(Int32.self))
+            following = spoiling?(.nextStep, following) ?? following
+            // Beginning a step is also where MLX looks at what the steps before it left.
+            try withError { asyncEval(following) }
+            let number = Int(try computed(token, at: .token).item(Int32.self))
             if prompt.endings.contains(number) { break }
             answer.tokens.append(number)
             if answer.tokens.count >= tokenLimit {

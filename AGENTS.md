@@ -84,8 +84,9 @@ Do not add an Xcode project. Xcode is installed now, and the build still stays S
 
 - `SayingTypeCore` imports Foundation and Yams. Not AppKit, not AVFoundation, not WhisperKit.
 - `WhisperKitEngine` is the only target permitted to import WhisperKit, and
-  `Qwen3ASREngine` the only one permitted to import MLX. Everything else talks to the
-  `TranscriptionEngine` protocol.
+  `Qwen3ASREngine` the only one permitted to import MLX, with its own tests, which need
+  it to rehearse a failure of MLX's. Everything else talks to the `TranscriptionEngine`
+  protocol.
 - Platform code that needs Accessibility, audio capture or the pasteboard lives in the app
   target, behind a protocol the core can fake in tests.
 

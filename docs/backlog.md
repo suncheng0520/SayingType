@@ -809,6 +809,14 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   better. Little: the better version at every place where they differ would leave 75
   wrong in place of 86, nothing here can tell which that is, and 47 are wrong the same
   way in both.
+
+  **Step 1, the engine, is done on the Mac, 2026-12-27, section 65.** An error of MLX's
+  in a decode is thrown and the next sentence is right, the model can be let go, the
+  longest piece is a parameter, and an engine can be made not to download, which the
+  phone's will be. Next, in this order: what the app decides, as logic with tests (which
+  recogniser, when it is loaded and let go, how long it is waited for before the
+  built-in one writes the sentence); the app in a simulator; and then the question
+  whether to put it on the phone.
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.
 - [x] **P9. An icon.** The iOS set of the user's logo pack of 2026-12-27, as it came, in

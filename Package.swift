@@ -60,8 +60,9 @@ let package = Package(
                 .product(name: "WhisperKit", package: "argmax-oss-swift"),
             ]
         ),
-        // The only target allowed to import MLX. Qwen3-ASR written against MLX's array
-        // operations: the model, its tokenizer and its audio features are all in here.
+        // The only target allowed to import MLX, with its own tests. Qwen3-ASR written
+        // against MLX's array operations: the model, its tokenizer and its audio features
+        // are all in here.
         .target(
             name: "Qwen3ASREngine",
             dependencies: [
@@ -146,7 +147,11 @@ let package = Package(
         // tokenizer, the prompt, the audio features and the download.
         .testTarget(
             name: "Qwen3ASREngineTests",
-            dependencies: ["Qwen3ASREngine", "SayingTypeCore"]
+            dependencies: [
+                "Qwen3ASREngine", "SayingTypeCore",
+                // To rehearse a failure of MLX's with a real one; see `InstalledModelTests`.
+                .product(name: "MLX", package: "mlx-swift"),
+            ]
         ),
         .testTarget(
             name: "SayingTypePhoneTests",

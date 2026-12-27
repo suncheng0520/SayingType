@@ -28,10 +28,10 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 424 core tests in
-49 suites, 116 platform tests in 9, 77 interface tests in 10, 78 Qwen3-ASR engine tests in
-7, 13 built-in engine tests in 1 and 100 phone tests in 10 pass: 808 in 86 on the `ios`
+49 suites, 116 platform tests in 9, 77 interface tests in 10, 92 Qwen3-ASR engine tests in
+8, 13 built-in engine tests in 1 and 103 phone tests in 10 pass: 825 in 87 on the `ios`
 branch. `main` has gone on since the branch was cut and has what this one lacks (digits
-written as figures, the settings' closed explanations). Five of the Qwen3-ASR tests run the real model and
+written as figures, the settings' closed explanations). Eight of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included, and in a worktree that has not
 run `Scripts/make-fixture-audio.sh`, because the recording they read is not in git. Fourteen of the interface tests draw the screens or show the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -178,7 +178,17 @@ Built and covered by tests:
   writes `None`. Recordings over a minute are cut at quiet moments by `AudioSplitting`,
   which is in the core. Its correctness standard is agreement with mlx-audio's Python,
   stage by stage, down to identical output tokens; `docs/measurements.md` section 25.
-  Build it for release: unoptimised MLX is three times slower
+  Build it for release: unoptimised MLX is three times slower.
+  **Made ready for a phone on 2026-12-27, with not a token changed** (section 65). An
+  error of MLX's at one of the three places where a decode makes it compute is thrown;
+  it used to end the program, and one anywhere else still does. `release()` lets the
+  model go, `longestPiece` says how long a stretch is decoded in one go, and
+  `mayDownload: false` loads what is in the models folder or throws, and asks nothing of
+  the network. The Mac uses none of the three. **Every decode begins by waiting for what
+  the one before left** (`Qwen3ASRModel.settle`): one that writes text ends with a step
+  begun and thrown away, and when that fails MLX hands the failure to the next sentence. It was
+  refused for nothing, three times of three, until the waiting was put there; a sentence
+  that failed itself recovers without it, which is why it looked needless
 - `AppleSpeechEngine`, the system's recogniser, the third engine: no download, on-device
   or not at all. **It answers in pieces and its final result is the last piece alone**
   (2026-12-20). It divides what it hears where the speaker stops, reports each piece
@@ -697,8 +707,8 @@ until the app is deleted; the user has not been told what to do with it.
   that is, and 47 are wrong the same way in both. **A part that cannot be rehearsed has
   to say why when it fails**: the built-in rounds ran for the first time on the phone,
   and as first written a recording with no answer was only counted. **It is being built
-  since that evening, at the user's word 「要」, on the Mac and in a simulator only**: a
-  recogniser that can be chosen, 內建 staying the default and writing any sentence the
+  since that evening, at the user's word 「要」, on the Mac and in a simulator only**, and
+  the engine's part is done (section 65): a recogniser that can be chosen, 內建 staying the default and writing any sentence the
   0.6B does not answer in time. Their phone is asked for again when there is something to
   put on it. The first version comes by cable, for them to use for some days; the
   download waits for their word after that. The downloads and the trial copies are in
@@ -925,7 +935,7 @@ Sources/
     Rules/                    # Rule, RuleLoader, RuleEngine
     Pipeline/                 # Pipeline, TranscriptionEngine, ContextEngine
   WhisperKitEngine/           # the only target that may import WhisperKit
-  Qwen3ASREngine/             # the only target that may import MLX
+  Qwen3ASREngine/             # the only target that may import MLX, with its own tests
   AppleSpeechEngine/          # the system's recogniser, and SpokenPieces, what is done
                               #   with the pieces it answers in
   SayingTypeCommands/         # every command, as a library: correct, transcribe, live,
@@ -982,7 +992,7 @@ bundle's Resources.
 Microphone → Audio/VAD → Context Engine → ASR → Dictionary Resolver → Rule Engine → Optional LLM → Cursor Output
 
 - **Context Engine** runs before ASR. It decides the active profile and dictionaries (from the frontmost app; later per project) and can feed vocabulary hints to the engine as a Whisper prompt. Per-App Vocabulary, Per-Project Vocabulary and context-aware dictionary retrieval plug in here later. Keep the seam, do not build them in the MVP.
-- **ASR** sits behind a `TranscriptionEngine` protocol. `Qwen3ASREngine` is the default, `WhisperKitEngine` the second, `AppleSpeechEngine` the third. Planned: `WhisperCppEngine`, `CloudEngine`. Nothing outside `WhisperKitEngine` may import WhisperKit, and nothing outside `Qwen3ASREngine` may import MLX.
+- **ASR** sits behind a `TranscriptionEngine` protocol. `Qwen3ASREngine` is the default, `WhisperKitEngine` the second, `AppleSpeechEngine` the third. Planned: `WhisperCppEngine`, `CloudEngine`. Nothing outside `WhisperKitEngine` may import WhisperKit, and nothing outside `Qwen3ASREngine` and its own tests may import MLX.
 - **Script normalization** (Simplified → Traditional, Taiwan variant) is a mandatory step right after ASR. Qwen3-ASR writes Simplified throughout and Whisper has mixed Simplified characters in, and dictionaries and rules are written in Traditional only. The converter is ICU's, with `ScriptNormalizer` deciding which of its changes to make; text that is already Traditional is left alone. On Simplified text OpenCC's phrase table is laid over ICU where the two differ and the table has earned belief. Only its character conversion is used: its vocabulary table (软件 to 軟體) would be rewriting what was said.
 - The intermediate representation is **annotated text, not a plain String**. Spans carry their source (asr, dictionary, rule, llm), category and confidence. Rules need dictionary spans (see acceptance test 1), the UI needs to show what changed, and the LLM guard needs protected spans.
 

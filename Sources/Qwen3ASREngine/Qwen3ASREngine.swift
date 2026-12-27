@@ -55,6 +55,9 @@ public actor Qwen3ASREngine: TranscriptionEngine {
 
     public enum EngineError: Error, CustomStringConvertible {
         case unknownModel(String)
+        /// The model is not in the models folder, or not all of it, and this engine was
+        /// made not to fetch one.
+        case notInstalled(String)
 
         public var description: String {
             switch self {
@@ -63,6 +66,8 @@ public actor Qwen3ASREngine: TranscriptionEngine {
                 \(name) is not on this Mac and is not a model SayingType knows how to \
                 download. Put its files in the models folder, or use \(defaultModel)
                 """
+            case .notInstalled(let name):
+                "\(name) is not in the models folder, or not all of it, and nothing is fetched here"
             }
         }
     }
@@ -87,10 +92,17 @@ public actor Qwen3ASREngine: TranscriptionEngine {
     public nonisolated let previewsWhileSpeaking = true
     /// Where models are kept; see `UserLocations.modelsDirectory`.
     public let modelStore: ModelStore
+    /// The longest stretch decoded in one go, in seconds; see `maximumSeconds`.
+    public nonisolated let longestPiece: Double
+    /// Whether `prepare` may fetch a model that is missing or damaged.
+    public nonisolated let mayDownload: Bool
     private let modelName: String
     private var model: Qwen3ASRModel?
     private var preparation: Task<Void, Error>?
     private var currentState: EngineState = .notReady
+    /// How many times the model has been let go, so that a preparation that was waiting
+    /// for a download when it happened does not put a model back.
+    private var lettingsGo = 0
 
     /// The account on the hub the MLX conversions are published under.
     static let repository = "mlx-community"
@@ -99,15 +111,26 @@ public actor Qwen3ASREngine: TranscriptionEngine {
     ///   - model: a variant name, or the engine name with or without one after a colon.
     ///   - vocabularyTokenBudget: how much dictionary to put in the prompt, in the units
     ///     `ContextEngine` counts in. None by default; see `vocabularyTokenBudget`.
+    ///   - longestPiece: the longest stretch decoded in one go, in seconds: a minute
+    ///     unless given, never more, and never under `shortestLimit`. The memory a decode
+    ///     takes follows its longest piece and not the recording, so a device with less
+    ///     of it asks for shorter pieces.
+    ///   - mayDownload: whether `prepare` may fetch the model. Where it may not, what is
+    ///     in the models folder is loaded or `prepare` throws, and nothing is asked of
+    ///     the network for any model, one this engine knows how to fetch included.
     public init(
         model: String = Qwen3ASREngine.defaultModel,
         vocabularyTokenBudget: Int = 0,
-        modelStore: ModelStore = ModelStore()
+        modelStore: ModelStore = ModelStore(),
+        longestPiece: Double = Qwen3ASREngine.maximumSeconds,
+        mayDownload: Bool = true
     ) {
         modelName = Self.variant(named: model)
         identifier = "\(Self.engineName):\(modelName)"
         self.vocabularyTokenBudget = vocabularyTokenBudget
         self.modelStore = modelStore
+        self.longestPiece = Self.held(longestPiece)
+        self.mayDownload = mayDownload
     }
 
     public var state: EngineState { currentState }
@@ -124,12 +147,58 @@ public actor Qwen3ASREngine: TranscriptionEngine {
         defer { preparation = nil }
         do {
             try await task.value
+            // Let go again while this waited to be told: then it is not ready.
+            guard model != nil else {
+                currentState = .notReady
+                throw CancellationError()
+            }
             currentState = .ready
             progress(1)
+        } catch is CancellationError {
+            currentState = .notReady
+            throw CancellationError()
         } catch {
-            currentState = .failed("\(error)")
-            throw TranscriptionError.underlying("\(error)")
+            currentState = .failed(Self.words(for: error))
+            throw TranscriptionError.underlying(Self.words(for: error))
         }
+    }
+
+    /// Lets the model go: its weights, and what MLX kept for reuse beside them, go back to
+    /// the system. `prepare` loads it again, which takes as long as the first load of a
+    /// model that is on disk.
+    ///
+    /// For a device where a gigabyte held by an app nobody is speaking to is what gets the
+    /// app ended. The Mac's app never calls it.
+    ///
+    /// Not to be called in the middle of a sentence, and it cannot be: a decode is one of
+    /// this actor's own methods and has no place where another can come in, so this runs
+    /// before a sentence or after it. The same is true of a load from disk. A preparation
+    /// that is waiting for a download is not stopped, and does not put a model back.
+    public func release() {
+        lettingsGo += 1
+        model = nil
+        switch currentState {
+        case .downloading: break
+        default: currentState = .notReady
+        }
+        Memory.clearCache()
+    }
+
+    /// For tests; see `Qwen3ASRModel.spoiling`.
+    func spoil(_ spoiling: (@Sendable (Qwen3ASRModel.Compute, MLXArray) -> MLXArray)?) {
+        model?.spoiling = spoiling
+    }
+
+    /// An error as a sentence: what MLX said, and not the name of the case it came in.
+    ///
+    /// MLX ends everything it says with where its own source was on the machine that built
+    /// the program. That is of no use to whoever is shown it, and on a build made on
+    /// somebody's own machine it is a path under their home folder. It is left off.
+    static func words(for error: any Error) -> String {
+        let words = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+        guard error is MLXError, let place = words.range(of: " at /", options: .backwards)
+        else { return words }
+        return String(words[..<place.lowerBound])
     }
 
     /// The shortest recording decoded as it is, in seconds. Anything shorter is lengthened
@@ -150,7 +219,18 @@ public actor Qwen3ASREngine: TranscriptionEngine {
     ///
     /// A longer recording is cut at the quietest moment before the limit; see
     /// `AudioSplitting`.
-    static let maximumSeconds = 60.0
+    public static let maximumSeconds = 60.0
+
+    /// The least `longestPiece` may be, in seconds. The quiet moment to cut at is looked
+    /// for in the last five seconds of a piece, and never in more than half of it.
+    static let shortestLimit = 10.0
+
+    /// A limit somebody asked for, held to what the engine will do. What is not a number
+    /// is a minute.
+    static func held(_ longestPiece: Double) -> Double {
+        longestPiece.isNaN
+            ? maximumSeconds : min(max(longestPiece, shortestLimit), maximumSeconds)
+    }
 
     /// How much freed GPU memory MLX may hold on to for reuse, in bytes.
     ///
@@ -170,12 +250,20 @@ public actor Qwen3ASREngine: TranscriptionEngine {
         let language = Qwen3Prompt.languageName(for: context.language)
 
         var segments: [TranscriptSegment] = []
-        for range in AudioSplitting.pieces(of: audio, atMost: Self.maximumSeconds) {
+        for range in pieces(of: audio) {
             try Task.checkCancellation()
             let seconds = Double(range.count) / AudioFile.sampleRate
-            let answer = model.transcribe(
-                samples: Array(audio[range]), context: hints, languageName: language,
-                tokenLimit: Self.tokenLimit(forSeconds: seconds))
+            let answer: Qwen3ASRModel.Answer
+            do {
+                answer = try model.transcribe(
+                    samples: Array(audio[range]), context: hints, languageName: language,
+                    tokenLimit: Self.tokenLimit(forSeconds: seconds))
+            } catch {
+                // MLX could not compute. Nothing of this sentence is of use, the model is
+                // as it was, and what the attempt allocated goes back.
+                Memory.clearCache()
+                throw TranscriptionError.underlying(Self.words(for: error))
+            }
             guard !answer.abandoned else {
                 Memory.clearCache()
                 throw CancellationError()
@@ -217,6 +305,11 @@ public actor Qwen3ASREngine: TranscriptionEngine {
 
     // MARK: - Limits
 
+    /// The stretches a recording is decoded in, each `longestPiece` at the most.
+    nonisolated func pieces(of audio: [Float]) -> [Range<Int>] {
+        AudioSplitting.pieces(of: audio, atMost: longestPiece)
+    }
+
     /// The most tokens the model may write for a recording of this length.
     ///
     /// Nothing else stops a language model that has started repeating itself, and it would
@@ -247,18 +340,27 @@ public actor Qwen3ASREngine: TranscriptionEngine {
         // On disk and whole, by size where the sizes are known: load it without a word to
         // the network. If it then fails to load it is damaged, and the download, which
         // checks every file's content, is what repairs it.
+        var failure: (any Error)?
         if installed, published?.isComplete() ?? true {
             currentState = .loading
             progress(0)
-            if let loaded = try? Self.loadModel(at: folder) {
-                model = loaded
+            do {
+                model = try Self.loadModel(at: folder)
                 return
+            } catch {
+                // Kept: where nothing can be fetched to repair it, this is what went
+                // wrong, and "not a model that can be downloaded" is not.
+                failure = error
             }
         }
-        guard let published else { throw EngineError.unknownModel(modelName) }
+        guard mayDownload else { throw failure ?? EngineError.notInstalled(modelName) }
+        guard let published else { throw failure ?? EngineError.unknownModel(modelName) }
+        let lettingsGo = lettingsGo
         currentState = .downloading(fraction: 0)
         // The last tenth of the bar is loading what was downloaded.
         try await published.run { progress($0 * 0.9) }
+        // Let go while it was arriving: the files are kept, the model is not loaded.
+        guard lettingsGo == self.lettingsGo else { throw CancellationError() }
         currentState = .loading
         model = try Self.loadModel(at: folder)
     }
@@ -267,10 +369,17 @@ public actor Qwen3ASREngine: TranscriptionEngine {
     /// interface says "loading" and not on the first sentence somebody dictates.
     private static func loadModel(at folder: URL) throws -> Qwen3ASRModel {
         Memory.cacheLimit = reusableMemoryLimit
-        let model = try Qwen3ASRModel(folder: folder)
-        model.warmUp()
-        Memory.clearCache()
-        return model
+        do {
+            let model = try Qwen3ASRModel(folder: folder)
+            try model.warmUp()
+            Memory.clearCache()
+            return model
+        } catch {
+            // The model that would not run is gone by here, and what it held goes back
+            // before anything else is tried.
+            Memory.clearCache()
+            throw error
+        }
     }
 
     /// A model this engine may download: where from, and exactly which files.

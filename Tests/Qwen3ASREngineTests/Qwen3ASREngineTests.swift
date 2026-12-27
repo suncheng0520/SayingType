@@ -1,4 +1,5 @@
 import Foundation
+import MLX
 import SayingTypeCore
 import Testing
 
@@ -73,6 +74,47 @@ struct Qwen3ASREngineTests {
         }
     }
 
+    @Test("letting go of a model that was never loaded leaves an engine that says so")
+    func releaseBeforePrepare() async {
+        let engine = Qwen3ASREngine(modelStore: ModelStore(root: Self.emptyFolder()))
+        await engine.release()
+        #expect(await engine.state == .notReady)
+        await #expect(throws: TranscriptionError.self) {
+            try await engine.transcribe(audio: [0, 0, 0], context: RecognitionContext())
+        }
+    }
+
+    @Test("letting go after a failure leaves an engine that may be prepared again")
+    func releaseAfterFailure() async {
+        let engine = Qwen3ASREngine(
+            model: "No-Such-Model", modelStore: ModelStore(root: Self.emptyFolder()))
+        _ = try? await engine.prepare { _ in }
+        await engine.release()
+        #expect(await engine.state == .notReady)
+    }
+
+    @Test("what MLX said is passed on as a sentence, and any other error as it describes itself")
+    func errorWords() {
+        struct Plain: Error, CustomStringConvertible { let description = "plain words" }
+        #expect(Qwen3ASREngine.words(for: Plain()) == "plain words")
+        #expect(
+            Qwen3ASREngine.words(for: Qwen3ASREngine.EngineError.notInstalled("A-Model"))
+                .contains("A-Model"))
+        struct Said: LocalizedError { let errorDescription: String? = "what was said" }
+        #expect(Qwen3ASREngine.words(for: Said()) == "what was said")
+    }
+
+    @Test("where MLX's source was on the machine that built this is not passed on")
+    func wordsWithoutThePath() {
+        let said = "[METAL] Command buffer execution failed: no room at the back."
+        let place = " at /Users/somebody/A folder/mlx-c/mlx/c/transforms.cpp:15"
+        #expect(Qwen3ASREngine.words(for: MLXError.caught(said + place)) == "MLX Error: \(said)")
+        #expect(Qwen3ASREngine.words(for: MLXError.caught(said)) == "MLX Error: \(said)")
+        // Only MLX's own words are cut: a path in anybody else's is what went wrong.
+        struct Lost: LocalizedError { let errorDescription: String? = "no file at /tmp/a" }
+        #expect(Qwen3ASREngine.words(for: Lost()) == "no file at /tmp/a")
+    }
+
     @Test("a model folder is installed only when every file is there")
     func installedNeedsEveryFile() throws {
         let root = Self.emptyFolder()
@@ -119,6 +161,45 @@ struct Qwen3ASREngineTests {
     }
 
     // MARK: - Limits
+
+    @Test("a recording is decoded a minute at a time unless a shorter piece is asked for")
+    func longestPiece() {
+        let store = ModelStore(root: Self.emptyFolder())
+        #expect(Qwen3ASREngine(modelStore: store).longestPiece == 60)
+        #expect(Qwen3ASREngine(modelStore: store, longestPiece: 30).longestPiece == 30)
+        #expect(Qwen3ASREngine(modelStore: store).mayDownload)
+    }
+
+    @Test(
+        "the longest piece is held between ten seconds and a minute",
+        arguments: [
+            (30.0, 30.0), (60, 60), (10, 10), (9.9, 10), (0, 10), (-5, 10), (61, 60),
+            (3600, 60), (.infinity, 60), (-.infinity, 10), (.nan, 60),
+        ])
+    func longestPieceIsHeld(asked: Double, held: Double) {
+        #expect(Qwen3ASREngine.held(asked) == held)
+    }
+
+    @Test("a long recording is cut into pieces no longer than was asked for")
+    func piecesFollowTheLimit() {
+        // Seventy seconds of a tone with a quieter tenth of a second in every second.
+        let samples = (0..<(70 * 16_000)).map { index -> Float in
+            let loud: Float = index % 16_000 < 1_600 ? 0.01 : 0.3
+            return loud * sin(Float(index) * 0.05)
+        }
+        let store = ModelStore(root: Self.emptyFolder())
+        for (limit, fewest) in [(60.0, 2), (30.0, 3), (20.0, 4)] {
+            let pieces = Qwen3ASREngine(modelStore: store, longestPiece: limit)
+                .pieces(of: samples)
+            // Where the cuts fall is `AudioSplitting`'s to say; no piece is over the limit.
+            #expect(pieces.count >= fewest)
+            #expect(pieces.allSatisfy { Double($0.count) / 16_000 <= limit })
+            // Together they are the recording, each sample once.
+            #expect(pieces.first?.lowerBound == 0)
+            #expect(pieces.last?.upperBound == samples.count)
+            #expect(zip(pieces, pieces.dropFirst()).allSatisfy { $0.upperBound == $1.lowerBound })
+        }
+    }
 
     @Test(
         "the model may write generously for the length of the recording, and never endlessly",

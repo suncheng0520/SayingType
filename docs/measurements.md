@@ -7067,7 +7067,8 @@ Mac as counts: seven entries, none of the measurement's.
 - **Pieces of 30 s stand** for the design. Two of them cost 4.5 s and leave 1631 MB;
   one of 60 costs 5.0 s and leaves 1065, of the 3375 MB the phone gives the app. So the
   shorter pieces are the quicker as well as the lighter, and what they cost is one more
-  join, which the model closes with a full stop (backlog 18f). The design had estimated
+  join, which the model closes with a full stop (backlog 18f). (Of a whole minute it is two
+  joins: the cut is looked for before the limit, so 59.5 s is three pieces; section 65.) The design had estimated
   2.3 to 2.9 s and 5 to 6.4 s from the Mac's figures; the phone was at the quick end of
   both.
 - The 0.6B is two and a half times slower than the built-in recogniser on a sentence,
@@ -7230,3 +7231,169 @@ of the rehearsal's names in it.
   mend, in front or behind.
 - Why the stop is ignored, and whether it will go on being. The mend does not depend on
   it: where the ordinary way works, the window is gone before the second asking.
+
+## 65. The engine made ready for a phone: an error of MLX's thrown, the model let go, shorter pieces, nothing fetched
+
+2026-12-27, evening. Step 1 of the design for the 0.6B on the phone, and the only step
+that changes the Mac's default engine. On the Mac and nowhere else: nothing signed,
+nothing near a phone, and every run of the builder's with the network denied by the
+system.
+
+**What changed in `Qwen3ASREngine`, and what did not.** Four things are new. An error
+of MLX's at one of the three places where a decode makes it compute is thrown and no
+longer ends the program. `release()` lets the model go. The longest piece decoded in one
+go is a parameter, a minute unless given. And an engine may be made not to download.
+`published` is as it was: the 0.6B is not in it, because the download is not built
+and a phone without the model would begin to fetch a gigabyte. What the engine writes
+did not change by one token.
+
+### The same tokens
+
+34 recordings: this person's 25, read where they are, the two fixtures and seven
+invented ones from 5.9 s to 121.6 s. For each, through the model and through the engine:
+the count of tokens and a hash of them, whether the decode was cut short, the bits of
+the no-speech score, the count of characters and segments and a hash of the text. 69
+lines for a model, no word that was said in any.
+
+| | lines that differ, before against after |
+|---|---|
+| Qwen3-ASR 1.7B, 8-bit | 0 of 69 |
+| Qwen3-ASR 0.6B, 8-bit | 0 of 69 |
+
+Run three times: the code before, the code as first changed, and the code as handed to
+review. The review then moved one thing, `settle` below, and compared the words written
+for the same 34 recordings through the 1.7B, by hash, between a build with it and one
+without: the same in all 34.
+
+`bench`, release build, the 1.7B:
+
+| | recognised | corrected | exact | median | slowest | speed |
+|---|---|---|---|---|---|---|
+| section 61 | 16.4% | 15.4% | 7/25 | 0.22 s | 0.33 s | 27x |
+| now, first run | 16.4% | 15.4% | 7/25 | 0.22 s | 0.40 s | 26x |
+| now, second run | 16.4% | 15.4% | 7/25 | 0.22 s | 0.34 s | 27x |
+| as committed, three runs | 16.4% | 15.4% | 7/25 | 0.23 s | 0.34 to 0.36 s | 25x to 27x |
+
+The last row was run turn about with a build that differs from it in `settle` alone,
+which had 0.22, 0.23 and 0.23 s. A run made straight after a compilation had 0.34 s, so
+a slow figure is asked for again before it is believed.
+
+### An error of MLX's
+
+MLX's answer to an error nobody asked to hear of is `fatalError`. A decode makes MLX
+compute at three places and only there: the prompt read through, each step begun, each
+token read. Each is now asked inside `withError`, and what MLX says is thrown before
+anything reads what was to be computed. The engine gives back what the attempt held and
+throws `TranscriptionError.underlying` with MLX's words. The model is not touched.
+
+**Rehearsed, and with an error that is not the one feared.** Nobody has seen a command
+buffer refused with this MLX, and this Mac's graphics processor was not to be hung to
+make one. What can be made to order is an operation on the CPU stream that fails when
+it is computed: the inverse of a matrix of zeros. The Cholesky factor of a matrix that
+has none was tried first, and MLX computes that without a word, whatever its source
+says. MLX carries such a failure to whatever on the graphics processor waits for it,
+and from there to whoever waits for that, which is the road a weights file that cannot
+be read would take as well. Put in the way of each place in turn, on the installed
+1.7B:
+
+| where | what the sentence did | the next sentence | the one after |
+|---|---|---|---|
+| the prompt read through | threw in 0.14 s | the same text as before | the same |
+| a step begun | threw in 0.18 s | the same | the same |
+| a token read | threw in 0.19 s | the same | the same |
+
+What was thrown each time: `MLX Error: [Inverse::eval_cpu] LU factorization failed with
+error code 1`. **MLX ends everything it says with where its source was on the machine
+that built the program**, here `at …/mlx-c/mlx/c/transforms.cpp:15`, which on a build
+made on somebody's own machine is a path under their home folder. The Mac's app logs why
+a model would not load and shows it in the settings, so the engine leaves that tail off
+(`words(for:)`).
+
+Limits. One error, of one kind, on one machine. An error of MLX's anywhere but those
+three places ends the program as before; a decode has no other place where it
+computes, and a load computes for the first time at the first of them.
+
+### A failure nobody read, found in the review
+
+A decode that writes text ends with a step begun and thrown away, because the next step
+is begun before the token that ends the sentence is read. By MLX's source a failure stays with
+the stream it happened on until somebody waits there, and the next decode is that
+somebody. As first written the engine waited after a decode that had failed, which is
+after its failure had been read: the rehearsal above came out the same with that waiting
+taken away. So the failing operation was put in the way of the last step only:
+
+| | the sentence whose last step failed | the next | the one after |
+|---|---|---|---|
+| waiting after a failed decode | written, the same text | **refused, for the failure of the one before**, three times of three | the same text |
+| waiting at the beginning of every decode | written, the same text | the same text | |
+
+`settle` is at the beginning of every decode now, and nowhere else. A test holds it and
+fails without it. By then the step has as a rule ended long ago, and the waiting does not
+show in the time: see the table of `bench` runs.
+
+### The model let go
+
+The 0.6B, in megabytes. MLX's own count is nothing the moment `release()` returns. The
+system's count of the process, which is what a phone goes by, follows:
+
+| | after a sentence | with none said |
+|---|---|---|
+| loaded | 1233 to 1258 | 1230 to 1241 |
+| let go, at once | 563 to 581 | 894 to 942 |
+| a tenth of a second on | 172 to 197 | 176 to 203 |
+| a second and a half on | 83 to 92 | 81 to 89 |
+
+Three loads and three lettings go in one process, both ways. The last figure rose from
+81 to 89 and from 83 to 92 over the three, which is small and is not nothing. Loading
+again took 0.6 s, and the sentence after it was written as before. **On the Mac.** How
+long a phone takes to give the memory back is not known, and nothing may count on it
+being back the moment the call returns.
+
+### Shorter pieces
+
+The engine's own parameter, one process for each figure, the 0.6B. Peak of the process
+by the system's count, in megabytes, and seconds for the recording:
+
+| recording | one minute | 30 s | 20 s |
+|---|---|---|---|
+| 30.0 s | 2306, 3.1 s | 2306, 3.0 s | 2204, 3.1 s |
+| 59.5 s | 2757, 6.3 s | 2264, 6.1 s | 2186, 6.2 s |
+| 121.6 s | 2743, 12.3 s | 2311, 12.6 s | 2192, 12.5 s |
+
+Unoptimised, so the seconds are for comparing along a row and not for what a sentence
+takes. The 1.7B on the 121.6 s recording: 4312 at a minute, 3865 at 30.
+
+**A recording of 59.5 s at 30 is three pieces, not two**: 26.1, 28.8 and 4.6 s. The
+quiet moment is looked for in the last five seconds before the limit, so two pieces
+reach 57.6 s at the most and the rest is a piece of its own, closed with its own full
+stop (backlog 18f). The pieces, in seconds:
+
+| recording | one minute | 30 s | 20 s |
+|---|---|---|---|
+| 30.0 s | 30.0 | 30.0 | 18.3, 11.7 |
+| 59.5 s | 59.5 | 26.1, 28.8, 4.6 | 18.3, 16.3, 18.2, 6.7 |
+| 121.6 s | 58.8, 56.9, 5.9 | 26.1, 28.8, 29.8, 29.0, 8.0 | seven, 15.9 to 18.3 |
+
+Full stops written, at a minute, 30 and 20: 6, 6, 8; 12, 13, 13; 25, 24, 26.
+Characters: 129 each; 257, 256, 256; 522, 522, 523. The texts were not compared word
+for word here.
+
+### Nothing fetched
+
+With `mayDownload: false`, `prepare` loads what is in the models folder or throws.
+Held by a watch on every HTTPS request the shared session is asked for, which a first
+test shows does see the engine's own way of fetching, on an address that cannot
+resolve. A model the engine knows how to fetch and has not got: nothing asked, no
+folder made. One that is there and will not load: nothing asked, and its files as
+they were. And a load that fails now says why. It used to be swallowed, and a model
+of a person's own that would not load was called one that is not known.
+
+### What this does not show
+
+- Any of it on a phone.
+- A refusal of the graphics processor: see above.
+- That the 0.6B is fit to be chosen on the Mac. It loads from a folder it is put in,
+  as any model does, and is in no list.
+
+825 tests pass, which is 811 and fourteen new ones. Three of the fourteen need the
+installed model and are skipped without it, as the five before them are.
