@@ -5436,8 +5436,9 @@ dictionary should reach the phone, copied over the cable, taught in the app or i
 from the Files app, with that order recommended, they said 「好，照這個順序做，手機接上了」. Shown the
 design for teaching, and asked whether the dictionary should stay in the phone's
 backups, they said 「可以動工，字典留在備份裡」. This section is the first two of the three ways.
-**The copy was made on the phone. What was built for teaching has run in a simulator and
-nowhere else, and nobody has pressed any of it.**
+**The copy was made on the phone, and made again in two files. What was built for
+teaching ran in a simulator, went onto the phone at 10:08 that morning, and nobody has
+pressed any of it or said they opened it.**
 
 ### The copy
 
@@ -5467,7 +5468,8 @@ They had not said how that went when this was written.
 
 ### What was built
 
-In the worktree, on 2026-12-27, and not on the phone.
+In the worktree, on 2026-12-27. It went onto the phone that morning, which is at the end
+of this section.
 
 - **The files are looked at before every sentence, and when the app comes back to the
   screen**, and read again when they differ: `PersonalFilesStamp`, which is the core's
@@ -5551,15 +5553,16 @@ looked at.
 
 ### Lessons carried from the Mac, and the phone's own
 
-`added-in-app.yaml` is the file teaching writes, on either machine. The Mac's file of
-that name is on the phone now, and a phone that teaches would write into it, and the
-next copy from the Mac would write over what the phone was taught.
+`added-in-app.yaml` is the file teaching writes, on either machine. After the first copy
+the Mac's file of that name was on the phone, and a phone that teaches would have
+written into it, and the next copy from the Mac would have written over what the phone
+was taught.
 
-**The layout proposed, and not yet on the phone**: the phone's `added-in-app.yaml` holds
-only what the phone was taught, and the Mac's taught file goes over as a file in
-`projects/` whose name sorts last there. `DictionaryLoader.files(in:)` reads
-`global.yaml`, the other top files by name, `projects/` by name, then the taught file;
-and an entry with `extends: true` only extends a term listed before it
+**The layout, which is on the phone since the second copy**: the phone's
+`added-in-app.yaml` holds only what the phone was taught, and the Mac's taught file goes
+over as a file in `projects/` whose name sorts last there. `DictionaryLoader.files(in:)`
+reads `global.yaml`, the other top files by name, `projects/` by name, then the taught
+file; and an entry with `extends: true` only extends a term listed before it
 (`TermDictionary.merge`). So last in `projects/` is the one place where the Mac's
 lessons are read after every other file of the Mac's, as they are on the Mac, and before
 the phone's, which then have the last word. `CarriedLessonsTests` holds this with
@@ -5572,17 +5575,15 @@ untouched.
 folder's address from an object nothing held, the folder was gone before it was read,
 and both sides were empty and equal. It counts the entries now.
 
-It needs one copy made with care, before a build that teaches goes on the phone: the
-Mac's file of that name has to leave the phone, or the phone's list would open with
-every lesson of the Mac's in it and taking one out there would do nothing, the carried
-file still saying it. `devicectl device copy to --help` has `--remove-existing-content`,
-"Whether to remove files from the destination directory on the device. Only used when
-transferring directories. (default: false)". **Read in the help and not tried.** So the
-once-only copy sets it, from a staging folder with the Mac's files, the Mac's taught
-file under its `projects/` name and no `added-in-app.yaml`; every later copy leaves it
-at its default and so cannot touch the phone's lessons. The limit of that: a file
-deleted on the Mac stays on the phone until a copy with removal, which would have to
-fetch the phone's lessons first and put them back.
+It needed one copy made with care, before a build that teaches went on the phone: the
+Mac's file of that name had to stop being the phone's, or the phone's list would open
+with every lesson of the Mac's in it and taking one out there would do nothing, the
+carried file still saying it. `devicectl device copy to --help` has
+`--remove-existing-content`, "Whether to remove files from the destination directory on
+the device. Only used when transferring directories. (default: false)", and the plan was
+to set it for that one copy. **It does not do what its help says, and the plan would
+have emptied the app's container**; what was found and what was done instead is under
+"The copy made again", below.
 
 **Shown on the Mac first, as the reviewing session asked, on the user's own files and
 printing nothing of them.** A small program outside the repository links the core, loads
@@ -5591,8 +5592,8 @@ counts and yes or no. On 2026-12-27: three files in each, none left out, the sam
 entries in the same order, several hundred of them, and the same again with the shipped
 dictionary under them; the staged copy was then deleted. On an invented pair staged
 wrongly on purpose it said they differ. The user's folder has nothing in `projects/`
-today, so the carried file is last there with nothing to sort against. It is to be run
-again on the day of the copy: a word taught on the Mac meanwhile changes the files.
+today, so the carried file is last there with nothing to sort against. It was run again
+by the reviewing session for the copy, with the same result.
 
 ### What was run
 
@@ -5648,6 +5649,57 @@ The words in every photograph and test are invented. The simulator used had not 
 used before, and when the photographs were done the build was taken off it, it was shut
 down and the build was deleted.
 
+### The copy made again
+
+Made by the reviewing session on 2026-12-27, before the build went on, and these are its
+facts as it gave them.
+
+**`--remove-existing-content true` empties the whole space the copy is made into, and
+not the destination folder.** It was tried first where nothing could be lost, on test
+files in the phone's temporary space (`--domain-type temporary`): with two folders under
+one root and a file beside them, a copy into the first folder with it set left that
+folder and nothing else; the second folder and the file were gone. In the app's
+container it would have taken the rules and the app's preferences with the old
+dictionary files. It was not used, and it is not a thing to do to this container at all.
+Seen in the same trial: a folder copied onto one that is there, with no removal, writes
+over a file of the same name, a different length included, and leaves the others.
+
+So nothing was removed, and the Mac's taught file of the old name was written over. The
+staged folder was made by the script of this section, which gave the numbers it had
+given before, and to it was added a taught file that holds no word, as
+`TaughtTerms.render([])` writes one. The comparing program on that layout: four files,
+none left out, the same entries as the Mac's own in the same order, and the same again
+with the shipped dictionary under them. The staged folder was copied onto the app's
+`dictionary` folder with no removal, which ended with 0, and read back: four files, each
+the staged one byte for byte, nothing else there, and the two rule files still listed.
+The staged copy, what was read back and the listings were deleted.
+
+**On the phone since then**: the Mac's two hand-kept files, the Mac's taught words as
+`projects/zz-taught-on-mac.yaml`, and a taught file of the phone's own with no word in
+it. By the comparing program they give the dictionary the Mac has. Whether the app has
+read them nobody has looked.
+
+### The build on the phone
+
+The user's word, to a message that named both the copy and the build: 「手機接上了，做好就裝」.
+Built from `25bb44a`, the commit the reviewing session had just made, with nothing else
+in the tree, which was the same before and after by a digest of it. `xcodebuild`,
+Release, for `generic/platform=iOS`, with nothing set on the command line: begun at
+10:07:43, ended with 0 by 10:08:28, no error, and no warning in this repository's files.
+**Signed with the certificate and the two profiles already on the Mac, with no
+`-allowProvisioningUpdates`, so Apple was asked nothing.** Both profiles were made on
+2026-12-25 and end on 2027-01-01 at 09:52 UTC, which is when a build signed with them is
+expected to stop opening: not seven days from the day it was made. The signature
+verified. `devicectl device install app` to the one phone on the cable: begun at
+10:08:46, ended with 0 at 10:08:49, over the build that was there, so the app's
+container and the dictionary in it stayed. The product was deleted; the two logs are
+kept with the private names taken out, and nothing of them is quoted here.
+
+**Nobody has opened the app since, as far as is known.** It was not opened from the Mac,
+nothing was fetched from the phone and no log of the phone's was read. In this build for
+the first time on a phone: teaching and the list, the files read before every sentence,
+the counts in 測試資訊, and the icon.
+
 ### Found on the way: a sound-alike match on the wrong characters
 
 A demo sentence came out wrong, and it was the core and not the phone: on `main` since
@@ -5666,7 +5718,9 @@ photographs use a sentence that does not meet it.
   Bopomofo letters is what the guard is built on, and nobody has typed to see it**: no
   keyboard has been used on this form. Nor has 加入字典 been pressed: its code was run by a
   launch argument.
-- **Anything on a phone.** The build is in the worktree.
+- **Anything on the phone, by a person.** The build is on it since 10:08:49 on
+  2026-12-27, and nobody has said they opened it. So nothing is known there of the form,
+  the list, the icon, or whether 測試資訊 counts the four files of the second copy.
 - The files read again before a sentence said through the keyboard's key, with the app
   behind its window. The reading is the same call; that a file can be read there was not
   tried.
@@ -5689,5 +5743,8 @@ photographs use a sentence that does not meet it.
   last change now, so typing does not wait for it. **What one try takes on a phone was
   not timed**, and the screen still stops for that long once the typing does. While a
   field holds sound symbols nothing is tried.
-- The once-only copy, and what `copy to` does with removal set.
+- A later copy from the Mac. It is to be staged the same way and made with no removal,
+  and then it cannot touch the phone's own taught file, which the staged folder does not
+  hold. Nobody has made one. A file taken away or renamed on the Mac stays on the phone:
+  nothing here deletes one file there.
 - The user's report of the first copy.

@@ -705,21 +705,22 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   「好，照這個順序做，手機接上了」: copied over the cable, taught in the app, imported from the Files
   app. Section 59. **The first is done**: the Mac's three dictionary files and two rule
   files are in the app's container on the phone, read back identical; whether the app
-  read them the user has not said. **The second is built and not on the phone**: 教它一個詞
-  from a sentence, with the wrong word selected in it, 教過的詞 to take one back, the files
-  read again before every sentence, and 測試資訊 saying how much is in force. It ran in a
-  simulator, from launch arguments, and nobody has pressed any of it. Before it goes on
-  the phone the files are to be copied once more, so that the Mac's taught words and the
-  phone's are kept in two files (section 59); that layout was shown on the Mac, on the
-  user's own files, to give the same dictionary, and the copy itself is not made. **The
-  third, the import, is not begun.** Not in any of it: rules written on the phone,
-  changing how a term itself is written, lessons going back to the Mac. The dictionary
-  stays in the phone's backups, by the user's word. **A dictionary there reaches
-  recognition as well as correction**: the app hands the dictionary's terms to the
-  built-in recogniser (`DictationModel` makes the context from the pipeline's
-  dictionary, and `AppleSpeechEngine` sets them as `contextualStrings`). What that is
-  worth is not known: on the Mac's 25 recordings thirty terms changed nothing, 22.1% and
-  21.5% with them and without (section 43). The correction is the part that is sure.
+  read them the user has not said. **The second is built and on the phone since
+  2026-12-27**: 教它一個詞 from a sentence, with the wrong word selected in it, 教過的詞 to take
+  one back, the files read again before every sentence, and 測試資訊 saying how much is in
+  force. It ran in a simulator, from launch arguments; on the phone nobody has pressed
+  any of it or said they opened it. Before it went on, the files were copied once more,
+  so that the Mac's taught words and the phone's are two files (section 59): that layout
+  was shown on the Mac, on the user's own files, to give the same dictionary. **A copy
+  to this container is never made with removal**, which empties all of it. **The third,
+  the import, is not begun.** Not in any of it: rules written on the phone, changing how
+  a term itself is written, lessons going back to the Mac. The dictionary stays in the
+  phone's backups, by the user's word. **A dictionary there reaches recognition as well
+  as correction**: the app hands the dictionary's terms to the built-in recogniser
+  (`DictationModel` makes the context from the pipeline's dictionary, and
+  `AppleSpeechEngine` sets them as `contextualStrings`). What that is worth is not
+  known: on the Mac's 25 recordings thirty terms changed nothing, 22.1% and 21.5% with
+  them and without (section 43). The correction is the part that is sure.
 - [ ] **P7. A better engine on the phone: which, if any.** The user's word on 2026-12-26
   was 「先量引擎」, after some words were misheard. It was read and measured on the Mac
   that night, section 57, and nothing was done on a phone. **Qwen3-ASR as the Mac runs
@@ -743,6 +744,6 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.
 - [x] **P9. An icon.** The iOS set of the user's logo pack of 2026-12-27, as it came, in
-  `iOS/App/Assets.xcassets`. Seen on a simulator's Home Screen; it reaches the phone
-  with the next build. The dark and tinted forms have not been looked at on a Home
-  Screen.
+  `iOS/App/Assets.xcassets`. Seen on a simulator's Home Screen; on the phone with the
+  build of 2026-12-27, where nobody has said how it looks. The dark and tinted forms
+  have not been looked at on a Home Screen.

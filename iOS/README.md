@@ -12,8 +12,9 @@ sentences, how many times and how many seconds were not reported. What is and is
 known is in `docs/measurements.md`, sections 51, 52, 54 and 56.
 
 On 2026-12-27 the user's own dictionary and rules were copied from the Mac into the app
-on that phone, over the cable, and teaching the app a word was built. **The teaching is
-in this branch and not on the phone, and nobody has pressed it**; section 59.
+on that phone, over the cable, and teaching the app a word was built. **That build went
+onto the phone the same morning, from `25bb44a`, and nobody has said they opened it or
+pressed any of it**; section 59.
 
 ## What it is
 
@@ -87,17 +88,24 @@ Three ways for a file to get there were chosen by the user on 2026-12-27, in thi
    has no file to open.
 3. **Imported from the Files app**: not built.
 
-**Lessons from the Mac and lessons from the phone are meant to be two files**, and on
-the one phone they are not yet. `added-in-app.yaml` is what teaching writes on either
-machine, so a Mac's file of that name, copied as it is, is the file the phone would
-write into, and the next copy would write over what the phone was taught. The layout
-that keeps them apart: the Mac's taught file goes over as a file in `projects/` whose
-name sorts after every other there, and no `added-in-app.yaml` is copied. Last in
-`projects/` is where it is read after every other file of the Mac's and before the
-phone's own lessons, which then have the last word; `CarriedLessonsTests` holds that
-this gives the dictionary the Mac has. `devicectl device copy to` leaves alone what is
-already in a folder unless `--remove-existing-content true` is given, by its help,
-which nobody here has tried.
+**Lessons from the Mac and lessons from the phone are two files**, on the one phone
+since 2026-12-27. `added-in-app.yaml` is what teaching writes on either machine, so a
+Mac's file of that name, copied as it is, is the file the phone would write into, and
+the next copy would write over what the phone was taught. The layout that keeps them
+apart: the Mac's taught file goes over as a file in `projects/` whose name sorts after
+every other there, and no `added-in-app.yaml` is copied. Last in `projects/` is where it
+is read after every other file of the Mac's and before the phone's own lessons, which
+then have the last word; `CarriedLessonsTests` holds that this gives the dictionary the
+Mac has.
+
+**Never give `devicectl device copy to` `--remove-existing-content true` for this
+container.** Its help says it removes files from the destination directory. Tried on
+test files in a phone's temporary space, it emptied the whole space the copy was made
+into and left only the folder copied: here it would take the rules and the app's
+preferences with the old dictionary. Without it, a folder copied onto one that is there
+writes over a file of the same name and leaves the others, so a copy staged with no
+`added-in-app.yaml` cannot touch the phone's own lessons. A file taken away on the Mac
+stays on the phone: nothing here deletes one file there. Section 59.
 
 **The folders are in the phone's backups**, iCloud's if that is on, by the user's word
 on 2026-12-27; nothing marks them to be left out.
@@ -273,15 +281,16 @@ SayingType.xcodeproj/      two targets and no code
 ```
 
 **The icon is the iOS set of the user's logo pack, as it came** (2026-12-27, at their
-word 「logo 套用所有應用」): `App/Assets.xcassets/AppIcon.appiconset`, one image 1024 pixels
-a side with its dark and its tinted form, the same bytes as the pack's. Nothing in it is
+word 「logo 套用所有應用」): `App/Assets.xcassets/AppIcon.appiconset`, one image 1024 pixels a
+side with its dark and its tinted form, the same bytes as the pack's. Nothing in it is
 redrawn or recoloured here; a change to the logo is a new pack from the user, and the
 pack's originals are in `branding/` on `main`. The app's target names the set
 (`ASSETCATALOG_COMPILER_APPICON_NAME`). The keyboard has no icon of its own and the
 build asks for none. **Seen on a simulator's Home Screen in its ordinary form and
 nowhere else**: the dark and tinted forms are in the compiled catalog, which was read,
 and nobody has looked at them on a Home Screen, since a simulator's appearance does not
-change how icons are drawn there. It reaches the phone with the next build.
+change how icons are drawn there. It went onto the phone with the build of 2026-12-27,
+and nobody has said how it looks there.
 
 What a tap means (`PhoneDictation`), which opening of the microphone is the live one
 (`MicrophoneOpenings`), what becomes of a sentence when the app leaves the screen

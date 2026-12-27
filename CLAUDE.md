@@ -647,8 +647,13 @@ until the app is deleted; the user has not been told what to do with it.
   reviewing session and read back identical. **They are a person's own words: a copy
   prints counts and exit codes and nothing else, and the identifier and the phone are
   read from where they are kept and never printed.** Whether the app read them the
-  user has not said: the build on the phone reads at launch only.
-  **Taught in the app, built and not on the phone**: 教它一個詞 beside 複製 on the
+  user has not said: the build that was on the phone then read at launch only.
+  **Taught in the app, and on the phone since 2026-12-27**, at the user's word for
+  that build, 「手機接上了，做好就裝」: Release from `25bb44a`, signed with what was on
+  the Mac so that Apple was asked nothing, installed over the build that was there.
+  Nothing between it and the build before touches the microphone, the audio session or
+  the standing-by window; every hunk was searched. Nobody has said they opened it.
+  教它一個詞 stands beside 複製 on the
   newest sentence and from a long press on an earlier one. The wrong word is selected
   in the sentence and fills 它寫成, the right one is typed, and the form says what the
   sentence would become before anything is kept; what may be taught and what it would
@@ -701,7 +706,7 @@ until the app is deleted; the user has not been told what to do with it.
   on `main`, where the menu bar shows the mark too. The app's target names the set
   and the keyboard has none. Seen on a simulator's Home Screen in its ordinary form;
   the dark and tinted forms are in the compiled catalog and nobody has looked at
-  them, and it is not on the phone until the next build
+  them. On the phone with the build of 2026-12-27, where nobody has said how it looks
 - `AudioResampler` moved to a target of its own, `SayingTypeAudio`, because
   `SayingTypePlatform` imports AppKit. Nothing in it changed.
 - **The user's bundle identifier and Apple team are in `iOS/Config/Local.xcconfig`, which
