@@ -21,8 +21,8 @@ if ! swift format --version >/dev/null 2>&1; then
 fi
 
 if [ "${1:-}" = "--fix" ]; then
-    swift format --in-place --recursive Sources Tests iOS/App iOS/Keyboard
+    swift format --in-place --recursive Sources Tests iOS/App iOS/Keyboard iOS/Shared
     echo "formatted Sources, Tests and the phone app"
 else
-    swift format lint --strict --recursive Sources Tests iOS/App iOS/Keyboard
+    swift format lint --strict --recursive Sources Tests iOS/App iOS/Keyboard iOS/Shared
 fi

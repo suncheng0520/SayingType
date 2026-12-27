@@ -8,16 +8,22 @@ import os
 /// The keyboard is a program of its own with very little memory, so it holds nothing of
 /// the text pipeline: no dictionary, no rules, no engine. And it may not listen: the
 /// system refuses a keyboard the microphone (`docs/measurements.md` section 52). So its
-/// one large key asks the app, which is standing by behind its small window, to listen,
+/// round button asks the app, which is standing by behind its small window, to listen,
 /// and types the sentence the app leaves in answer. What a press means and which
 /// sentence is typed is `KeyDictation`'s to say; this carries it out. Besides that it has
-/// the few keys without which a keyboard is a trap: the next keyboard, a space, a delete
-/// and a return.
+/// the few keys without which a keyboard is a trap, the next keyboard, a space, a delete
+/// and a return, and the three marks a sentence is most often missing.
 ///
 /// **It reads nothing of what is typed around it.** It asks the text field for no context
 /// before or after the cursor, and it sends nothing anywhere: there is no network code in
 /// it, with Full Access or without. **It has nothing that opens an app**: with the app
-/// not standing by the key does nothing and a line says where to switch that on.
+/// not standing by the button does nothing and a line says where to switch that on.
+///
+/// **A delete held down goes on deleting, and has to stop.** When the next character
+/// goes is `HeldDelete`'s to say, which also ends it by itself. Here it ends when the
+/// finger lifts or the touch is cancelled, when the keyboard goes and when the app it is
+/// in leaves the front, and nothing goes while the keyboard is in no window. One
+/// character at a time: a word would mean reading the text.
 ///
 /// **It keeps no record.** Nothing is written when it comes up. What it writes, in the
 /// folder it shares with the app, is a request with no word in it and the time it was
@@ -43,30 +49,77 @@ final class KeyboardModel {
     @ObservationIgnored var nextKeyboard: () -> Void = {}
     /// Whether the keyboard is in a window.
     @ObservationIgnored var isOnScreen: () -> Bool = { true }
+    /// A light tap in the hand when the button turns red, and the word a moment before
+    /// that one may be coming, so that it is not late.
+    @ObservationIgnored var tap: () -> Void = {}
+    @ObservationIgnored var readyTap: () -> Void = {}
 
     @ObservationIgnored private var folder = SharedContainer.directory()
     @ObservationIgnored private var clock: Timer?
     @ObservationIgnored private var isWatching = false
+    @ObservationIgnored private var held = HeldDelete()
+    @ObservationIgnored private var deleteClock: Timer?
+    #if DEBUG && targetEnvironment(simulator)
+        /// A state asked for from outside, to be photographed. See `KeyboardDemo`.
+        private var demo: KeyboardDemo?
+    #endif
 
     private var signal: KeySignal? { folder.map { KeySignal(directory: $0) } }
     private var store: HandoffStore? { folder.map { HandoffStore(directory: $0) } }
 
-    /// The one line above the keys: what a person must be told and the app's window
-    /// cannot say. Nil when all is well.
-    var line: String? {
-        if let failure { return failure }
-        guard let remark = dictation.remark else { return nil }
-        if remark == .notStandingBy, !hasFullAccess || folder == nil {
-            // Without it the keyboard cannot read whether the app stands by at all.
-            return "要先打開「允許完整取用」，麥克風鍵才叫得到 SayingType。"
-        }
-        return Self.words(for: remark)
+    /// What stands under the button: one place for two things.
+    enum Under: Equatable {
+        case nothing
+        /// How long the app has been listening, counted from when this keyboard saw it
+        /// say so.
+        case clock(since: Date)
+        /// What a person must be told and the app's window cannot say.
+        case words(String)
+    }
+
+    var under: Under {
+        if let since = dictation.listeningSince { return .clock(since: since) }
+        if let failure { return .words(failure) }
+        guard let remark = dictation.remark else { return .nothing }
+        return .words(KeyWords.line(for: remark, canReadApp: canReadApp))
+    }
+
+    /// The clock's words at a moment, in the app's own form. The app ends a recording
+    /// at its limit by itself, and the keyboard's clock is behind the app's by however
+    /// long the word that it is listening took to arrive.
+    func clock(at moment: Date, since: Date) -> String {
+        var moment = moment
+        #if DEBUG && targetEnvironment(simulator)
+            if let demo { moment = demo.now }
+        #endif
+        // To the thousandth: a moment exactly twelve seconds on must not read as 0:11.
+        let elapsed = (moment.timeIntervalSince(since) * 1000).rounded() / 1000
+        return PhoneDictation.clock(elapsed, of: PhoneDictation.usualLimit)
+    }
+
+    /// Whether what the app says of itself can be read at all. Without Full Access it
+    /// cannot, and neither whether the app stands by.
+    private var canReadApp: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+            if let demo { return demo.canReadApp }
+        #endif
+        return hasFullAccess && folder != nil
     }
 
     // MARK: - Coming and going
 
     /// The keyboard came up.
     func appeared() {
+        #if DEBUG && targetEnvironment(simulator)
+            if let asked = KeyboardDemo.asked() {
+                // Shown as asked and left alone: nothing is watched and no clock runs.
+                demo = asked
+                dictation = asked.dictation
+                failure = asked.failure
+                if asked.showsGlobe { needsGlobe = true }
+                return
+            }
+        #endif
         folder = SharedContainer.directory()
         if !isWatching {
             isWatching = true
@@ -95,17 +148,19 @@ final class KeyboardModel {
     /// The field is no longer in front of anybody: the keyboard went, or the app it is
     /// in left the front.
     func leftTheField() {
+        deleteUp()
         failure = nil
         apply(dictation.leftTheField())
     }
 
-    // MARK: - The key
+    // MARK: - The button
 
     func pressMicrophone() {
         failure = nil
         // Judged on what the app says now, not half a second ago.
         hearApp(at: Date())
         apply(dictation.pressed(at: Date()))
+        if case .asking = dictation.phase { readyTap() }
     }
 
     private func tick() {
@@ -125,8 +180,11 @@ final class KeyboardModel {
     }
 
     private func hearApp(at now: Date) {
+        let wasListening = dictation.listeningSince != nil
         let said = signal?.state(at: now)
         apply(dictation.appSaid(said?.state, age: said?.age ?? 0, at: now))
+        // The button has just turned red: the microphone is open, and the hand is told.
+        if !wasListening, dictation.listeningSince != nil { tap() }
     }
 
     private func apply(_ effects: [KeyDictation.Effect]) {
@@ -149,7 +207,10 @@ final class KeyboardModel {
 
     private func ask(_ what: KeyRequest.What, _ press: UUID) {
         guard let signal else {
-            if what == .start { failure = "讀不到和 SayingType 共用的資料夾，沒有開始。" }
+            if what == .start {
+                Self.log.error("a request to start had no shared folder to be left in")
+                failure = KeyWords.didNotBegin
+            }
             return
         }
         do {
@@ -160,7 +221,7 @@ final class KeyboardModel {
             Self.log.error(
                 "a request to \(what.rawValue, privacy: .public) could not be written: \(code, privacy: .public)"
             )
-            if what == .start { failure = "寫不進和 SayingType 共用的資料夾，沒有開始。" }
+            if what == .start { failure = KeyWords.didNotBegin }
         }
     }
 
@@ -185,18 +246,46 @@ final class KeyboardModel {
         }
     }
 
-    // MARK: - Words
+    // MARK: - The delete key
 
-    static func words(for remark: KeyDictation.Remark) -> String {
-        switch remark {
-        case .notStandingBy: "SayingType 沒有在待命。到 SayingType 打開「鍵盤待命」再回來。"
-        case .noAnswer: "SayingType 沒有回應。到 SayingType 打開「鍵盤待命」再回來。"
-        case .refused: "SayingType 打不開麥克風，這一句沒有錄到。"
-        case .appWentQuiet: "SayingType 沒有回應了，這一句沒有打進去。"
-        case .noSentence: "沒有聽到內容。"
-        case .notInTime: "沒有等到句子。有辨識出來的話，它在 SayingType 裡。"
-        case .cameTooLate: "句子來得太晚，沒有打進去。它在 SayingType 裡。"
-        case .couldNotType: "句子拿不出來，沒有打進去。它在 SayingType 裡。"
+    /// The delete key went down: one character goes, and more while it stays down.
+    func deleteDown() {
+        held.pressed(at: Date())
+        deleteBackward()
+        awaitNextDelete()
+    }
+
+    /// The finger lifted, or the touch was cancelled. Safe to say twice.
+    func deleteUp() {
+        held.released()
+        deleteClock?.invalidate()
+        deleteClock = nil
+    }
+
+    private func awaitNextDelete() {
+        deleteClock?.invalidate()
+        deleteClock = nil
+        guard let next = held.next else {
+            if held.isHeld {
+                held.released()
+                Self.log.notice("a held delete stopped by itself at its bound")
+            }
+            return
         }
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.deleteIsDue() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        deleteClock = timer
+    }
+
+    private func deleteIsDue() {
+        // A keyboard in no window deletes in a field nobody is looking at.
+        guard isOnScreen() else {
+            deleteUp()
+            return
+        }
+        if held.due(at: Date()) { deleteBackward() }
+        awaitNextDelete()
     }
 }

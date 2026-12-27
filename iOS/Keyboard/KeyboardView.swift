@@ -1,63 +1,132 @@
 import SayingTypePhone
 import SwiftUI
 
-/// The keyboard as it is drawn: one large key for the microphone, the row every keyboard
-/// needs, and above them a line that is empty unless there is something to be told.
+/// The keyboard as it is drawn: a round button in the middle, the app's own, and a
+/// column of keys either side of it. The user chose this of two drawings on 2026-12-27
+/// and asked for the app's colours.
 ///
 /// It has no letters. It is for what is said, and the person's own keyboard is one press
-/// of the globe away.
+/// of the globe away. Left of the button are the three marks a dictated sentence is most
+/// often missing, and under them the globe on a phone where the system draws none;
+/// right of it a delete, a space and a return.
 ///
-/// **The key says what it is and not what is happening**: a microphone, and a stop while
-/// the app is asked or listening. Standing by, listening and recognising are said by the
-/// app's small window, which is on the screen whenever the key does anything.
+/// **The button is `RoundFace`, the view the app's button is**, at 112 points where the
+/// app's is 84, and which face it shows is `KeyDictation.face`. It is red only while the
+/// app says the microphone is open, and then a pale ring stands round it, which does not
+/// move. It carries no word.
+///
+/// **Under the button is one place for two things**: while the app listens, how long it
+/// has, in the app's own form; otherwise what a person must be told, in two short lines
+/// at the most, `KeyWords`. The place keeps its height when it is empty, so that the
+/// button never moves.
+///
+/// Sizes are stated and do not follow the text size a person has chosen: the keyboard is
+/// 216 points high whatever that is, as the system's own keys are the size they are.
 struct KeyboardView: View {
     let model: KeyboardModel
 
+    private static let gap: CGFloat = 8
+    private static let button: CGFloat = 112
+    private static let ring: CGFloat = 138
+
     var body: some View {
-        VStack(spacing: 8) {
-            Text(model.line ?? "")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        GeometryReader { space in
+            // Narrower columns on a display 320 points across, where the ring would
+            // otherwise have no room between them.
+            let column: CGFloat = space.size.width < 360 ? 70 : 82
+            HStack(spacing: Self.gap) {
+                VStack(spacing: Self.gap) {
+                    mark("，", called: "逗號")
+                    mark("。", called: "句號")
+                    mark("？", called: "問號")
+                    if model.needsGlobe {
+                        Key(action: model.nextKeyboard) { Image(systemName: "globe") }
+                            .accessibilityLabel("下一個鍵盤")
+                    }
+                }
+                .frame(width: column)
+                middle
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: Self.gap) {
+                    HeldKey(down: model.deleteDown, up: model.deleteUp) {
+                        Image(systemName: "delete.left")
+                    }
+                    .accessibilityLabel("刪除")
+                    Key(action: { model.insert(" ") }) { Text("空白").font(.system(size: 17)) }
+                    Key(action: { model.insert("\n") }) { Image(systemName: "return") }
+                        .accessibilityLabel("換行")
+                }
+                .frame(width: column)
+            }
+            .padding(.horizontal, 6)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
+        }
+        .font(.system(size: 20))
+        // The marks as Taiwan's type draws them, in the middle of their square, whatever
+        // language the phone is set to.
+        .typesettingLanguage(Locale.Language(identifier: "zh-Hant"))
+    }
+
+    private func mark(_ mark: String, called name: String) -> some View {
+        Key(action: { model.insert(mark) }) { Text(mark).font(.system(size: 24)) }
+            .accessibilityLabel(name)
+    }
+
+    private var middle: some View {
+        let face = model.dictation.face
+        return VStack(spacing: 2) {
+            Button(action: model.pressMicrophone) {
+                ZStack {
+                    if face == .listening {
+                        Circle().fill(Color.red.opacity(0.16))
+                    }
+                    RoundFace(face: face, diameter: Self.button)
+                }
+                .frame(width: Self.ring, height: Self.ring)
+                .contentShape(Circle())
+            }
+            // Never disabled: with the app not standing by, a press makes the line
+            // under it say where to switch that on.
+            .buttonStyle(RoundStyle())
+            .accessibilityLabel(KeyWords.button(model.dictation))
+            .accessibilityValue(spoken)
+            under
+                .frame(maxWidth: .infinity)
+                .frame(height: 36)
+                // Said with the button, as its value.
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var under: some View {
+        switch model.under {
+        case .nothing:
+            Color.clear
+        case .clock(let since):
+            TimelineView(.periodic(from: since, by: 1)) { moment in
+                Text(model.clock(at: moment.date, since: since))
+                    .font(.system(size: 17, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.red)
+            }
+        case .words(let words):
+            Text(words)
+                .font(.system(size: 13))
+                // Darker than a secondary label: over the keyboard's glass that was
+                // too pale to read, and this is what a person has to read.
+                .foregroundStyle(.primary.opacity(0.75))
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
-            Key(action: model.pressMicrophone) { face }
-                .frame(height: 72)
-                // Pale when a press would do nothing. Not disabled: a press then makes
-                // the line say why.
-                .opacity(model.dictation.answersPress ? 1 : 0.45)
-                .accessibilityLabel(model.dictation.face == .stop ? "停止" : "麥克風")
-            HStack(spacing: 8) {
-                if model.needsGlobe {
-                    Key(action: model.nextKeyboard) { Image(systemName: "globe") }
-                        .frame(width: 52)
-                        .accessibilityLabel("下一個鍵盤")
-                }
-                Key(action: { model.insert(" ") }) { Text("空白") }
-                Key(action: model.deleteBackward) { Image(systemName: "delete.left") }
-                    .frame(width: 60)
-                    .accessibilityLabel("刪除")
-                Key(action: { model.insert("\n") }) { Image(systemName: "return") }
-                    .frame(width: 60)
-                    .accessibilityLabel("換行")
-            }
-            .frame(height: 46)
         }
-        .padding(.horizontal, 6)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
     }
 
-    @ViewBuilder private var face: some View {
-        switch model.dictation.face {
-        case .microphone:
-            Label("麥克風", systemImage: "mic.fill")
-                .font(.title3)
-        case .stop:
-            Image(systemName: "stop.fill")
-                .font(.title2)
-                .foregroundStyle(.red)
+    /// What stands under the button, for a screen reader.
+    private var spoken: String {
+        switch model.under {
+        case .nothing: ""
+        case .clock(let since): model.clock(at: Date(), since: since)
+        case .words(let words): words.replacingOccurrences(of: "\n", with: "，")
         }
     }
 }
@@ -70,7 +139,6 @@ private struct Key<Face: View>: View {
     var body: some View {
         Button(action: action) {
             face
-                .font(.callout)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
@@ -78,25 +146,79 @@ private struct Key<Face: View>: View {
     }
 }
 
-private struct KeyStyle: ButtonStyle {
-    @Environment(\.colorScheme) private var scheme
+/// A key that says when it goes down and when it comes up, for the delete, which goes
+/// on deleting while it is held.
+///
+/// Not a button: a button says only that it was pressed, and the system's own repeating
+/// (`buttonRepeatBehavior`) calls a button again and again without saying when a hold
+/// began, so that it could not be given an end. **`up` is said when the finger lifts and
+/// when the touch is cancelled**, which is when the state of the gesture goes back by
+/// itself, and when the key leaves the screen. A screen reader's press is one delete.
+private struct HeldKey<Face: View>: View {
+    let down: () -> Void
+    let up: () -> Void
+    @ViewBuilder let face: Face
+    @GestureState private var isDown = false
 
+    var body: some View {
+        face
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(KeyGround(isPressed: isDown))
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($isDown) { _, isDown, _ in isDown = true }
+                    // Said here as well as below: `up` twice is `up` once, and a lift
+                    // must not depend on one way of hearing of it.
+                    .onEnded { _ in up() }
+            )
+            .onChange(of: isDown) { _, isDown in
+                if isDown { down() } else { up() }
+            }
+            .onDisappear(perform: up)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction {
+                down()
+                up()
+            }
+    }
+}
+
+private struct KeyStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(.primary)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(fill(pressed: configuration.isPressed))
-                    .shadow(color: .black.opacity(0.25), radius: 0, y: 1)
-            )
+            .background(KeyGround(isPressed: configuration.isPressed))
+    }
+}
+
+/// What a key stands on: the system's own key, near enough, in light and in dark.
+private struct KeyGround: View {
+    let isPressed: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 10)
+            .fill(fill)
+            .shadow(color: .black.opacity(0.25), radius: 0, y: 1)
     }
 
-    private func fill(pressed: Bool) -> Color {
-        switch (scheme, pressed) {
+    private var fill: Color {
+        switch (scheme, isPressed) {
         case (.dark, false): Color(white: 0.42)
         case (.dark, true): Color(white: 0.3)
         case (_, false): .white
         case (_, true): Color(white: 0.78)
         }
+    }
+}
+
+/// The round button under a finger: a little paler, and nothing else, so that it is
+/// seen to have been pressed before the app has answered.
+private struct RoundStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

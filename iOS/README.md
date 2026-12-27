@@ -31,8 +31,15 @@ One app, and a keyboard inside it.
   in it that was written wrongly can be taught.
 - **The keyboard** is how text reaches another app's cursor, because a keyboard is the
   only thing iOS lets put it there. A person switches it on in the system's settings. It
-  is one key with a microphone on it. A keyboard may not listen, so the key asks the app
-  to, and types the sentence that comes back.
+  has a round button in the middle, the app's own button in the app's colours, with
+  ， 。 ？ to its left and a delete, a space and a return to its right, and no letters.
+  A keyboard may not listen, so the button asks the app to, and types the sentence that
+  comes back. **It is red only while the app says the microphone is open**; pressed and
+  not yet answered it is grey with a spinner. Under it stands the time while the app
+  listens, and otherwise, in two short lines at the most, what a person has to do. A
+  delete held down goes on deleting, a character at a time, and stops by itself after
+  ten seconds if nothing stopped it sooner. This look is the user's choice of
+  2026-12-27 and has been seen in a simulator only (`docs/backlog.md`, P21).
 - **Who writes the sentences can be chosen**, in the sheet behind 辨識 on the main
   screen: the phone's own recogniser, which it is until a person chooses, or Qwen3-ASR's
   0.6B, a gigabyte that also runs on the phone. That one cannot be chosen while its
@@ -322,8 +329,28 @@ To have the keyboard come up in it, with nobody to add it in the settings:
 ```bash
 xcrun simctl spawn booted defaults write -g AppleKeyboards -array \
   "dev.sayingtype.SayingType.keyboard" "en_US@sw=QWERTY;hw=Automatic"
+xcrun simctl spawn booted defaults write -g AppleKeyboardsExpanded -int 1
 xcrun simctl shutdown booted && xcrun simctl boot "iPhone 17"
 ```
+
+Without the second line a simulator makes the list again from its language when it
+starts, and the system's keyboard comes up instead.
+
+**Nothing presses the keyboard's button there, and it could ask nobody if it were
+pressed.** So that its faces can be photographed, a debug build for a simulator, and no
+other build, reads what to show from the simulator's own settings
+(`Keyboard/KeyboardDemo.swift` lists the states), and reaches each by the calls that
+reach it on a phone:
+
+```bash
+xcrun simctl spawn booted defaults write -g SayingTypeDemoKey listening
+xcrun simctl spawn booted defaults write -g SayingTypeDemoKeySeconds 12
+xcrun simctl launch booted dev.sayingtype.SayingType \
+  -SayingTypeDemoText "今天下午三點開會。" -SayingTypeDemoScreen typing
+xcrun simctl spawn booted defaults delete -g SayingTypeDemoKey     # the real keyboard again
+```
+
+With no such setting the keyboard there is the real one without Full Access.
 
 **Look at the photographs after any change to a screen**, as on the Mac.
 
@@ -346,6 +373,9 @@ Keyboard/                  the keyboard extension
   KeyboardViewController.swift   the one thing that reaches the text field
   KeyboardModel.swift            joins the key to the shared folder and the field
   KeyboardView.swift             how it is drawn
+  KeyboardDemo.swift             states to photograph, in a simulator's debug build only
+Shared/                    compiled into both programs
+  RoundFace.swift            the round button that listens, as the app and the keyboard draw it
 Config/                    build settings, Info.plists, entitlements
 SayingType.xcodeproj/      two targets and no code
 ```
@@ -365,9 +395,11 @@ and nobody has said how it looks there.
 What a tap means (`PhoneDictation`), which opening of the microphone is the live one
 (`MicrophoneOpenings`), what becomes of a sentence when the app leaves the screen
 (`Absence`), the sentence left for the keyboard (`HandoffStore`), what the keyboard's
-key does (`KeyDictation`), whether a field holds a word still being chosen
-(`HalfTyped`), and what passes between the key and the app and what the app does about
-it (`KeySignal`, `KeyAnswer`, `KeyWatch`, `StandingBy`) are in the package, in
+key does (`KeyDictation`), which face the round button shows in either program
+(`ButtonFace`), when a held delete lets the next character go (`HeldDelete`), what the
+keyboard says under its button (`KeyWords`), whether a field holds a word still being
+chosen (`HalfTyped`), and what passes between the key and the app and what the app does
+about it (`KeySignal`, `KeyAnswer`, `KeyWatch`, `StandingBy`) are in the package, in
 `Sources/SayingTypePhone/`, so that they are tested on a Mac by `./Scripts/test.sh` with
 no phone. So are those for the second recogniser: what a person chose (`PhoneSettings`),
 who writes a sentence and when the model is held (`ModelUse`), and the carrying out of it

@@ -53,16 +53,16 @@ struct KeyDictationTests {
     @Test("press, the app listens, press, the app recognises, and the sentence is typed")
     func wholeSentence() {
         var key = ready()
-        #expect(key.face == .microphone)
+        #expect(key.face == .ready)
         #expect(key.pressed(at: noon, press: press) == [.sayThere, .ask(.start, press)])
-        #expect(key.face == .stop)
+        #expect(key.face == .busy)
         #expect(key.appSaid(app(.opening, for: press), age: 0, at: after(0.05)).isEmpty)
         #expect(key.appSaid(app(.listening, for: press), age: 0, at: after(0.2)).isEmpty)
         #expect(key.phase == .listening(press))
         #expect(key.tick(isOnScreen: true, at: after(1)) == [.sayThere])
 
         #expect(key.pressed(at: after(5)) == [.ask(.stop, press)])
-        #expect(key.face == .microphone)
+        #expect(key.face == .busy)
         #expect(key.appSaid(app(.recognising, for: press), age: 0, at: after(5.1)).isEmpty)
         #expect(key.looked(answers: nil, isOnScreen: true, at: after(5.1)).isEmpty)
         #expect(key.tick(isOnScreen: true, at: after(5.5)) == [.sayThere])
@@ -74,7 +74,7 @@ struct KeyDictationTests {
         #expect(key.tick(isOnScreen: true, at: after(6)).isEmpty)
     }
 
-    @Test("all being well there is no line above the keys at any point")
+    @Test("all being well there is no line under the button at any point")
     func nothingSaidWhenAllIsWell() {
         var key = ready()
         _ = key.pressed(at: noon, press: press)
@@ -94,7 +94,7 @@ struct KeyDictationTests {
     func notStandingBy() {
         var key = KeyDictation()
         #expect(key.remark == .notStandingBy)
-        #expect(!key.answersPress)
+        #expect(key.face == .notReady)
         _ = key.appSaid(app(.idle, standing: false), age: 0.1, at: noon)
         #expect(key.remark == .notStandingBy)
     }
@@ -126,7 +126,7 @@ struct KeyDictationTests {
         #expect(key.remark == .notStandingBy)
         _ = key.appSaid(app(.idle), age: 0.1, at: after(4))
         #expect(key.remark == nil)
-        #expect(key.answersPress)
+        #expect(key.face == .ready)
     }
 
     // MARK: - No answer
@@ -140,7 +140,7 @@ struct KeyDictationTests {
         #expect(key.tick(isOnScreen: true, at: after(2.5)) == [.ask(.cancel, press)])
         #expect(key.phase == .idle)
         #expect(key.remark == .noAnswer)
-        #expect(key.face == .microphone)
+        #expect(key.face == .ready)
     }
 
     @Test("an app that says it is opening the microphone has answered, however slow the microphone")
@@ -176,7 +176,7 @@ struct KeyDictationTests {
         #expect(key.appSaid(app(.refused, for: press), age: 0, at: after(0.3)).isEmpty)
         #expect(key.phase == .idle)
         #expect(key.remark == .refused)
-        #expect(key.face == .microphone)
+        #expect(key.face == .ready)
     }
 
     // MARK: - While the app listens
@@ -199,7 +199,7 @@ struct KeyDictationTests {
         var key = listening()
         #expect(key.appSaid(app(.recognising, for: press), age: 0, at: after(120)).isEmpty)
         #expect(key.phase == .awaiting(press, until: after(126)))
-        #expect(key.face == .microphone)
+        #expect(key.face == .busy)
         _ = key.appSaid(app(.idle), age: 0, at: after(122))
         #expect(key.looked(answers: press, isOnScreen: true, at: after(122)) == [.type(press)])
     }
@@ -225,7 +225,7 @@ struct KeyDictationTests {
     @Test("a press while a sentence is on its way does nothing")
     func pressWhileAwaiting() {
         var key = awaiting()
-        #expect(!key.answersPress)
+        #expect(key.face == .busy)
         #expect(key.pressed(at: after(6), press: UUID()).isEmpty)
         #expect(key.phase == .awaiting(press, until: after(11)))
     }
@@ -497,5 +497,90 @@ struct KeyDictationTests {
         #expect(key.phase == .awaiting(press, until: after(14)))
         _ = key.appSaid(recognising(mayTake: 7, for: press), age: 0, at: after(9))
         #expect(key.phase == .awaiting(press, until: after(14)))
+    }
+
+    // MARK: - The button's face, and its clock
+
+    @Test("the button is red only while the app says it is listening for this press")
+    func redOnlyWhileListening() {
+        var key = ready()
+        _ = key.pressed(at: noon, press: press)
+        // Pressed, and the microphone is not open yet.
+        #expect(key.face == .busy)
+        _ = key.appSaid(app(.opening, for: press), age: 0, at: after(0.05))
+        #expect(key.face == .busy)
+        // Listening for another keyboard's press, or for the app's own button.
+        _ = key.appSaid(app(.listening, for: UUID()), age: 0, at: after(0.1))
+        #expect(key.face == .busy)
+        _ = key.appSaid(app(.listening), age: 0, at: after(0.15))
+        #expect(key.face == .busy)
+        _ = key.appSaid(app(.listening, for: press), age: 0, at: after(0.2))
+        #expect(key.face == .listening)
+        _ = key.pressed(at: after(5))
+        #expect(key.face == .busy)
+        _ = key.appSaid(app(.idle), age: 0, at: after(5.8))
+        _ = key.looked(answers: press, isOnScreen: true, at: after(5.8))
+        #expect(key.face == .ready)
+    }
+
+    @Test("a keyboard that gave a sentence up shows what a press would do now")
+    func faceAfterGivingUp() {
+        var key = awaiting(stopped: 5)
+        _ = key.looked(answers: nil, isOnScreen: true, at: after(12))
+        #expect(key.phase == .gaveUp(press))
+        #expect(key.face == .ready)
+        _ = key.appSaid(app(.idle, standing: false), age: 0, at: after(13))
+        #expect(key.face == .notReady)
+    }
+
+    @Test("the clock counts from when the keyboard saw the app listening, and not from the press")
+    func clockBegins() {
+        var key = ready()
+        #expect(key.listeningSince == nil)
+        _ = key.pressed(at: noon, press: press)
+        _ = key.appSaid(app(.opening, for: press), age: 0, at: after(0.05))
+        #expect(key.listeningSince == nil)
+        _ = key.appSaid(app(.listening, for: press), age: 0, at: after(0.2))
+        #expect(key.listeningSince == after(0.2))
+        // Said again twice a second, it does not begin again.
+        _ = key.appSaid(app(.listening, for: press), age: 0, at: after(0.7))
+        _ = key.tick(isOnScreen: true, at: after(1))
+        #expect(key.listeningSince == after(0.2))
+    }
+
+    @Test("there is no clock once the recording is over, however it ended")
+    func clockEnds() {
+        var pressed = listening()
+        _ = pressed.pressed(at: after(5))
+        #expect(pressed.listeningSince == nil)
+
+        var endedByTheApp = listening()
+        _ = endedByTheApp.appSaid(app(.recognising, for: press), age: 0, at: after(120))
+        #expect(endedByTheApp.listeningSince == nil)
+
+        var quiet = listening()
+        _ = quiet.appSaid(nil, age: 0, at: after(6))
+        #expect(quiet.listeningSince == nil)
+
+        var left = listening()
+        _ = left.leftTheField()
+        #expect(left.listeningSince == nil)
+
+        var refused = listening()
+        _ = refused.appSaid(app(.refused, for: press), age: 0, at: after(1))
+        #expect(refused.listeningSince == nil)
+    }
+
+    @Test("a second recording has a clock of its own")
+    func clockOfTheNext() {
+        var key = listening()
+        _ = key.pressed(at: after(5))
+        _ = key.appSaid(app(.idle), age: 0, at: after(5.8))
+        _ = key.looked(answers: press, isOnScreen: true, at: after(5.8))
+        let second = UUID()
+        _ = key.pressed(at: after(20), press: second)
+        #expect(key.listeningSince == nil)
+        _ = key.appSaid(app(.listening, for: second), age: 0, at: after(20.3))
+        #expect(key.listeningSince == after(20.3))
     }
 }

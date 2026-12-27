@@ -266,7 +266,7 @@ private struct ListeningControls: View {
             if model.dictation.phase == .listening {
                 HStack(spacing: 12) {
                     LevelBars(level: model.level)
-                    Text(Self.clock(model.elapsed, of: model.limit))
+                    Text(PhoneDictation.clock(model.elapsed, of: model.limit))
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
@@ -281,11 +281,10 @@ private struct ListeningControls: View {
                 Color.clear.frame(height: 28)
             }
             Button(action: model.tap) {
-                ZStack {
-                    Circle().fill(colour)
-                    glyph
-                }
-                .frame(width: 84, height: 84)
+                // The keyboard's button is the same view, larger; `ButtonFace`.
+                RoundFace(
+                    face: model.dictation.face(engineIsReady: model.engineStatus == .ready),
+                    diameter: 84)
             }
             .buttonStyle(.plain)
             .disabled(!model.dictation.acceptsTap)
@@ -301,25 +300,6 @@ private struct ListeningControls: View {
         .background(.bar)
     }
 
-    private var colour: Color {
-        switch model.dictation.phase {
-        case .idle: model.engineStatus == .ready ? .accentColor : .gray
-        case .listening: .red
-        case .opening, .recognising: .gray
-        }
-    }
-
-    @ViewBuilder private var glyph: some View {
-        switch model.dictation.phase {
-        case .idle:
-            Image(systemName: "mic.fill").font(.system(size: 32)).foregroundStyle(.white)
-        case .listening:
-            Image(systemName: "stop.fill").font(.system(size: 28)).foregroundStyle(.white)
-        case .opening, .recognising:
-            ProgressView().tint(.white)
-        }
-    }
-
     private var caption: String {
         switch model.dictation.phase {
         case .idle: "點一下開始說"
@@ -327,14 +307,6 @@ private struct ListeningControls: View {
         case .listening: "點一下結束"
         case .recognising: "辨識中…"
         }
-    }
-
-    /// How long it has listened, and in the last quarter of a minute how long is left.
-    static func clock(_ elapsed: TimeInterval, of limit: TimeInterval) -> String {
-        let left = Int((limit - elapsed).rounded(.up))
-        if left <= 15 { return "還剩 \(max(0, left)) 秒" }
-        let seconds = Int(elapsed)
-        return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 }
 

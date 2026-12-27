@@ -128,4 +128,26 @@ public struct PhoneDictation: Equatable, Sendable {
 
     /// Whether a tap would do anything, for the button to show.
     public var acceptsTap: Bool { phase != .recognising }
+
+    /// What the button shows. The keyboard's button shows the same four faces for the
+    /// same four things; see `ButtonFace`.
+    ///
+    /// - Parameter engineIsReady: whether a recording made now could be recognised.
+    public func face(engineIsReady: Bool) -> ButtonFace {
+        switch phase {
+        case .idle: engineIsReady ? .ready : .notReady
+        case .opening, .recognising: .busy
+        case .listening: .listening
+        }
+    }
+
+    /// How long a recording has gone on, as the clock by the button says it, and in the
+    /// last quarter of a minute how long is left. The app's and the keyboard's are both
+    /// this.
+    public static func clock(_ elapsed: TimeInterval, of limit: TimeInterval) -> String {
+        let left = Int((limit - elapsed).rounded(.up))
+        if left <= 15 { return "還剩 \(max(0, left)) 秒" }
+        let seconds = Int(max(0, elapsed))
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
 }

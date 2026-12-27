@@ -68,6 +68,11 @@
 			path = Keyboard;
 			sourceTree = "<group>";
 		};
+		5A0000000000000000000703 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -99,6 +104,7 @@
 			children = (
 				5A0000000000000000000701 /* App */,
 				5A0000000000000000000702 /* Keyboard */,
+				5A0000000000000000000703 /* Shared */,
 				5A0000000000000000000902 /* Config */,
 				5A0000000000000000000303 /* dictionary */,
 				5A0000000000000000000304 /* rules */,
@@ -148,6 +154,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				5A0000000000000000000701 /* App */,
+				5A0000000000000000000703 /* Shared */,
 			);
 			name = SayingType;
 			packageProductDependencies = (
@@ -175,6 +182,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				5A0000000000000000000702 /* Keyboard */,
+				5A0000000000000000000703 /* Shared */,
 			);
 			name = Keyboard;
 			packageProductDependencies = (

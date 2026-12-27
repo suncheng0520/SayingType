@@ -16,7 +16,7 @@ import Foundation
 /// they answered; section 56.
 ///
 /// **It never opens the app.** With the app not standing by a press does nothing, and the
-/// line above the keys says where to switch it on.
+/// line under the button says where to switch it on.
 ///
 /// A value with no clock, no folder and no text field, so that every ordering of presses,
 /// answers and absences can be tested without a phone. It holds an identifier and dates
@@ -69,11 +69,6 @@ public struct KeyDictation: Equatable, Sendable {
         case couldNotType
     }
 
-    public enum Face: Equatable, Sendable {
-        case microphone
-        case stop
-    }
-
     /// How long the keyboard waits for the app to say it is listening: as long as a
     /// request to begin is good for.
     public static let longestAnswer: TimeInterval = KeyAnswer.longestStart
@@ -87,7 +82,15 @@ public struct KeyDictation: Equatable, Sendable {
     /// the field half a minute on.
     public static let longestWait: TimeInterval = 30
 
-    public private(set) var phase: Phase = .idle
+    public private(set) var phase: Phase = .idle {
+        didSet {
+            if case .listening = phase { return }
+            listeningSince = nil
+        }
+    }
+    /// When this keyboard saw the app say that it is listening for its press, for the
+    /// clock under the button. Nil whenever the app is not listening for it.
+    public private(set) var listeningSince: Date?
     /// Whether the app said, a moment ago, that its window is up.
     public private(set) var appStandsBy = false
     /// What became of the last press, when it did not end in a sentence typed.
@@ -99,7 +102,7 @@ public struct KeyDictation: Equatable, Sendable {
 
     public init() {}
 
-    /// The one line above the keys, or nil for none.
+    /// What the line under the button says, or nil for nothing.
     public var remark: Remark? {
         if let said { return said }
         switch phase {
@@ -108,20 +111,17 @@ public struct KeyDictation: Equatable, Sendable {
         }
     }
 
-    /// What the key shows: a microphone, and a stop while the app is asked or listening.
-    public var face: Face {
+    /// What the round button shows, in the app's own colours.
+    ///
+    /// **Red only while the app says it is listening for this press.** Asked and not yet
+    /// answered it is grey with a spinner, as it is while the sentence is on its way: it
+    /// used to be red from the press, before the microphone was open. Grey with a
+    /// microphone when a press would begin nothing, the app not standing by.
+    public var face: ButtonFace {
         switch phase {
-        case .asking, .listening: .stop
-        case .idle, .awaiting, .gaveUp: .microphone
-        }
-    }
-
-    /// Whether a press would do anything, for the key to show.
-    public var answersPress: Bool {
-        switch phase {
-        case .asking, .listening: true
-        case .awaiting: false
-        case .idle, .gaveUp: appStandsBy
+        case .idle, .gaveUp: appStandsBy ? .ready : .notReady
+        case .asking, .awaiting: .busy
+        case .listening: .listening
         }
     }
 
@@ -197,6 +197,7 @@ public struct KeyDictation: Equatable, Sendable {
             switch fresh.doing {
             case .listening:
                 phase = .listening(id)
+                listeningSince = now
             case .refused:
                 phase = .idle
                 said = .refused

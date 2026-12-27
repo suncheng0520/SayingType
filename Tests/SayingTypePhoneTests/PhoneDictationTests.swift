@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import SayingTypePhone
@@ -124,5 +125,44 @@ struct PhoneDictationTests {
         var (dictation, _) = listening()
         dictation.recognitionEnded()
         #expect(dictation.phase == .listening)
+    }
+
+    // MARK: - The button's face, and the clock
+
+    @Test("the button is red only while the microphone is open")
+    func face() {
+        var dictation = PhoneDictation()
+        #expect(dictation.face(engineIsReady: true) == .ready)
+        #expect(dictation.face(engineIsReady: false) == .notReady)
+        _ = dictation.tap(engineIsReady: true)
+        #expect(dictation.phase == .opening)
+        #expect(dictation.face(engineIsReady: true) == .busy)
+        _ = dictation.microphoneAnswered(take: dictation.take, opened: true)
+        #expect(dictation.face(engineIsReady: true) == .listening)
+        // Whatever becomes of the engine meanwhile, an open microphone is red.
+        #expect(dictation.face(engineIsReady: false) == .listening)
+        _ = dictation.tap(engineIsReady: true)
+        #expect(dictation.phase == .recognising)
+        #expect(dictation.face(engineIsReady: true) == .busy)
+        dictation.recognitionEnded()
+        #expect(dictation.face(engineIsReady: true) == .ready)
+    }
+
+    @Test(
+        "the clock says how long, and in the last fifteen seconds how long is left",
+        arguments: [
+            (0, "0:00"), (0.9, "0:00"), (12, "0:12"), (12.99, "0:12"), (61, "1:01"),
+            (104.9, "1:44"), (105, "還剩 15 秒"), (105.01, "還剩 15 秒"), (106, "還剩 14 秒"),
+            (119.2, "還剩 1 秒"), (120, "還剩 0 秒"), (131, "還剩 0 秒"),
+        ] as [(TimeInterval, String)])
+    func clock(elapsed: TimeInterval, words: String) {
+        #expect(PhoneDictation.clock(elapsed, of: PhoneDictation.usualLimit) == words)
+    }
+
+    @Test("a longer limit moves the last fifteen seconds, and nothing else")
+    func clockOfAnotherLimit() {
+        #expect(PhoneDictation.clock(110, of: 300) == "1:50")
+        #expect(PhoneDictation.clock(284.5, of: 300) == "4:44")
+        #expect(PhoneDictation.clock(285, of: 300) == "還剩 15 秒")
     }
 }

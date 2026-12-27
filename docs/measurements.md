@@ -8100,9 +8100,9 @@ So what is measured of the conversion on the Mac holds for a phone with that sys
 - That a backup leaves the folder out. The app sets the mark on the models folder and reads
   it back, and nothing here can see a backup.
 
-957 tests pass, and 1,012 with `main` merged. The stage's logic was broken 57 ways by its builder and four more in the
-review, one at a time. Three were not caught at first: two tests were added or made strict,
-and a branch that nothing reached was taken out.
+957 tests pass, and 1,012 with `main` merged. The stage's logic was broken 57 ways by its
+builder and four more in the review, one at a time. Three were not caught at first: two
+tests were added or made strict, and a branch that nothing reached was taken out.
 
 ## 69. The 0.6B in the app on the phone, and new signing before the old had ended
 

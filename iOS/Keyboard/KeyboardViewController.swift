@@ -8,9 +8,17 @@ import UIKit
 /// closures and nothing else of UIKit goes further in. It also tells the model when the
 /// keyboard is no longer in front of anybody: when it goes, and when the app it is in
 /// leaves the front, which a keyboard is told only by these two notifications.
+///
+/// **The tap in the hand when the button turns red is made here**, by the keyboard and
+/// not by the app: the app is behind another app then, and the system plays no tap for
+/// a program that is not in front. The app's audio session allows taps while it
+/// records (`PhoneRecorder`), which Apple's pages describe for the program that
+/// records and say nothing of for another; whether this one is felt, only a phone can
+/// say.
 final class KeyboardViewController: UIInputViewController {
 
     private let model = KeyboardModel()
+    private let tapFeel = UIImpactFeedbackGenerator(style: .light)
     private static let height: CGFloat = 216
     private var hostWatches: [any NSObjectProtocol] = []
 
@@ -20,6 +28,8 @@ final class KeyboardViewController: UIInputViewController {
         model.deleteBackward = { [weak self] in self?.textDocumentProxy.deleteBackward() }
         model.nextKeyboard = { [weak self] in self?.advanceToNextInputMode() }
         model.isOnScreen = { [weak self] in self?.viewIfLoaded?.window != nil }
+        model.readyTap = { [weak self] in self?.tapFeel.prepare() }
+        model.tap = { [weak self] in self?.tapFeel.impactOccurred() }
 
         let host = UIHostingController(rootView: KeyboardView(model: model))
         host.view.backgroundColor = .clear

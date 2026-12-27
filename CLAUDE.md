@@ -29,7 +29,7 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 465 core tests in
 52 suites, 116 platform tests in 9, 94 interface tests in 12, 116 Qwen3-ASR engine tests in
-9, 13 built-in engine tests in 1 and 208 phone tests in 14 pass: 1,012 in 97 on the `ios`
+9, 13 built-in engine tests in 1 and 239 phone tests in 17 pass: 1,043 in 100 on the `ios`
 branch, which has all of `main` as of `f42c654`. Eight of the Qwen3-ASR tests run the real
 model and are skipped on a machine that does not have it, CI included, and in a worktree
 that has not run `Scripts/make-fixture-audio.sh`, because the recording they read is not in
@@ -615,8 +615,8 @@ The phone app is begun, on the `ios` branch only (2026-12-25, at the user's word
 in another session and reviewed in this one). The user said its shape on 2026-12-24: one
 app that is the place of control, and a keyboard inside it that is switched on in the
 system's keyboard settings. `iOS/` holds an Xcode project with two targets and no code of
-its own; its sources are the folders `iOS/App` and `iOS/Keyboard`, and everything else is
-this package. **It is on a phone, and the user has tried it** (2026-12-25 and 26): signed
+its own; its sources are the folders `iOS/App`, `iOS/Keyboard` and `iOS/Shared`, which
+both compile, and everything else is this package. **It is on a phone, and the user has tried it** (2026-12-25 and 26): signed
 with their free account from the command line and installed, and by their account
 `zh-TW` is recognised on the device, roughly right, and the keyboard is refused the
 microphone. Its screens were photographed in a simulator. A free account's build stops
@@ -649,8 +649,10 @@ until the app is deleted; the user has not been told what to do with it.
   `zh-TW`, and `Pipeline` in Correct mode with the shipped dictionary and rules. What a
   tap means, which opening of the microphone is the live one, the sentence left for the
   keyboard, what is done with a request from the keyboard's key (`KeySignal`,
-  `KeyAnswer`, `KeyWatch`, `StandingBy`) and what that key does (`KeyDictation`) are
-  values in `SayingTypePhone`, tested on the Mac. **`DictationModel`, `Standby`,
+  `KeyAnswer`, `KeyWatch`, `StandingBy`), what that key does (`KeyDictation`), which face
+  the round button shows (`ButtonFace`), when a held delete takes the next character
+  (`HeldDelete`) and the keyboard's words (`KeyWords`) are values in `SayingTypePhone`,
+  tested on the Mac. **`DictationModel`, `Standby`,
   `KeyboardModel` and `KeyboardViewController`, which join those values to the
   microphone, the window and the text field, have no tests**: they are read, by the
   builder and then by the reviewer, and tried on a phone.
@@ -706,14 +708,29 @@ until the app is deleted; the user has not been told what to do with it.
   changed. **MLX is linked for everybody**: the app's program is 28.9 MB where it was
   4.0, and six of MLX's files run a little when it is loaded, which makes no graphics
   device. What that costs a launch on a phone is not measured. Section 66
-- The keyboard is one key with a microphone on it and the word 麥克風, a stop symbol
-  while the app listens, and the four keys without which a keyboard is a trap. It has
-  no letters and no words of state: the window says those, and one line above the keys
-  says what the window cannot. **It holds nothing of the pipeline, reads nothing of
-  what is typed around it, has no network code and nothing that opens an app; keep it
-  so.** It cannot listen and no longer says it wants to: the microphone's description
-  is gone from its plist with `MicrophoneProbe`. It links `SayingTypePhone` and nothing
-  else of the package.
+- **The keyboard is a round button in the middle with a column of keys either side**
+  (2026-12-27, backlog P21; the user's choice of two drawings, 「選中間大圓鈕那個，做好
+  給我看 可以的話，可以跟 UI 的顏色一樣。」; seen in a simulator only). ， 。 ？ stand on
+  its left, a delete, a space and a return on its right. No letters, and no word on the
+  button: the user said on 2026-12-26 that a microphone symbol is enough. **The button is
+  the app's own.** `ButtonFace` says which of four faces either of them shows and
+  `iOS/Shared/RoundFace.swift` draws it for both: change a colour or a symbol there and
+  nowhere else. **Red means that the microphone is open, and nothing else is red**:
+  pressed and not yet answered it is grey with a spinner, where it used to turn red at
+  the press. Under it is one place, the app's clock while the app listens and otherwise
+  a remark in two short lines (`KeyWords`; a test holds their width). A remark says what
+  mends the matter: an app that keeps a sentence refuses every press until it is opened
+  (backlog P18), so no answer says 到 SayingType 看看 and not to press again.
+  **A delete that does not stop eats somebody's text.** Held, it takes one character
+  every tenth of a second, never a word, and it ends at the lift, at a cancelled touch,
+  when the keyboard goes, when the app it is in leaves the front, and by itself after ten
+  seconds (`HeldDelete`). Keep every one of those ends. The light tap when the button
+  turns red is the keyboard's to make, because the system plays none for an app that is
+  not in front; whether it is felt only a phone can say.
+  **The keyboard holds nothing of the pipeline, reads nothing of what is typed around it,
+  has no network code and nothing that opens an app; keep it so.** It cannot listen and
+  no longer says it wants to: the microphone's description is gone from its plist with
+  `MicrophoneProbe`. It links `SayingTypePhone` and nothing else of the package.
 - **Standing by is built, at the user's word** (2026-12-26). They tried the fifth trial
   build, said it seems to work and to build it now without waiting, and asked for the
   key to say 麥克風 or show a microphone, since the small window shows the state. 鍵盤待命
@@ -1101,10 +1118,12 @@ Sources/
   SayingTypeApp/               # the menu, and the controller that joins the rest together
   SayingTypeAudio/            # resampling to 16 kHz mono; no AppKit, so the phone has it
   SayingTypePhone/            # the phone's decisions as values; Foundation only
-iOS/                          # the phone app: an Xcode project, App/, Keyboard/, Config/
+iOS/                          # the phone app: an Xcode project, App/, Keyboard/, Shared/,
+                              #   Config/
 Tests/
   SayingTypePhoneTests/       # taps, openings of the microphone, the handed-over sentence,
-                              #   the keyboard's key and its requests, a word half typed
+                              #   the keyboard's key and its requests, its button's face,
+                              #   its held delete and its words, a word half typed
   SayingTypeCoreTests/
   SayingTypePlatformTests/    # the recorder with a scripted device, the key policies,
                               #   what is done with what an app says about its focus

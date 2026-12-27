@@ -704,11 +704,16 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   has its picture taken away, which brought it down in under a second on a simulated
   iPad (section 64). Still to be seen on the phone: that window ending itself behind
   another app, and the next one showing its words.
-- [ ] **P14. What was chosen for the user, each theirs to change.** The key says 麥克風
-  beside the symbol and nothing of state. One press begins and one ends. Standing by
-  ends after five minutes with no sentence. A recording the key began has the app's
-  limit of two minutes. When the app is not standing by the key opens nothing and a
-  line says where to switch it on. The key is dimmed when a press would do nothing.
+- [ ] **P14. What was chosen for the user, each theirs to change.** The button carries
+  no word, since the user said on 2026-12-26 that a microphone symbol is enough, and
+  says what is happening by its colour, as the app's does (P21). One press begins and
+  one ends. Standing by ends after five minutes with no sentence. A recording the key
+  began has the app's limit of two minutes, and the clock under the button is the
+  app's, with that limit. When the app is not standing by the button opens nothing, is
+  grey, and a line under it says where to switch it on. Chosen in P21 and theirs to
+  change: the three marks ， 。 ？, a delete that repeats ten times a second and stops
+  by itself after ten seconds, a light tap when the button turns red, and what each
+  line under the button says.
 - [ ] **P15. A sentence that did not reach its field is in the app and can only be
   copied.** When the keyboard has gone, or the sentence came later than it waits (6 s,
   or as long as the app says the smaller model may take, 30 s at the most), it is on
@@ -732,6 +737,8 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   busy, the keyboard is told nothing about its own press, and after 2 s it says that
   SayingType 沒有回應 and to switch on 鍵盤待命, which is on. Going to the app does
   mend it, because the sound is recognised again there, but not for the reason given.
+  Since P21 the line says 沒有回應 and 到 SayingType 看看, which is what mends it;
+  why is still not said.
   The app's state could say that a sentence waits in the app, and the line say that.
   Found in review on 2026-12-26.
 - [ ] **P19. The app in front going inactive is taken for leaving the field.** The
@@ -753,6 +760,37 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   the edge that night and the key still worked. Whether a flatter or a narrower
   picture is given a smaller window would be an experiment on their phone, to be asked
   first.
+- [ ] **P21. The keyboard's new look: a round button in the middle.** The user's word
+  on 2026-12-27, 「我覺得鍵盤的這個 UI 也可以改進一下。」, and of two drawings 「選中間
+  大圓鈕那個，做好給我看 可以的話，可以跟 UI 的顏色一樣。」 **Built and photographed in
+  a simulator; not on a phone, and no finger has pressed it.** Three columns in the same
+  216 points: ， 。 ？ on the left, the button, and a delete, a space and a return on
+  the right; the globe goes under the three marks on a phone where the system draws
+  none. **The button is the app's own**: which of four faces it shows is `ButtonFace`,
+  and `iOS/Shared/RoundFace.swift`, which both programs compile, draws it. Accent
+  with a microphone when a press begins, grey with one when the app is not standing
+  by, grey with a spinner while the microphone is asked for and while the sentence is
+  on its way, and red with a stop and a pale ring only while the app says it is
+  listening. **It used to turn red at the press**, before the microphone was open.
+  Under it is one place: the time while the app listens, in the app's form and
+  counted from when the keyboard saw the app say so, and otherwise the remark, each
+  cut to two short lines (`KeyWords`, held to their width by a test). **A delete held
+  down goes on deleting**, one character every tenth of a second after half a second
+  and never a word, and stops at the lift, at a cancelled touch, when the keyboard
+  goes or the app it is in leaves the front, and by itself after ten seconds
+  (`HeldDelete`). **Open, and only a phone can say**: whether the light tap at
+  turning red is felt at all, which the keyboard makes because the system plays none
+  for an app that is not in front, and of which Apple's pages say only that the
+  recording program's own session decides whether taps play while it records, which
+  the app's has allowed since its first build; what the delete does under a finger; and VoiceOver
+  itself, which was not heard. **What a simulator could say**: a test that presses
+  keys, run from a scratch copy of the project and kept out of the repository,
+  typed the three marks and a space, saw one tap of the delete take one character, a
+  hold of two seconds take fifteen and nothing more after the lift, a hold shorter
+  than the half second take one, and a hold of thirteen seconds take 95 of 112 and
+  stop, where a delete with no bound would have taken them all. It read every key's
+  name, and the button's name and value in each of its states, as a screen reader is
+  told them. It never pressed the round button.
 - [ ] **P4. Before the system's question about speech recognition, say what it will say.**
   Its own words are that the sound is sent to Apple, and ours, under them, say it is not.
 - [ ] **P10. Should what is copied stay on the phone?** A question for the user. 複製
