@@ -6079,6 +6079,16 @@ is from the last sentence, and a press that hears nothing begins it again as wel
 This was first written here, and told to the user, as a window that stayed with no
 sentence said. That was not known. Their words are about the switch.
 
+**Asked, the user says they said nothing.** At 13:22 the same day the reviewing session
+asked whether, between the trial and the pictures, they had spoken with SayingType, in
+the app or with the keyboard's microphone key, and their words were 「沒有說過話」. By
+those words nothing began the count again after the window went up, which was by
+11:26:09, so the window should have been asked to go by about 11:31, and it was on the
+screen at 11:37. That points back to a fault. **It does not settle it**: the button 清除
+in the pictures still says that a sentence was recognised after 11:15, and when or how
+nobody knows. The two have not been put together, and nothing was read or searched for a
+cause on the strength of them.
+
 The code was read for anything else that could keep the window, and nothing was found.
 `sentenceInHand` is written in two places and is true only while the button is doing
 something, which the first picture's button is not. The count is begun again in three
@@ -6221,7 +6231,8 @@ nothing.**
   that wants the processor or the Neural Engine, and the battery.
 - A recording longer than Whisper's thirty seconds, on a phone.
 - When the sentence was said that the pictures show, and so whether the window at
-  11:37 is explained by it. And whether the window ends itself on a phone at all.
+  11:37 is explained by it: the user says they said none in that time, and the button
+  says one was recognised. And whether the window ends itself on a phone at all.
 
 ## 61. A smaller Qwen3-ASR, on the Mac: whether it is worth a phone
 

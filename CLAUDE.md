@@ -567,9 +567,11 @@ until the app is deleted; the user has not been told what to do with it.
   has been recognised since the app started: so one was, at some time that morning,
   and if it ended in the five minutes before the pictures the window was doing what
   the code says. The reviewing session first took it for a fault and told the user so
-  before that was seen. The user is asked whether they dictated, and to watch six
-  minutes from the Home Screen with no press of any microphone. `end` writes a line
-  to the log when it first asks the system to take the window down (`asking the window
+  before that was seen. Asked whether they had dictated between the trial and the
+  pictures, the user said 「沒有說過話」: that points back to a fault and does not settle
+  it, since nobody knows what sentence 清除 stands for. The trial of the 0.6B shows on
+  its own screen what this code logs of the window, so that run may say. `end` writes a
+  line to the log when it first asks the system to take the window down (`asking the window
   to go after N s`, with one of the code's two reasons), so that the log can tell asked
   and not obeyed from never asked; it wrote nothing before, and the line is in no
   build on the phone yet. **It is a
@@ -667,12 +669,13 @@ until the app is deleted; the user has not been told what to do with it.
   21.5% for the Mac's built-in recogniser, and 16.4% and 15.4% for the 1.7B. Its peak
   footprint on the Mac is 1.8 to 2.8 GB, the last for a two-minute recording, under
   the phone's 3375 MB; the 1.7B's is over it from the first sentence. One voice, 25
-  sentences, and a Mac's memory. It passed the line drawn before measuring, so **the
-  second part, a trial build on the phone with a buffer that has work in it, MLX
-  multiplying and then the model, is worth asking the user for, and is asked before
-  anything is built**; MLX does not run in a simulator, so those steps would run first
-  on the phone. The downloads and the trial copies are in the other session's scratch
-  folder and in no repository. Whisper answers nothing for `zh-TW`: it wants `zh`. Both
+  sentences, and a Mac's memory. It passed the line drawn before measuring, so the
+  second part was asked for: a trial build on the phone with a buffer that has work in
+  it, MLX multiplying and then the model. **The user said yes to that one trial**,
+  「可以，做手機上的第二步，沒有說過話」, and it went on their phone the same day at 14:15;
+  passing it is a question to them and not a build. MLX does not run in a simulator, so
+  those steps run first on the phone. The downloads and the trial copies are in the other
+  session's scratch folder and in no repository. Whisper answers nothing for `zh-TW`: it wants `zh`. Both
   engine targets compile for a phone as they stand; the keyboard must never link
   either. A trial's download, its build and the phone on the cable are each asked of
   the user when they come. The app already hands the dictionary's terms to the recogniser,
