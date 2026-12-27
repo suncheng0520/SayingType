@@ -479,6 +479,23 @@ condition, so it applied everywhere. A key that is not an entry's, and a `match`
 is neither of the two, now stop the file, and the message names the entry and offers
 the key that was meant (2026-12-19). Section 42.
 
+**27k. A sound-alike written in the wrong place** `area:dict` **done**
+A term matched by sound, standing after an exact term whose written form is longer or
+shorter than what was heard, was written at the place it had before the exact term was
+written: 鼠疫去澳德賽 came out 《鼠疫《奧德賽》德賽, and with a term written shorter
+the edit fell past the end, which threw and cost the sentence. In the resolver since
+its first commit; found on 2026-12-27 while the phone's teaching screen was being
+photographed. Both kinds are one list now, applied from the end. Section 58.
+
+**21d. A sentence lost when correcting it fails** `area:app`
+When the pipeline throws after the engine has answered, the app says 辨識失敗 and what
+the engine wrote goes nowhere: not to the cursor, not to the history. It logged nothing
+either, until 2026-12-27, when the kind of error began to be logged. What was
+recognised should reach the history at least, as a sentence that did not reach the
+cursor does, so that a fault in correcting costs the correction and not the sentence.
+Not built: what the notice says, and whether the uncorrected text is typed, are a
+person's to choose. Section 58.
+
 **27b. Script conversion damages ordinary Traditional words** `area:core` **done**
 Measured in section 22: 沉默 becomes 沈默, 干擾 becomes 乾擾. Dictionary terms are protected;
 everything else is not. Needs real recordings to choose a rule, because the simple gate

@@ -283,4 +283,50 @@ struct PhoneticResolutionTests {
             return
         }
     }
+
+    @Test("a sound-alike lands on its own characters when a term before it changed length")
+    func soundAlikeAfterATermThatChangedLength() throws {
+        // Regression. Where a sound-alike stands was found in the text as given, and the
+        // edit was then made in the text after the exact terms had been written, which is
+        // two characters longer for every title before it. The edit was that much early,
+        // over whatever stood there, and left the tail of the word it meant: 鼠疫去澳德賽
+        // came out 《鼠疫《奧德賽》德賽. Nothing had a sentence with both kinds in it, in
+        // that order.
+        let resolver = try resolver(phonetic: true)
+        #expect(try resolver.resolve("鼠疫去澳德賽").rendered == "《鼠疫》去《奧德賽》")
+        #expect(try resolver.resolve("鼠疫之後讀澳德賽兩次").rendered == "《鼠疫》之後讀《奧德賽》兩次")
+        #expect(
+            try resolver.resolve("讀鼠疫跟異鄉人，再讀澳德賽").rendered
+                == "讀《鼠疫》跟《異鄉人》，再讀《奧德賽》")
+        // A term written shorter than it was heard moves what follows the other way, and
+        // here past the end of the text, which threw.
+        #expect(try resolver.resolve("用 Whisper Kit 讀澳德賽").rendered == "用 WhisperKit 讀《奧德賽》")
+        // And one of each on both sides.
+        #expect(
+            try resolver.resolve("澳德賽跟鼠疫，還有奧得賽").rendered
+                == "《奧德賽》跟《鼠疫》，還有《奧德賽》")
+    }
+
+    @Test("a sound-alike's record says what was heard, whatever came before it")
+    func soundAlikeRecordsWhatWasHeard() throws {
+        let result = try resolver(phonetic: true).resolve("鼠疫之後讀澳德賽")
+        let edited = try #require(
+            result.segments.first { segment in
+                if case .phonetic = segment.edit?.certainty { return true }
+                return false
+            })
+        #expect(edited.text == "《奧德賽》")
+        #expect(edited.edit?.original == "澳德賽")
+    }
+
+    @Test("a suggestion stands on the word it is about, whatever came before it")
+    func suggestionStandsOnItsOwnWord() throws {
+        // A suggestion changes nothing, so its place is all it has. It is given in the
+        // text as the resolver leaves it, which the title before it has made longer.
+        let result = try resolver(phonetic: true).resolve("鼠疫之後讀奧德瑟")
+        #expect(result.rendered == "《鼠疫》之後讀奧德瑟")
+        let suggestion = try #require(result.suggestions.first { $0.proposed == "《奧德賽》" })
+        #expect(String(Array(result.rendered)[suggestion.offsets]) == "奧德瑟")
+        #expect(suggestion.edit.original == "奧德瑟")
+    }
 }

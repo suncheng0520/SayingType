@@ -4278,3 +4278,72 @@ tests carry the switch. The slow model's warning was written test first in the r
 the test of the preview's words and the tree's test of warnings were changed, and did
 not compile until `previewWarning` was there. The count did not change.
 `SettingsTreeTests`, five, above. `./Scripts/lint.sh` ended with 0.
+
+## 58. A sound-alike written where it stood before the terms ahead of it were written
+
+2026-12-27. Numbered 58 because 56 and 57 are taken on the `ios` branch. Found by the
+session building the phone's teaching screen, which met it in a photograph and
+reported it without mending it; reproduced and mended on `main`.
+
+**The fault.** `DictionaryResolver.resolve` found the exact terms and the sound-alikes
+in the text as given, wrote the exact terms from the end backwards, and then wrote the
+sound-alikes, from the end backwards, into the text the first pass had left. Going
+backwards keeps places valid inside one pass. It does not across two: every title
+written before a sound-alike is two characters longer than what was heard, and the
+second pass wrote that much too early. It has been so since the resolver's first
+commit.
+
+Through `sayingtype correct --no-user-dictionary --no-user-rules`, the old resolver
+and the new, each run and copied here:
+
+| said | before | now |
+|---|---|---|
+| 鼠疫去澳德賽 | 《鼠疫《奧德賽》德賽 | 《鼠疫》去《奧德賽》 |
+| 鼠疫之後讀澳德賽兩次 | 《鼠疫》之《奧德賽》德賽兩次 | 《鼠疫》之後讀《奧德賽》兩次 |
+| 讀鼠疫跟異鄉人，再讀澳德賽 | 讀《鼠疫》和《異鄉人《奧德賽》讀澳德賽 | 讀《鼠疫》和《異鄉人》，再讀《奧德賽》 |
+| 澳德賽跟鼠疫，還有奧得賽 | 《奧德賽》和《鼠疫》，《奧德賽》得賽 | 《奧德賽》和《鼠疫》，還有《奧德賽》 |
+| 用 Whisper Kit 讀澳德賽 | `Error: offsets 15..<18 fall outside text of length 17` | 用 WhisperKit 讀《奧德賽》 |
+
+The edit is two characters early for every title before it. It writes over whatever
+stands there, the closing mark of the title when the two are close, and leaves the
+tail of the word it meant. A sound-alike with nothing before it that changed length
+was always right, which is the first one in the fourth row and every sentence the
+tests had. The last row is the worse one. A term written shorter than it was heard moves
+the edit late, and near the end of a sentence it falls outside the text;
+`AnnotatedText.replace` throws, the pipeline throws, and in the app that is 辨識失敗
+with nothing typed and nothing in the history. The record of such an edit was wrong
+too, since its original is read from where the edit lands, and so was the place a
+suggestion gave.
+
+**Who meets it.** A sentence with an exact term whose written form differs in length
+from what was heard, and after it a run matched by sound. Three shipped entries match
+by sound. Whether the user's own entries do was not looked at.
+
+**Whether anybody met it cannot be told.** The app's catch for an error after
+recognition showed the notice and logged nothing, so the log of the last seven days,
+which has no such line, says nothing either way. That catch now logs the kind of
+error, never its words. That the sentence itself is lost there is backlog 21d and is
+not mended.
+
+**The mend.** One list of what is to be written, exact terms and sound-alikes
+together, sorted by place and applied from the end. They cannot overlap, because a
+sound-alike is looked for only outside what the exact terms cover. A suggestion, which
+changes nothing, is raised afterwards with its place moved by however much what was
+written before it grew or shrank, so that it stands on its own word in the text the
+resolver returns. Suggestions are still raised last one first, as before. Nothing reads
+a suggestion's place today; the count and the words are what is shown.
+
+**Checked.** Three tests in `PhoneticResolutionTests`, written first and seen to fail
+for this reason, the thrown error among the failures: the last four sentences of the
+table, to which the first was added afterwards, from the run that made the table; that
+the edit's record says 澳德賽 was heard, where it said
+後讀澳; that a suggestion's place holds 奧德瑟 after a title, where it held 後讀奧.
+Then 429 core tests in 48 suites, 116 platform in 9, 88 interface in 11, 78 Qwen3-ASR
+in 7 and 13 built-in in 1 pass, and `./Scripts/lint.sh` ended with 0. The reporting
+session's three sentences, which use another word for the sound-alike, were run
+through the command before and after as well, and are right now.
+
+**Not checked.** No sentence of the user's was run through both. That 奧德薩, a city,
+is written 《奧德賽》 by the shipped entry's own choice to match by sound is a separate
+matter and is as it was. The `ios` branch has the fault until this commit is brought
+over.

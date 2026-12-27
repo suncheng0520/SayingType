@@ -83,7 +83,13 @@ public struct DictionaryResolver: Sendable {
     /// Applies every match to an annotated text.
     ///
     /// Replacements are applied from the end backwards so that the offsets computed against
-    /// the current rendering stay valid as earlier ones are rewritten.
+    /// the current rendering stay valid as earlier ones are rewritten. **The exact terms
+    /// and the sound-alikes are one list for this.** Both are found in the text as given,
+    /// and they used to be applied in two passes, each backwards by itself: the second
+    /// wrote at places found before the first had changed the text's length. A title before
+    /// a sound-alike moved the edit two characters early, over whatever stood there, and a
+    /// term written shorter than it was heard could put it past the end, which threw and
+    /// cost the sentence.
     ///
     /// A term the user already said in canonical form is annotated rather than skipped. The
     /// text does not change, but the span and its category appear, so a rule sees the same
@@ -92,26 +98,71 @@ public struct DictionaryResolver: Sendable {
     /// happened to phrase the sentence, which is exactly the kind of inconsistency that is
     /// hard to diagnose later. `Segment.isChange` distinguishes the two for the interface.
     public func resolve(_ input: AnnotatedText) throws -> AnnotatedText {
-        var output = input
-        let found = matches(in: input.rendered)
-        for match in found.reversed() {
-            try output.replace(
-                match.offsets,
-                with: match.replacement,
-                edit: Edit(
-                    layer: .dictionary,
-                    category: match.entry.category,
-                    certainty: .exact
-                )
+        let text = input.rendered
+        let found = matches(in: text)
+        let heard =
+            phonetics.map { soundAlikes($0, in: text, avoiding: found.map(\.offsets)) } ?? []
+
+        // What is written, of either kind, and where in the text as given. The two kinds
+        // never overlap: a sound-alike is looked for only outside what the exact terms
+        // cover.
+        var writes: [(offsets: Range<Int>, replacement: String, edit: Edit)] = found.map {
+            (
+                $0.offsets, $0.replacement,
+                Edit(layer: .dictionary, category: $0.entry.category, certainty: .exact)
             )
         }
-        guard let phonetics else { return output }
-        return try applyPhonetics(
-            phonetics,
-            to: output,
-            original: input.rendered,
-            avoiding: found.map(\.offsets)
-        )
+        var offers: [(offsets: Range<Int>, proposed: String, edit: Edit)] = []
+        let characters = Array(text)
+        for item in heard {
+            switch item.decision {
+            case .apply(let score):
+                writes.append(
+                    (
+                        item.offsets, item.entry.canonical,
+                        Edit(
+                            layer: .dictionary,
+                            category: item.entry.category,
+                            certainty: .phonetic(score: score)
+                        )
+                    ))
+            case .suggest(let score, let reason):
+                offers.append(
+                    (
+                        item.offsets, item.entry.canonical,
+                        Edit(
+                            original: String(characters[item.offsets]),
+                            layer: .dictionary,
+                            category: item.entry.category,
+                            ruleID: reason,
+                            certainty: .suggested(score: score)
+                        )
+                    ))
+            case .reject:
+                continue
+            }
+        }
+        writes.sort { $0.offsets.lowerBound > $1.offsets.lowerBound }
+
+        var output = input
+        for write in writes {
+            try output.replace(write.offsets, with: write.replacement, edit: write.edit)
+        }
+
+        // A suggestion changes nothing, so its place is all it has. It is given in the text
+        // as it now stands: moved by however much what was written before it grew or shrank.
+        for offer in offers.reversed() {
+            let moved =
+                writes
+                .filter { $0.offsets.upperBound <= offer.offsets.lowerBound }
+                .reduce(0) { $0 + $1.replacement.count - $1.offsets.count }
+            output.suggest(
+                (offer.offsets.lowerBound + moved)..<(offer.offsets.upperBound + moved),
+                proposed: offer.proposed,
+                edit: offer.edit
+            )
+        }
+        return output
     }
 
     /// The best-sounding entry for a run of text, with the runner-up's score.
@@ -149,18 +200,24 @@ public struct DictionaryResolver: Sendable {
         return (best.entry, best.score, runnerUp)
     }
 
-    private func applyPhonetics(
-        _ matcher: PhoneticMatcher,
-        to input: AnnotatedText,
-        original: String,
-        avoiding covered: [Range<Int>]
-    ) throws -> AnnotatedText {
-        let entries = phoneticEntries
-        guard !entries.isEmpty else { return input }
+    /// A run of text that sounds like an entry, and what is to be done about it.
+    private typealias SoundAlike = (
+        offsets: Range<Int>, entry: DictionaryEntry, decision: PhoneticMatcher.Decision
+    )
 
-        let characters = Array(original)
+    /// Every run of the text that sounds like an entry, in order, outside what the exact
+    /// terms cover. Their places are in the text given here; `resolve` writes them.
+    private func soundAlikes(
+        _ matcher: PhoneticMatcher,
+        in text: String,
+        avoiding covered: [Range<Int>]
+    ) -> [SoundAlike] {
+        let entries = phoneticEntries
+        guard !entries.isEmpty else { return [] }
+
+        let characters = Array(text)
         let lengths = Set(entries.map { $0.form.text.count })
-        guard let shortest = lengths.min(), let longest = lengths.max() else { return input }
+        guard let shortest = lengths.min(), let longest = lengths.max() else { return [] }
 
         // A candidate window may only cover characters that carry a pronunciation.
         //
@@ -175,10 +232,7 @@ public struct DictionaryResolver: Sendable {
             return character.unicodeScalars.allSatisfy { $0.properties.isIdeographic }
         }
 
-        typealias Outcome = (
-            offsets: Range<Int>, entry: DictionaryEntry, decision: PhoneticMatcher.Decision
-        )
-        var decisions: [Outcome] = []
+        var decisions: [SoundAlike] = []
         var position = 0
         while position < characters.count {
             if covered.contains(where: { $0.contains(position) }) || !pronounceable[position] {
@@ -218,37 +272,7 @@ public struct DictionaryResolver: Sendable {
             }
             position += max(matched, 1)
         }
-
-        var output = input
-        for item in decisions.reversed() {
-            switch item.decision {
-            case .apply(let score):
-                try output.replace(
-                    item.offsets,
-                    with: item.entry.canonical,
-                    edit: Edit(
-                        layer: .dictionary,
-                        category: item.entry.category,
-                        certainty: .phonetic(score: score)
-                    )
-                )
-            case .suggest(let score, let reason):
-                output.suggest(
-                    item.offsets,
-                    proposed: item.entry.canonical,
-                    edit: Edit(
-                        original: String(characters[item.offsets]),
-                        layer: .dictionary,
-                        category: item.entry.category,
-                        ruleID: reason,
-                        certainty: .suggested(score: score)
-                    )
-                )
-            case .reject:
-                continue
-            }
-        }
-        return output
+        return decisions
     }
 
     public func resolve(_ raw: String) throws -> AnnotatedText {

@@ -1244,6 +1244,13 @@ final class DictationController {
             // The state is still "thinking" until this function has returned, and a
             // notice is not taken away while it is; so it is said to be over first.
             state = .ready
+            // Said in the log by its kind and never its words: an error from correcting
+            // can carry the text it was correcting. Nothing was logged here until a
+            // fault in the dictionary was found that threw in this place, and whether
+            // anybody had met it could not be told.
+            Self.log.error(
+                "recognising or correcting failed: \(String(describing: type(of: error)), privacy: .public)"
+            )
             indicator.show(message: "辨識失敗", tone: .warning)
             hideIndicator(after: 3)
         }
