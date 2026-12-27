@@ -19,23 +19,56 @@ struct TeachSheet: View {
 
     private enum Field { case heard, meant }
 
+    /// What the two fields hold.
+    private struct Fields: Equatable {
+        var heard: String
+        var meant: String
+    }
+
+    /// What trying the fields on the sentence found, kept with the fields it was found
+    /// about, so that it is never shown beside others.
+    private struct Verdict {
+        var fields: Fields
+        var trial: TaughtTerms.Trial?
+    }
+
+    /// How long the typing has to have stopped before the fields are tried. Trying runs
+    /// the sentence twice and builds a resolver, on the main thread: 66 ms on a Mac for
+    /// a sentence of 124 characters, and at every key that would be felt on a phone.
+    private static let pause: Duration = .milliseconds(250)
+
     @Environment(\.dismiss) private var dismiss
     @State private var heard = Demo.heard ?? ""
     @State private var meant = Demo.meant ?? ""
-    /// What trying the two fields on the sentence found. Worked out when a field
-    /// changes and not when the form is drawn: it runs the sentence twice.
-    @State private var trial: TaughtTerms.Trial?
+    @State private var verdict: Verdict?
     @State private var failure: String?
+    @State private var hasPressedForDemo = false
     @FocusState private var focus: Field?
 
-    private var lesson: TaughtTerms.Lesson? {
-        guard !isChoosing, case .ready(let lesson, _) = trial else { return nil }
-        return lesson
+    private var fields: Fields { Fields(heard: heard, meant: meant) }
+
+    /// What was found about the fields as they are now. Nothing while a try is owed:
+    /// what was found about text that has since changed is not said of the new text.
+    private var trial: TaughtTerms.Trial? {
+        guard let verdict, verdict.fields == fields else { return nil }
+        return verdict.trial
     }
     /// True while a field holds sounds that no character has been chosen for. A Zhuyin
     /// keyboard writes them into the field as text, and they are not a word to keep.
     private var isChoosing: Bool {
         HalfTyped.holdsSounds(heard) || HalfTyped.holdsSounds(meant)
+    }
+    /// Whether the fields hold anything to try.
+    private var canBeTried: Bool {
+        let nothing = CharacterSet.whitespacesAndNewlines
+        return !isChoosing
+            && !heard.trimmingCharacters(in: nothing).isEmpty
+            && !meant.trimmingCharacters(in: nothing).isEmpty
+    }
+    /// Whether a press has anything to ask. Not whether there is a lesson: that is
+    /// found a moment after the typing stops, and a press finds it for itself.
+    private var canPress: Bool {
+        hasDictionary && canBeTried && !Self.isRefusal(trial)
     }
     /// False when the app has no pipeline, which its main screen says too.
     private var hasDictionary: Bool { model.pipelineFacts != nil }
@@ -84,17 +117,31 @@ struct TeachSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("加入字典", action: keep)
-                        .disabled(lesson == nil)
+                        .disabled(!canPress)
                 }
             }
         }
         .onAppear {
             // A file put there since the last sentence is part of what is asked.
             model.lookAtOwnFiles()
-            tryIt()
+            tryNow()
         }
-        .onChange(of: heard) { tryIt() }
-        .onChange(of: meant) { tryIt() }
+        .onChange(of: fields) {
+            failure = nil
+            if Demo.pressesKeep, !hasPressedForDemo {
+                hasPressedForDemo = true
+                keep()
+            }
+        }
+        // Begun again at every change of a field, the one before it cancelled, and
+        // cancelled when the form goes.
+        .task(id: fields) {
+            // Tried already, as the form appeared or at a press.
+            guard verdict?.fields != fields else { return }
+            try? await Task.sleep(for: Self.pause)
+            guard !Task.isCancelled else { return }
+            tryNow()
+        }
     }
 
     private func field(
@@ -113,23 +160,20 @@ struct TeachSheet: View {
         }
     }
 
-    private func tryIt() {
-        failure = nil
-        let nothing = CharacterSet.whitespacesAndNewlines
-        guard !isChoosing,
-            !heard.trimmingCharacters(in: nothing).isEmpty,
-            !meant.trimmingCharacters(in: nothing).isEmpty
-        else {
-            trial = nil
-            return
-        }
-        trial = model.trial(heard: heard, meant: meant, on: sentence)
+    /// Tries the fields as they are, and says what was found.
+    @discardableResult
+    private func tryNow() -> TaughtTerms.Trial? {
+        let now = fields
+        let found = canBeTried ? model.trial(heard: now.heard, meant: now.meant, on: sentence) : nil
+        verdict = Verdict(fields: now, trial: found)
+        return found
     }
 
     private func keep() {
-        // From the fields as they are at the press, not as they were when last tried.
-        tryIt()
-        guard let lesson else { return }
+        // From the fields as they are at the press: the try that waits for the typing
+        // to stop may not have run, and nothing rests on it.
+        guard case .ready(let lesson, _) = tryNow() else { return }
+        failure = nil
         if let problem = model.keep(lesson, taughtFrom: sentence) {
             failure = problem
             return

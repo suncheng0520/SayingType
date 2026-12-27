@@ -222,6 +222,7 @@ xcrun simctl launch booted dev.sayingtype.SayingType \
 #  -SayingTypeDemoScreen teach        the form for teaching a word, on that sentence
 #      -SayingTypeDemoHeard "…" -SayingTypeDemoMeant "…"   its two fields filled in
 #      -SayingTypeDemoSelect "4,3"    three characters selected, from the fifth
+#      -SayingTypeDemoPress keep      加入字典 pressed at the first change of a field
 #  -SayingTypeDemoScreen kept         that lesson kept, which writes a file
 #  -SayingTypeDemoScreen taught       the list of what was taught
 #  -SayingTypeDemoScreen forgot       that lesson taken back, and the list

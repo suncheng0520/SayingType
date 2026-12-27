@@ -16,12 +16,16 @@ import Foundation
 /// list would, and `taught` opens the list of what has been taught. With `teach`,
 /// `-SayingTypeDemoSelect "4,3"` selects three characters of the sentence from the
 /// fifth, as a finger would, which is the only way here to see the selection reach its
-/// field: nothing presses the glass of a simulator.
+/// field: nothing presses the glass of a simulator. And `-SayingTypeDemoPress keep`
+/// presses the form's 加入字典 at the first change of a field, which with a selection
+/// is while the try that waits for the typing to stop is still owed: the only way here
+/// to run what the button runs.
 enum Demo {
     static var text: String? { value("SayingTypeDemoText") }
     static var screen: String? { value("SayingTypeDemoScreen") }
     static var heard: String? { value("SayingTypeDemoHeard") }
     static var meant: String? { value("SayingTypeDemoMeant") }
+    static var pressesKeep: Bool { value("SayingTypeDemoPress") == "keep" }
 
     /// Where a selection begins and how long it is, in UTF-16 units.
     static var selection: NSRange? {

@@ -661,13 +661,21 @@ until the app is deleted; the user has not been told what to do with it.
   screen** (`PersonalFilesStamp`, as on the Mac), and 測試資訊 says how many terms and
   rules are in force and how many of the person's files were read, which is how to see
   that a copy arrived. The phone's log has those counts and never a file's name.
-  **The Mac's taught words and the phone's are to be two files, and on the phone they
-  are not yet**: the Mac's `added-in-app.yaml` is there under its own name. Before a
-  build that teaches goes on, the files are copied once more from a staged folder, the
-  Mac's taught file as the last name in `projects/`, no `added-in-app.yaml`, and with
-  `--remove-existing-content true`, which is read in the help and not tried. The
-  staged layout was shown on the Mac, on the user's files, counts only, to give the
-  same dictionary; run that check again on the day. **The dictionary stays in the
+  **The Mac's taught words and the phone's are two files, on the phone too since
+  2026-12-27**: the Mac's taught file is there as the last name in `projects/`, and the
+  phone's own `added-in-app.yaml` holds no word, written as `TaughtTerms.render` writes
+  an empty one. A second copy put them there, from a staged folder that was first shown
+  on the Mac, on the user's files and by counts only, to give the dictionary the Mac
+  has; read back, the phone's four files were the staged four and nothing else, with
+  the two rule files still beside them. **`--remove-existing-content true` is never
+  given for the app's container: it empties the whole space the copy is made into, not
+  the destination folder**, which its help does not say. Tried on test files in the
+  phone's temporary space, a copy into one folder with it set took away the folder
+  beside it and one at the top; in the app it would have taken the settings and the
+  rules with the old files. A folder copied onto one that is there writes over files
+  of the same name and leaves the rest, so the Mac's taught file left the phone by an
+  empty one being copied over it. Nothing here deletes one file on the phone: a file
+  deleted on the Mac stays there. **The dictionary stays in the
   phone's backups, by the user's word**: 「字典留在備份裡」. Do not mark the folder.
   **A half-typed word is not kept** (`HalfTyped`, in the phone's library, asked for in
   the review): a Zhuyin keyboard writes the sounds being typed into the field as text,
@@ -675,12 +683,16 @@ until the app is deleted; the user has not been told what to do with it.
   the button is off, and the press tries the fields again as they are before it
   keeps. That those sounds do reach the field as such letters is what it is built on
   and nobody has typed to see it; it does nothing for a keyboard that composes in
-  Latin letters or in parts of characters. **Each change of a field runs the sentence
-  twice on the main thread**: on the Mac 13 ms for 18 characters and 66 ms for 124,
-  not timed on a phone.
+  Latin letters or in parts of characters. **The form tries the fields a quarter of a
+  second after the typing stops, and a press tries them for itself**, because a try
+  runs the sentence twice on the main thread: on the Mac 13 ms for 18 characters and
+  66 ms for 124, not timed on a phone. What a try found is shown only beside the text
+  it was found about. So 加入字典 is on whenever both fields hold something that has
+  not been refused, and a press that is refused keeps nothing and says why.
   Not built: the import from the Files app, rules written on the phone, lessons going
   back to the Mac. **Nobody has pressed any of it**; it ran in a simulator from
-  debug-only launch arguments, which a release build ignores
+  debug-only launch arguments, which a release build ignores, the form's own button
+  among them
 - **The phone app's icon is the user's logo** (2026-12-27, at their word:
   「logo 套用所有應用」). `iOS/App/Assets.xcassets/AppIcon.appiconset` is the iOS set
   of the pack they gave, the same bytes: one image with its dark and its tinted

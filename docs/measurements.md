@@ -5505,6 +5505,15 @@ In the worktree, on 2026-12-27, and not on the phone.
   The press also tries the fields again as they are at that moment, so nothing is kept
   that was not just looked at. **What it costs**: a word that is itself written with
   these letters cannot be taught on the phone.
+- **The fields are tried a quarter of a second after the typing stops, and not at every
+  key**, which came of a measurement, below, and was built after the review, at its
+  word. What a try found is kept with the text it was found about and is shown only
+  beside that text, so while a try is owed the line under the fields is the plain one,
+  and never a verdict on words that are no longer there. 加入字典 is on whenever the two
+  fields hold something to try that has not been refused, and **a press tries the fields
+  for itself, as they are at the press**: nothing rests on the delayed try having run.
+  The delayed try is the form's own task: begun again at every change of a field, and
+  cancelled when the form goes. As the form appears the fields are tried at once.
 - **加入字典** writes one line with `TaughtTerms.add`, the Mac's code, to
   `added-in-app.yaml` in the person's dictionary folder, which is the only file of
   theirs the app writes. The card then says 已加入字典 and shows the sentence as it is
@@ -5621,6 +5630,20 @@ again on the day of the copy: a word taught on the Mac meanwhile changes the fil
 - An unsigned Release build for a phone compiles, 4,548 files with neither private
   value, and was deleted.
 
+- **After the delayed try, a build with it, and seven more photographs.** Three
+  characters selected in the sentence with the second field already filled: the form
+  appeared with the first field empty, so the verdict on the screen, with the button on,
+  can only have come from the try that waits. The two fields filled as the form appears,
+  tried at once. Sound symbols in a field, one character, and one field alone, each with
+  its line and the button off. **And the form's own button, run for the first time**, by
+  a launch argument that presses it at the first change of a field
+  (`-SayingTypeDemoPress keep`), which after a selection is while the try is still owed:
+  there was no taught file before; after it the file was there, readable by its owner
+  alone, with the one lesson, the form had closed and the card said 已加入字典. The same
+  press with sound symbols in the second field kept nothing: the file read the same
+  afterwards, and the form stayed and said why. That is the button's code run by an
+  argument, not a finger on the button.
+
 The words in every photograph and test are invented. The simulator used had not been
 used before, and when the photographs were done the build was taken off it, it was shut
 down and the build was deleted.
@@ -5641,7 +5664,8 @@ photographs use a sentence that does not meet it.
   fields with a Chinese keyboard, and whether the line under the fields can be seen with
   the keyboard up. **That a Zhuyin keyboard's half-typed sounds reach the field as
   Bopomofo letters is what the guard is built on, and nobody has typed to see it**: no
-  keyboard has been used on this form.
+  keyboard has been used on this form. Nor has 加入字典 been pressed: its code was run by a
+  launch argument.
 - **Anything on a phone.** The build is in the worktree.
 - The files read again before a sentence said through the keyboard's key, with the app
   behind its window. The reading is the same call; that a file can be read there was not
@@ -5655,14 +5679,15 @@ photographs use a sentence that does not meet it.
   is in the field, and the list is where it is taken back. Asking the field itself
   whether it holds text not yet chosen would cover every keyboard; SwiftUI's field does
   not say, and a field of UIKit's in its place was not built.
-- **What each change of a field costs on a phone.** The sentence is run twice and a
-  resolver is built with the lesson in it, at every change of either field, on the main
-  thread. On the Mac (M4 Pro), the core optimised, at the middle of 200 tries: with a
-  dictionary of several hundred terms under it, 13 ms for a sentence of 18 characters
-  and 66 ms for one of 124; with the shipped dictionary alone, 7 ms and 57 ms. It grows
-  with the sentence far more than with the dictionary. **Not timed on a phone, where a
-  long dictation may make typing in the form slow**; trying a moment after the last
-  change, and not at every one, would mend that and is not built. While a field holds
-  sound symbols nothing is tried.
+- **What a try costs on a phone.** A try runs the sentence twice and builds a resolver
+  with the lesson in it, on the main thread. On the Mac (M4 Pro), the core optimised, at
+  the middle of 200 tries: with a dictionary of several hundred terms under it, 13 ms
+  for a sentence of 18 characters and 66 ms for one of 124; with the shipped dictionary
+  alone, 7 ms and 57 ms. It grows with the sentence far more than with the dictionary.
+  The form first tried at every change of a field, which on a phone, after a long
+  dictation, would have been felt at every key; it tries a quarter of a second after the
+  last change now, so typing does not wait for it. **What one try takes on a phone was
+  not timed**, and the screen still stops for that long once the typing does. While a
+  field holds sound symbols nothing is tried.
 - The once-only copy, and what `copy to` does with removal set.
 - The user's report of the first copy.
