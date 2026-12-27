@@ -323,7 +323,9 @@ key does (`KeyDictation`), whether a field holds a word still being chosen
 (`HalfTyped`), and what passes between the key and the app and what the app does about
 it (`KeySignal`, `KeyAnswer`, `KeyWatch`, `StandingBy`) are in the package, in
 `Sources/SayingTypePhone/`, so that they are tested on a Mac by `./Scripts/test.sh` with
-no phone. The keyboard links that target and nothing else of the package: a keyboard is
+no phone. So are two for a second recogniser that the app does not have yet: what a
+person chose (`PhoneSettings`), and who writes a sentence and when the model is held
+(`ModelUse`). The keyboard links that target and nothing else of the package: a keyboard is
 given little memory, and holds no dictionary, no rules and no engine.
 
 ## What it does not do

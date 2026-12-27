@@ -46,12 +46,22 @@ public struct StandbyState: Codable, Equatable, Sendable {
     /// doing nothing or the app's own button began it. A keyboard believes `listening`
     /// and `refused` only of its own press.
     public var press: UUID?
+    /// While it is recognising: how long, in seconds from the end of the recording, the
+    /// sentence may take to come, when that is longer than a keyboard waits by itself.
+    /// Nil when it says nothing of it, which is every sentence the built-in recogniser
+    /// was given from the start. A keyboard believes it only of its own press, and
+    /// never past `KeyDictation.longestWait`.
+    public var mayTake: TimeInterval?
 
-    public init(date: Date, standing: Bool, doing: Doing, press: UUID? = nil) {
+    public init(
+        date: Date, standing: Bool, doing: Doing, press: UUID? = nil,
+        mayTake: TimeInterval? = nil
+    ) {
         self.date = date
         self.standing = standing
         self.doing = doing
         self.press = press
+        self.mayTake = mayTake
     }
 
     /// Whether this was said recently enough to be believed, `age` being how long ago.

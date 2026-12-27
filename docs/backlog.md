@@ -626,7 +626,8 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   cannot be told without a record; the window closed by hand while a sentence is being
   said; a recording to its limit; five minutes with nothing said; the phone locking
   itself in the middle of a sentence; music playing in another app, and Bluetooth
-  headphones; the battery over an evening. **Of the five minutes, one thing has been
+  headphones; the battery over an evening; another field of the same app tapped while a
+  sentence is on its way, which nothing in the keyboard looks for. **Of the five minutes, one thing has been
   seen, and it is probably no fault**: on 2026-12-27 the window was still up eleven
   minutes after it went up, switched on once and not touched by the user's account. The
   same pictures show that a sentence had been dictated that morning, and the count is
@@ -813,10 +814,16 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   **Step 1, the engine, is done on the Mac, 2026-12-27, section 65.** An error of MLX's
   in a decode is thrown and the next sentence is right, the model can be let go, the
   longest piece is a parameter, and an engine can be made not to download, which the
-  phone's will be. Next, in this order: what the app decides, as logic with tests (which
-  recogniser, when it is loaded and let go, how long it is waited for before the
-  built-in one writes the sentence); the app in a simulator; and then the question
-  whether to put it on the phone.
+  phone's will be.
+
+  **Step 3, what the app decides, is done the same evening**, as values with tests
+  (`ModelUse`, `PhoneSettings`) that nothing in the app uses yet: which recogniser, when
+  the model is loaded and let go, how long it is waited for before the built-in one
+  writes the sentence, and how long a keyboard waits for the two together (19.5 s for a
+  recording of two minutes, where it was 6). Chosen and not measured, so to be looked at
+  on the phone: 2600 MB left before the model is loaded, two seconds for a decode to
+  answer that it was called off, and two late ones running before it is given up. Next:
+  the app in a simulator, and then the question whether to put it on the phone.
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.
 - [x] **P9. An icon.** The iOS set of the user's logo pack of 2026-12-27, as it came, in

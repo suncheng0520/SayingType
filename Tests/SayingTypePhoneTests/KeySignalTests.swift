@@ -122,6 +122,21 @@ struct KeySignalTests {
         #expect(signal.state(at: noon)?.state.press == nil)
     }
 
+    @Test("how long a sentence may take is read back with the rest, and is nothing when not said")
+    func stateWithItsTime() throws {
+        let said = StandbyState(
+            date: noon, standing: true, doing: .recognising, press: press, mayTake: 13.5)
+        signal.say(said)
+        #expect(try #require(signal.state(at: noon)).state == said)
+
+        signal.say(StandbyState(date: noon, standing: true, doing: .recognising, press: press))
+        #expect(try #require(signal.state(at: noon)).state.mayTake == nil)
+        // An app that says nothing of it writes no such key, so a file is as it was
+        // before there was one.
+        let written = try String(contentsOf: signal.stateFile, encoding: .utf8)
+        #expect(!written.contains("mayTake"))
+    }
+
     @Test("what the app said is believed for two and a half seconds, and never from ahead")
     func staleness() {
         #expect(StandbyState.isFresh(0))

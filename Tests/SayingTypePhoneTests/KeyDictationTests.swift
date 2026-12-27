@@ -399,4 +399,103 @@ struct KeyDictationTests {
         _ = key.leftTheField()
         #expect(!key.saysItIsThere)
     }
+
+    // MARK: - A sentence the app says may take longer
+
+    /// What the app says while it recognises, with how long the sentence may take.
+    private func recognising(mayTake: TimeInterval?, for press: UUID? = nil) -> StandbyState {
+        StandbyState(
+            date: noon, standing: true, doing: .recognising, press: press, mayTake: mayTake)
+    }
+
+    @Test("the app says its sentence may take longer, and the keyboard waits that long")
+    func waitsLonger() {
+        var key = awaiting(stopped: 5)
+        let said = recognising(mayTake: 14, for: press)
+        #expect(key.appSaid(said, age: 0, at: after(5.5)).isEmpty)
+        // From when the recording ended, not from when the app said so.
+        #expect(key.phase == .awaiting(press, until: after(19)))
+        #expect(key.looked(answers: nil, isOnScreen: true, at: after(12)).isEmpty)
+        #expect(key.remark == nil)
+        #expect(key.looked(answers: press, isOnScreen: true, at: after(18)) == [.type(press)])
+        #expect(key.phase == .idle)
+    }
+
+    @Test("a sentence that comes after the longer wait is removed, not typed")
+    func longerWaitEnds() {
+        var key = awaiting(stopped: 5)
+        _ = key.appSaid(recognising(mayTake: 10, for: press), age: 0, at: after(5.5))
+        #expect(key.looked(answers: press, isOnScreen: true, at: after(15.5)) == [.remove])
+        #expect(key.remark == .cameTooLate)
+    }
+
+    @Test(
+        "it never waits past half a minute, whatever the app says",
+        arguments: [31.0, 500, 1e12, .greatestFiniteMagnitude])
+    func waitIsCapped(mayTake: TimeInterval) {
+        var key = awaiting(stopped: 5)
+        _ = key.appSaid(recognising(mayTake: mayTake, for: press), age: 0, at: after(5.5))
+        #expect(key.phase == .awaiting(press, until: after(5 + KeyDictation.longestWait)))
+    }
+
+    @Test(
+        "a time that is shorter, or no time at all, leaves the six seconds as they are",
+        arguments: [nil, 0, 2, 6, -40, .infinity, -.infinity, .nan] as [TimeInterval?])
+    func waitIsNeverShortened(mayTake: TimeInterval?) {
+        var key = awaiting(stopped: 5)
+        _ = key.appSaid(recognising(mayTake: mayTake, for: press), age: 0, at: after(5.5))
+        #expect(key.phase == .awaiting(press, until: after(11)))
+    }
+
+    @Test("said of another press, or of none, it is not believed")
+    func waitIsItsOwn() {
+        var key = awaiting(stopped: 5)
+        _ = key.appSaid(recognising(mayTake: 20, for: UUID()), age: 0, at: after(5.5))
+        _ = key.appSaid(recognising(mayTake: 20, for: nil), age: 0, at: after(6))
+        #expect(key.phase == .awaiting(press, until: after(11)))
+    }
+
+    @Test("said too long ago, or while the app is not recognising, it is not believed")
+    func waitIsFreshAndOfASentence() {
+        var key = awaiting(stopped: 5)
+        _ = key.appSaid(recognising(mayTake: 20, for: press), age: 3, at: after(5.5))
+        let idle = StandbyState(
+            date: noon, standing: true, doing: .listening, press: press, mayTake: 20)
+        _ = key.appSaid(idle, age: 0, at: after(6))
+        #expect(key.phase == .awaiting(press, until: after(11)))
+    }
+
+    @Test("a wait that was given up is not brought back by it")
+    func waitIsNotRevived() {
+        var key = awaiting(stopped: 5)
+        #expect(key.looked(answers: nil, isOnScreen: true, at: after(11.5)).isEmpty)
+        #expect(key.phase == .gaveUp(press))
+        _ = key.appSaid(recognising(mayTake: 20, for: press), age: 0, at: after(12))
+        #expect(key.phase == .gaveUp(press))
+        #expect(key.looked(answers: press, isOnScreen: true, at: after(13)) == [.remove])
+        #expect(key.remark == .cameTooLate)
+    }
+
+    @Test("a recording the app ended is waited for from when the keyboard heard of it")
+    func waitAfterTheAppEnded() {
+        var key = listening()
+        let said = recognising(mayTake: 13.5, for: press)
+        #expect(key.appSaid(said, age: 0, at: after(120)).isEmpty)
+        #expect(key.phase == .awaiting(press, until: after(133.5)))
+        // And begun and ended before the keyboard had heard that it was listening.
+        var early = ready()
+        _ = early.pressed(at: noon, press: press)
+        #expect(early.appSaid(said, age: 0, at: after(1)).isEmpty)
+        #expect(early.phase == .awaiting(press, until: after(14.5)))
+    }
+
+    @Test("said again and again, the wait is the longest said, from the same moment")
+    func waitSaidTwice() {
+        var key = awaiting(stopped: 5)
+        _ = key.appSaid(recognising(mayTake: 9, for: press), age: 0, at: after(5.5))
+        _ = key.appSaid(recognising(mayTake: 9, for: press), age: 0, at: after(8))
+        #expect(key.phase == .awaiting(press, until: after(14)))
+        _ = key.appSaid(recognising(mayTake: 7, for: press), age: 0, at: after(9))
+        #expect(key.phase == .awaiting(press, until: after(14)))
+    }
 }

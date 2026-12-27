@@ -29,7 +29,7 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
 run end to end, with either engine. The menu-bar app exists and dictates. 424 core tests in
 49 suites, 116 platform tests in 9, 77 interface tests in 10, 92 Qwen3-ASR engine tests in
-8, 13 built-in engine tests in 1 and 103 phone tests in 10 pass: 825 in 87 on the `ios`
+8, 13 built-in engine tests in 1 and 166 phone tests in 12 pass: 888 in 89 on the `ios`
 branch. `main` has gone on since the branch was cut and has what this one lacks (digits
 written as figures, the settings' closed explanations). Eight of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included, and in a worktree that has not
@@ -555,6 +555,20 @@ until the app is deleted; the user has not been told what to do with it.
   `KeyboardModel` and `KeyboardViewController`, which join those values to the
   microphone, the window and the text field, have no tests**: they are read, by the
   builder and then by the reviewer, and tried on a phone.
+- **What the app will do with the smaller model is decided, and nothing in the app uses
+  it yet** (2026-12-27, step 3 of its design; `ModelUse`, `SentencePlan` and
+  `PhoneSettings` in `SayingTypePhone`). The built-in recogniser is what a person has
+  until they choose, with nothing saved. **A sentence has one writer and is never without
+  one**: it is the model's until the model answers or until it is handed over, once, and
+  then nothing the model says of it is taken. It is handed over when the model throws,
+  when its time is up (1.5 s and a tenth of the recording) and when the app is off the
+  screen with no window up. The model is loaded only where it can be used, and only when
+  the phone says at that moment that 2600 MB are left, a figure that was chosen and not
+  measured. One sentence waits for a load; the next does not wait for the same one. A
+  refusal rests the model until the app is next on the screen or the person chooses it
+  anew. A decode that never answers being called off, or a second one running that goes
+  over its time, ends it until the app is opened anew, because its memory could only be
+  had back by waiting for it. A test walks every order of fourteen events five deep
 - The keyboard is one key with a microphone on it and the word 麥克風, a stop symbol
   while the app listens, and the four keys without which a keyboard is a trap. It has
   no letters and no words of state: the window says those, and one line above the keys
@@ -619,7 +633,9 @@ until the app is deleted; the user has not been told what to do with it.
   was not; anybody who finds one over 30 s old removes it unread, where that was ten
   minutes while a person carried a sentence across by hand. **A sentence is typed only
   where it was asked for**: by the keyboard whose press it answers, within 6 s of the
-  stop, while that keyboard is on the screen (`KeyDictation`). One that comes later is
+  stop, while that keyboard is on the screen (`KeyDictation`). The app may say that the
+  sentence it is recognising needs longer, 30 s at the most, and the keyboard waits that
+  long; nothing says so yet, and only the smaller model will. One that comes later is
   removed and stays in the app. It is not a history and must not become one. "Once" is
   kept by removing the file, so a sentence that cannot be removed is not typed
   (`Taken.stuck`). The file asks to be locked while the phone is, which the simulator

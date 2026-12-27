@@ -8,7 +8,8 @@ import Foundation
 /// small window, and types the sentence the app leaves for it.
 ///
 /// **It types only the sentence that answers its own press**, which the app marks with
-/// the press's identifier; only within `longestSentence` of the recording's end; and only
+/// the press's identifier; only within `longestSentence` of the recording's end, or as
+/// long as the app says that sentence may take, `longestWait` at the most; and only
 /// while it is on the screen. One that comes later is removed and typed nowhere. One that
 /// answers another press, or none, it does not touch. The fourth trial build typed
 /// whatever was waiting whenever it looked: 117 characters two minutes after the press
@@ -80,6 +81,11 @@ public struct KeyDictation: Equatable, Sendable {
     /// under a second on the phone; one that comes later than this comes to a person who
     /// has gone on to something else.
     public static let longestSentence: TimeInterval = 6
+    /// The longest it waits whatever the app says. A recogniser that is given time by
+    /// the length of the recording, and another after it when the first is late, can
+    /// need more than `longestSentence` for a long dictation; nobody is still looking at
+    /// the field half a minute on.
+    public static let longestWait: TimeInterval = 30
 
     public private(set) var phase: Phase = .idle
     /// Whether the app said, a moment ago, that its window is up.
@@ -88,6 +94,8 @@ public struct KeyDictation: Equatable, Sendable {
     private var said: Remark?
     /// The app said, a moment ago, that it has no sentence in hand.
     private var appIsIdle = false
+    /// When the recording whose sentence is awaited ended, as far as this keyboard knows.
+    private var endedAt: Date?
 
     public init() {}
 
@@ -144,7 +152,7 @@ public struct KeyDictation: Equatable, Sendable {
     public mutating func pressed(at now: Date, press: UUID = UUID()) -> [Effect] {
         switch phase {
         case .asking(let id, _), .listening(let id):
-            phase = .awaiting(id, until: now.addingTimeInterval(Self.longestSentence))
+            awaitSentence(id, endedAt: now)
             said = nil
             appIsIdle = false
             return [.ask(.stop, id)]
@@ -194,7 +202,8 @@ public struct KeyDictation: Equatable, Sendable {
                 said = .refused
             case .recognising:
                 // Begun and ended already, by the app.
-                phase = .awaiting(id, until: now.addingTimeInterval(Self.longestSentence))
+                awaitSentence(id, endedAt: now)
+                allow(fresh)
             case .opening:
                 // It has answered, and a microphone can be slow to open: the wait for an
                 // answer begins again for as long as it goes on saying so.
@@ -223,11 +232,33 @@ public struct KeyDictation: Equatable, Sendable {
                 }
             }
             // Ended by the app: its limit, a telephone call, its own button.
-            phase = .awaiting(id, until: now.addingTimeInterval(Self.longestSentence))
+            awaitSentence(id, endedAt: now)
+            allow(fresh)
             return []
-        case .idle, .awaiting, .gaveUp:
+        case .awaiting:
+            if let fresh { allow(fresh) }
+            return []
+        case .idle, .gaveUp:
             return []
         }
+    }
+
+    /// The recording for this press is over, and its sentence is waited for.
+    private mutating func awaitSentence(_ id: UUID, endedAt: Date) {
+        self.endedAt = endedAt
+        phase = .awaiting(id, until: endedAt.addingTimeInterval(Self.longestSentence))
+    }
+
+    /// The app says how long the sentence it is recognising may take. Believed of this
+    /// keyboard's own press only, and only to wait longer: it never shortens the wait,
+    /// and never brings back one that was given up.
+    private mutating func allow(_ state: StandbyState) {
+        guard case .awaiting(let id, let until) = phase, state.press == id,
+            state.doing == .recognising, let mayTake = state.mayTake, mayTake.isFinite,
+            let endedAt
+        else { return }
+        let allowed = endedAt.addingTimeInterval(min(mayTake, Self.longestWait))
+        if allowed > until { phase = .awaiting(id, until: allowed) }
     }
 
     // MARK: - The sentence
