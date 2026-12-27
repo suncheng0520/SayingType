@@ -4990,6 +4990,11 @@ for one sentence. Whisper is not ruled out, on the processor alone or, with an
 entitlement that iOS 27 newly asks for, on the Neural Engine. No phone has been asked,
 and the trial that would ask one is at the end, as a thing not done.**
 
+**The trial was made the next morning, and is section 60.** One run: on the phone's
+Neural Engine Whisper recognised behind the window in a little over 2 s, with no
+entitlement; on the processor alone it took over 6 s; and an empty Metal command buffer
+was not refused there. The rest of this section is as it was written the night before.
+
 ### How this was read, and what each kind of sentence here is worth
 
 Three kinds, kept apart in what follows.
@@ -5363,7 +5368,10 @@ size was not found.
 ### The trial that would settle the rest, not done
 
 **None of this has been asked of the user, and none of it is to be done without their
-word.** It is written down so that what is asked is this and nothing wider.
+word.** It is written down so that what is asked is this and nothing wider. (It was
+asked the next morning and made: section 60. What follows is as it was put to them.
+Three things in it turned out otherwise: the tokenizer was verified, the app was 611 MB,
+and it took a button and the app's own switch.)
 
 - **What**: Whisper's 626 MB model through the engine already in the repository,
   recognising behind the window.
@@ -5402,6 +5410,9 @@ session is putting to the user, who has not answered. (They answered the next da
 dictionary first: section 59.)
 
 ### What is not known
+
+As of that night. Section 60 has one run on the phone, which speaks to the first five
+of these and to none of the rest.
 
 - **Anything about a phone.** Every figure here is from the Mac or from somebody else's
   page.
@@ -5769,3 +5780,421 @@ photographs use a sentence that does not meet it.
   hold. Nobody has made one. A file taken away or renamed on the Mac stays on the phone:
   nothing here deletes one file there.
 - The user's report of the first copy.
+
+## 60. Whisper on the phone, behind the window: section 57's trial, made
+
+2026-12-27, in the morning. Section 57 ended with a trial written out and not to be made
+without the user's word. They gave it, as the reviewing session relayed it: 「進行下一步」,
+and then 「可以，下載模型，做好就裝」, which that session took, for this trial and no
+other, as their word for the download to the Mac and for a trial build on their phone,
+with the repository's build put back afterwards. It ran on their iPhone 15 Pro Max that
+morning. **Nothing in the repository's code was changed for it, and nothing here builds
+Whisper into the phone.**
+
+**What it found. With the app behind its window, Whisper's 626 MB model on the Neural
+Engine recognised a sentence in 2.0 to 2.7 s, with no entitlement asked for, and wrote
+what the Mac writes. On the processor alone it took 6.3 to 8.3 s, in front or behind,
+and section 57 had said to drop that at more than about 3 s. One empty Metal command
+buffer behind the window completed and was not refused. Making the model ready for the
+Neural Engine took 90 s the first time, and the system kept 2 GB beside the model, which
+nobody had foreseen.**
+
+**Every figure from the phone below is one run, on three invented sentences in a
+generated voice.** Nobody spoke, the microphone was never opened, and nothing was typed
+with it.
+
+### How it was measured, and what a figure here is worth
+
+- **The phone.** An iPhone 15 Pro Max which, by the trial's own screen, has iOS 27.3,
+  7.5 GB of memory and six cores, with low power mode off and its warmth 正常 when the
+  run began and when it ended. It was on its cable, and charging by the pictures. One
+  run, from 11:17:26 to 11:26:59.
+- **The sentences.** Section 57's three, of 5.9, 14.4 and 20.3 s, said by the fixture
+  voice (`say -v Meijia`, 16 kHz) and carried inside the app. Each begins with the words
+  of the one before it and goes on longer.
+- **How the figures reached this page.** As three pictures of the trial's screen, which
+  the user sent to the reviewing session with 「試驗做完了，截圖在這裡」. The two sessions
+  read them separately and read the same figures. Nothing was fetched from the phone.
+  The third picture ends inside the last step.
+- **A sentence's seconds** are the engine's own, from having the samples to having the
+  text, which is what the app's log calls `recognised in`. Reading the file is outside
+  them. **A load's seconds** are the engine's `prepare`.
+- **Memory** is `os_proc_available_memory()` and the `phys_footprint` of `task_info`,
+  read together when a step begins, after a load, and when the step ends, in MB of
+  1,048,576 bytes.
+- **Where the app was** is read when a step begins and when it ends: in front, or in
+  the background with the window up and the phone not locked. A step that began or
+  ended anywhere but where it was meant to is marked on the screen in red, and none
+  was. **Where the app was between those two readings nothing recorded.** Before the
+  first step behind the window the trial waited for four readings in a row, half a
+  second apart, that the app was behind and the window up.
+- **On the Mac and in a simulator**, where it says so: run by this session, on the M4
+  Pro of section 57.
+
+### The download
+
+On 2026-12-27, finished at 10:29: the folder `openai_whisper-large-v3-v20240930_626MB`
+of `argmaxinc/whisperkit-coreml`, with the repository at commit
+`0f63a7800b00dd0226abd051b906c246e1907482`. Seventeen files, 626,718,238 bytes.
+
+- **Nothing of the user's went with a request.** This Mac was looked over for a Hugging
+  Face token by existence only, never read: none in the environment, and none of the
+  files the makers' tools keep one in. The files were then fetched one at a time with
+  `curl` under a plain client name, from the address that names the commit. Hugging Face
+  learned this Mac's address and which files.
+- Each file was held to the repository's own listing: nine by the SHA-256 the listing
+  gives for a large file, eight by their git blob SHA-1. All seventeen matched.
+- The folder as it arrived, by `find . -type f | LC_ALL=C sort | xargs shasum -a 256 |
+  shasum -a 256` run inside it:
+  `8dcf3e927b9bbda8a3f1fc6a3f71d9b2e94226e83abca751b6fc9fa1a2a20b7f`. The same digest
+  was read from the model inside the signed app before it was installed.
+- **The tokenizer is the full turbo's, and that is verified now**, where section 57 only
+  supposed it. WhisperKit takes this model for a large-v3 by the size of its output and
+  looks for `tokenizer.json`, `tokenizer_config.json` and `config.json` under
+  `models/openai/whisper-large-v3` beside the model. Those three files were copied from
+  this Mac's models folder, where the Mac's own Whisper had put them on its first use.
+  **When they are missing, or do not load, WhisperKit downloads them, without a word.**
+- It is kept in this session's scratch folder and was never in the worktree.
+
+### The build that went on the phone
+
+A copy of the worktree at `ca6c258`, outside the repository, with twelve files added or
+changed: an executable for the Mac and six lines for it in `Package.swift`; a way to
+tell `WhisperKitEngine` which of Core ML's units to use and never to download; the
+trial's own two files in the app, and two lines in the main screen to show its panel;
+the engine linked into the app target, which is four entries in the project file; and,
+as data, the three recordings and the Mac's text for them. The keyboard was not touched:
+it stayed 532 KB, with no symbol of WhisperKit's in it and nothing linked but what it
+links in the repository.
+
+- **Never the network.** The trial's engine refuses to load unless the model and the
+  three tokenizer files are in the bundle, tells WhisperKit not to download, and points
+  the makers' client at an address on the phone itself where nothing listens. The model
+  is in the bundle: the app was 611 MB by `du` where the repository's is 5.8.
+- **Never the microphone.** The recordings are read as files. The trial's files and the
+  repository's engine target name no audio session, no audio engine and no speech
+  recogniser. WhisperKit has functions that record; nothing here calls one.
+- **What Core ML was told.** For the processor alone, `.cpuOnly` for the feature
+  extraction, the encoder and the decoder. For the Neural Engine, `.cpuAndNeuralEngine`
+  for all three, which leaves the graphics processor out. What the Mac's own engine
+  does, the encoder on the graphics processor, was not asked of the phone at all.
+- **A button and the app's own switch**, where section 57 had said one button. The
+  window ends itself after five minutes with no sentence, and the part in front can take
+  longer than that, so the trial does the front part first and then asks the person to
+  switch 鍵盤待命 on and go to the Home Screen. It calls nothing of the window's. The
+  screen says in words which part it is in, when it waits to be left, and when it is
+  finished and may be photographed.
+- **What it writes down.** Each step is written to a file in the app's cache folder
+  before it begins, so that if the system ends the app the next opening says in which
+  step. That did not happen. A step has a time limit, and the part behind the window
+  240 s in all; nothing reached a limit.
+- **Signed as the build of that morning**: the profiles already on the Mac, no
+  `-allowProvisioningUpdates`, the same four entitlement keys and no new one, the same
+  identifiers, so that it took the app's place and the container, the dictionary and the
+  keyboard stayed. Installed at 11:15:10, in 16 s. The signed product was deleted from
+  the Mac after the install.
+
+The user's part: the button, wait for the screen to say the front part is done, the
+switch, the Home Screen for as long as the screen said, back to the app, the pictures,
+and the button that clears what the trial left.
+
+### On the Mac and in a simulator first
+
+Everything but the phone's own answers was run before the phone was asked.
+
+**On the Mac**, the trial's executable, optimised, the model read from the same folder
+layout as in the app, a process for each kind running the three sentences in turn. Two
+runs of each are given where they differ, the second of them with the network denied:
+
+| the 626 MB model, on the Mac | first load | later load | 5.9 s | 14.4 s | 20.3 s | peak footprint |
+|---|---|---|---|---|---|---|
+| processor alone | 7.6 s | 0.3 s | 2.4, 2.8 s | 3.0, 2.9 s | 3.5, 3.3 s | 210 MB |
+| Neural Engine | 73.6 s | 0.8 s | 1.2, 1.1 s | 1.4 s | 1.6 s | 102 MB |
+
+- The two kinds wrote the same text for the first and third sentences and differ in one
+  character of the second, where one wrote 借 and the other 見. In the first sentence
+  both wrote 見 where the voice says 借. These are the texts the phone's were held to,
+  each kind to its own.
+- **With the network denied the executable loaded and wrote all three sentences**, both
+  kinds, under `sandbox-exec` with every network operation refused, and again with a
+  refusal made to end the process. It was not ended, and the system's log had no
+  refusal that named it.
+- **The first version wrote nothing at all**, for every sentence. See `zh-TW` below.
+
+**In a simulator** (iPhone 18 Pro Max, the app unsigned and built for debugging), the
+whole run from the bundle, with a stand-in for the window, because a simulated iPhone
+has no picture in picture. Every state of the screen was photographed. Its figures say
+nothing of a phone and are not given as if they did: a simulator runs everything on the
+Mac's processor, and it starved the app once it was behind, 115 s for the 5.9 s sentence
+against 10 s in front. That is where Core ML's own copy was first seen, below.
+
+### On the phone
+
+Read from the three pictures. The steps are in the order they ran. The times of day are
+when each step began.
+
+| step | began | load | 5.9 s | 14.4 s | 20.3 s | available, MB | footprint, MB |
+|---|---|---|---|---|---|---|---|
+| in front: one empty Metal command buffer, `completed` | 11:17:26 | | | | | 3338, 3337 | 37, 38 |
+| in front: the processor alone | 11:17:27 | 13.09 s | 6.28 s | 6.47 s | 7.40 s | 3337, 3287, 3201 | 38, 88, 174 |
+| in front: the Neural Engine | 11:18:00 | 89.67 s | 1.89 s | 2.44 s | 2.85 s | 3200, 2715, 2259 | 175, 660, 1116 |
+| behind: the processor alone, loaded in front | 11:26:09 | | 7.37 s | | | 3137, 3135 | 238, 240 |
+| behind: the Neural Engine, loaded in front | 11:26:17 | | 2.27 s | | | 3135, 2255 | 240, 1120 |
+| behind: one empty Metal command buffer, `completed` | 11:26:21 | | | | | 2255, 2255 | 1120, 1120 |
+| behind: the processor alone, the same engine | 11:26:23 | | | 8.30 s | 7.97 s | 2255, 3132 | 1120, 243 |
+| behind: the Neural Engine, the same engine | 11:26:41 | | | 2.67 s | 2.59 s | 3132, 2252 | 243, 1123 |
+| behind: the Neural Engine, loaded there | 11:26:48 | 1.13 s | 1.99 s | | | 3267, 2649, 2333 | 108, 726, 1042 |
+| behind: the processor alone, loaded there | 11:26:52 | 0.35 s | below the picture's edge | | | below the edge | |
+
+- **Every sentence in the pictures was the Mac's text to the character**, thirteen of
+  them. The last step's sentence is below the edge of the third picture; the step took
+  6 s in all by its heading, 0.35 s of it the load.
+- The front part ended at about 11:19:37. The trial then waited to be left until
+  11:26:09, which was the user's time and no part of any figure.
+- The app's cache folder, by the screen: 0 MB before, 2044 MB when the run was done,
+  0 MB after the trial's own clearing.
+
+**The processor alone is too slow, and being behind the window is not why.** 6.3 to
+7.4 s in front, 7.4 to 8.3 s behind, where the built-in recogniser had typed 1.0 and
+0.5 s after the stop in section 56. It is between two and two and a half times the
+Mac's time for the same work, as section 57 expected of a chip with fewer fast cores.
+Whisper on the processor is dropped, by the line section 57 drew before anything was
+measured.
+
+**The Neural Engine answered behind the window as it did in front**: 1.9 to 2.9 s in
+front, 2.0 to 2.7 s behind, and in front about 1.7 times the Mac's. The release notes
+quoted in section 57 say that from iOS 27 an app in the background is given the Neural
+Engine only with an entitlement. This app has no such entitlement, was in the background
+by its own reading at both ends of each step, and was not refused. **Nothing on the
+phone names which unit did the work.** That it was the Neural Engine and not the
+processor rests on two things: the sentences took a third of the processor's time, and
+the footprint rose by 880 MB with the first of them, to the 1.1 GB it had reached in
+front. What Core ML was told leaves the graphics processor out. Why it was allowed is
+not known: a window that is playing, an audio session, a build for development, or a
+rule that is not enforced on this version would each explain it, and nothing here tells
+them apart.
+
+**A load behind the window worked**, 1.13 s for the Neural Engine and 0.35 s for the
+processor, both with what Core ML had made a few minutes before still on the disk and
+the process still the same one. **The 90 s is the first load only.** A first load
+behind the window was not tried, and neither was a load in a process just started.
+
+### Memory
+
+- **Available and footprint add to 3375 MB at every one of the twenty-one readings, in
+  front and behind the window alike.** That is the most this phone gives this app, 3.30
+  GB counted in 1,024s, which agrees with the 3.3 GB developers reported in section 57,
+  and the first measurement here of the figure off the screen. It did not change when
+  the app went behind.
+- The processor alone: 50 MB for the load and 174 MB of footprint in all after three
+  sentences.
+- **The Neural Engine's memory is the app's on this phone**, as the release notes say:
+  485 MB at the load and 1116 MB after three sentences, where the Mac's footprint for
+  the same work was 102 MB.
+- **And it comes and goes.** The footprint was 1116 MB when the front part ended and
+  238 MB six and a half minutes later, with both engines still held; 1120 MB after the
+  Neural Engine's next sentence; 243 MB sixteen seconds of the processor's work later;
+  1123 MB after the Neural Engine again. About 880 MB that the system takes back when
+  that engine is not being used and that returns with its next sentence. That next
+  sentence took 2.27 s where the same one had taken 1.89 s in front, once.
+- No memory warning reached the app.
+
+Against the 3375 MB: Qwen3-ASR 1.7B has 2.47 GB of weights and measured 3.25 to 3.74 GB
+at its peak on the Mac (section 57), so it does not fit without the entitlement for
+more memory. The 0.6B at 8 bits has 1.01 GB of weights.
+
+### One empty Metal command buffer
+
+Behind the window, at 11:26:21, the app having been off the screen for a quarter of a
+minute: a new command queue, one command buffer with nothing in it, committed and waited
+for. Its status was `completed` and it had no error, the same as in front. Apple's page
+says that a new command buffer from an app in the background is answered with an error;
+this one was not. What that is worth for MLX is below, under what could follow.
+
+### Core ML's own copy of the model
+
+Nobody had foreseen it, and section 57 has it as a size that was not found. **When Core
+ML first loads a model for a kind of unit it writes its own form of that model to the
+disk**, in the cache folder of whichever program asked.
+
+- In the simulator: `Library/Caches/` and the app's identifier, then
+  `com.apple.e5rt.e5bundlecache`, a build number of the system, and two levels of
+  hashes. For each of the trial's two kinds, an encoder of 2,426 MB and a decoder of
+  384 MB: 5.5 GB after one run, for a model of 627 MB.
+- On the Mac, the executable left the same folder in `~/Library/Caches/` under its own
+  name: 6.9 GB after it had been run three ways. It was this session's and is deleted.
+- **On the phone: 2044 MB after the run**, for the two kinds together, by the screen.
+  Which part is the Neural Engine's the screen does not say.
+
+The trial writes down which names are in the app's cache and temporary folders before it
+begins, to four levels, and at its end removes every name that was not there, and its
+button does the same after a run that was broken off. In the simulator that took 2,811
+MB to none. On the phone the screen says 0 MB, and the user pressed the button
+afterwards: 「已經按清掉了，手機還接著」.
+
+**What a feature would have to keep on the phone is the model, 627 MB, and this copy
+with it**: at most the 2 GB measured for the two kinds together, and how much of that
+is the Neural Engine's was not measured. Without the copy every load is the first one,
+90 s. The copy is in a cache folder, which the system may empty when the phone is
+short of room, and under a name with the system's build number in it, so an update of
+iOS probably means the 90 s again. Neither was seen happen.
+
+### `zh-TW`
+
+**Whisper writes nothing at all when it is told the language is `zh-TW`.** The
+language is `zh`, and it wants the style sentence with it (`ContextEngine.styleExample`),
+or it does not punctuate. This was known: the comment on `RecognitionContext.language`
+says so, and every command that makes a context for Whisper says `zh`. The trial's first
+version said `zh-TW` all the same, as the phone app does in the one place where it makes
+a context without the context engine, when it has no pipeline:
+`RecognitionContext(language: "zh-TW")`. The built-in recogniser, the only engine the
+phone has, takes its language when it is made and does not read that one. Every
+sentence came back as the engine having returned no text, for either model, with any
+silence gate, with the network or without. It was found on the Mac, before the phone was
+asked anything; found on the phone, it would have been the trial lost. **Anything that
+puts Whisper on the phone must give it `zh`, and that line is one that does not.**
+
+### The window, still up eleven minutes on
+
+Seen, and not explained here. The first picture was taken at 11:37 by the phone's clock
+and shows the app in front with the window on the screen saying 待命中. The second and
+third, at 11:38, show the switch 鍵盤待命 on and, at the left edge of the screen, the
+grey tab with an arrow that the system leaves for a window pushed off the side. The
+trial's first step behind the window began at 11:26:09, so the window was up by then.
+When it went up the trial did not record: at some time after 11:19:37. The reviewing
+session asked the user whether they had switched it off and on again in between, and
+their words were 「打開一次之後就沒再動它」. Nothing they said and nothing in the
+pictures speaks of a sentence dictated in that time, which would have begun the count
+again. By `StandingBy.longestIdle` the window ends itself 300 s after it goes up when no
+sentence follows, and here it had stood for eleven minutes at the least. The code that
+stands by was the repository's, unchanged in the trial build. Whether the window has
+ever ended itself on the phone nobody has reported; section 56 lists the five minutes
+among the things never exercised there.
+
+### Afterwards
+
+The repository's build went back the same morning: `ca6c258` from the worktree, which
+was clean and had the same tree before the build and after it, signed as before and
+installed over the trial at 11:41:39 in 3 s, on the user's word that the phone was still
+on its cable. Before it went, the product was looked through: no trial payload in it and
+no string that names the trial or WhisperKit. It was then deleted. The copy with the
+trial in it, the download and the pictures taken in the simulator are in this session's
+scratch folder and nowhere else. The user's three pictures are where they sent them and
+were not copied.
+
+### What could follow: Whisper on the Neural Engine, built into the app
+
+Not begun, and not to be without the user's word. Written so that what is asked is
+plain.
+
+**What it gives.** On the user's 25 recordings on the Mac, this model has about four
+characters in a hundred fewer wrong than the Mac's built-in recogniser (18.2% against
+22.1% as recognised, sections 24 and 43, measured on different days), and it writes
+full stops, where the Mac's built-in recogniser writes none. A name that is misheard is
+the dictionary's work with either engine.
+
+**What it costs in use.** A sentence of 6 to 20 s was recognised in 2.0 to 2.7 s behind
+the window, where the built-in recogniser took 0.34 s for 4.6 s of speech and 0.79 s for
+9.2 s in section 56: about a second and a half more to wait after every sentence. Ninety
+seconds once, with the app in front, before its first sentence, and probably again after
+an update of iOS. Up to 2.7 GB on the phone. About 1.1 GB of the app's 3.3 while it
+works. On the Mac, Whisper drops words and punctuation across a pause in a way
+Qwen3-ASR does not (backlog 18e).
+
+**What would be built**, none of it large by itself:
+
+- The engine in the phone app: linked into the app target, told to use the Neural Engine
+  for all three parts on a phone, told never to download by itself, and given `zh` with
+  the style sentence.
+- **A way for 627 MB to reach the phone**, which is the part with a decision in it. In
+  the bundle, as the trial did: nothing to build, every install carries it, and the
+  repository cannot hold it. Over the cable into the app's container, as the dictionary
+  goes: the user's own Mac only. Or downloaded by the app from Hugging Face: the only
+  way for anyone else, it needs a screen that shows it arriving, and the words about
+  nothing leaving the phone would have to say it.
+- The first load, shown: a minute and a half with the app in front, said on the screen,
+  and the built-in recogniser used for any sentence before it is done.
+- A choice of engine, in an app that has no settings yet, with the built-in recogniser
+  the default and the fallback. The app records a sentence whole before it recognises
+  it, so a sentence Whisper fails on or is refused can go to the built-in recogniser
+  and is not lost.
+- Silence. The engine's gate against Whisper's inventions over silence is measured for
+  the Mac's model alone (section 24); for this one it would have to be measured, on the
+  Mac.
+- The room it takes, shown, and a way to take it off the phone.
+
+**What is not known, and one of these could end it.** Whether the Neural Engine goes on
+being given to this app behind its window: Apple's notes say it takes an entitlement,
+the phone gave it once without, and an update could take it away with no notice. Asking
+for the entitlement registers a capability with Apple, which is the user's to say, and
+whether a free team may have it was not found. Then: the user's own voice through this
+model on the phone, which nobody has heard; how the phone's recogniser does on the 25
+recordings, the figure above being the Mac's; a load in a process just started; a phone
+that is locked; warmth and battery over an evening; and what the app sees when the
+Neural Engine is refused.
+
+### What could follow: whether Qwen3-ASR can recognise behind the window
+
+Not begun either.
+
+**What the empty buffer says.** That with this app's window up, a command buffer from
+the app in the background was not answered with the error Apple's page describes.
+**What it does not say** is more. The buffer had nothing in it, and whether Metal sends
+such a buffer to the graphics processor at all was not found out; the refusals reported
+in section 57 are of buffers with work in them, at the moment of running. It says
+nothing of how quickly work would be done for an app that is not in front, nor for how
+long. And MLX is more than Metal's permission: by those reports it ends the program
+when a buffer fails, where the trial's buffer would have returned an error, and what it
+holds for the graphics processor counts against the app's 3375 MB.
+
+**The smallest trial that would settle it has a part on the Mac that may end it for
+nothing.**
+
+1. **On the Mac only, nothing on the phone.** `mlx-community/Qwen3-ASR-0.6B-8bit`, 1.01
+   GB, downloaded as this model was, on the user's word: Hugging Face learns the Mac's
+   address and which files. Then whether `Qwen3ASREngine` loads it at all, which section
+   57 says it should and nobody has tried; its seconds, footprint and text on the three
+   sentences; and, with the user's word for their recordings, the 25 through it with
+   `bench`. **If it does no better on them than Whisper's 626 MB model and the Mac's
+   built-in recogniser, there is nothing to try on a phone.** The 1.7B was no better on
+   those recordings than Whisper's full turbo, 16.4% against 15.8% (section 25), and the
+   makers' own figures have the 0.6B behind the 1.7B.
+2. **On the phone, as this trial was**: the trial build in the app's place for a
+   quarter of an hour, about 1.05 GB, a button, the switch, the Home Screen for a few
+   minutes, pictures, and the repository's build back. In front and then behind the
+   window, each step written down before it begins, because the answer may be the
+   system ending the app: a command buffer with work in it, its result read back; MLX
+   multiplying two matrices, checked; then the model, loaded, the three sentences, their
+   seconds, text and memory.
+
+- **Why the 0.6B.** The 1.7B does not fit in 3375 MB by the Mac's figures. Trying it
+  means the entitlement for more memory, a capability registered with Apple, which is
+  the user's to say; reports alone say a free team may have it.
+- **What cannot be checked first.** MLX does not run in a simulator, so its steps would
+  run for the first time on the phone. The rest of the trial's code is this trial's,
+  which has run.
+- **What it would not settle.** Whether a refusal comes only when something in front
+  wants the graphics processor, or only after a time. What a feature must do when it is
+  refused: if MLX ends the program, the recording has to be where the next start, or
+  the built-in recogniser, can find it. And that Apple's page says the graphics
+  processor is refused to an app in the background, so whatever ran would be running
+  on no promise.
+
+### What is not known
+
+- **Whether any of it holds a second time.** One run, one phone, one version of iOS,
+  charging, three sentences in a generated voice that begin alike.
+- A person's voice through Whisper on a phone, the microphone, a dictation typed with
+  it, and a sentence said while the Neural Engine's memory is away.
+- Why the Neural Engine was given without the entitlement, and whether it will be next
+  time.
+- Whether a buffer with work in it runs behind the window.
+- A first load behind the window, a load in a process just started, and what is left of
+  Core ML's copy after an update of iOS or a phone short of room.
+- How much of the 2044 MB is the Neural Engine's.
+- The last step's sentence and memory, below the edge of the third picture.
+- Where the app was in the middle of a step.
+- A locked phone, low power mode, a warm phone, a phone doing something else in front
+  that wants the processor or the Neural Engine, and the battery.
+- A recording longer than Whisper's thirty seconds, on a phone.
+- Why the window was still up at 11:37.

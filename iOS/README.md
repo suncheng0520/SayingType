@@ -34,8 +34,9 @@ One app, and a keyboard inside it.
   keeps the app running. **The microphone is opened only between a press of the key
   and the next**, and the window says 聆聽中 while it is. The window goes when the
   switch is turned off, when it is closed, or by itself after five minutes with no
-  sentence. It can be pushed off the edge of the screen, and by the user's account the
-  key still works with it there.
+  sentence; that last has not been seen on a phone, and once the window was seen still
+  up after eleven (`docs/measurements.md` section 60). It can be pushed off the edge of
+  the screen, and by the user's account the key still works with it there.
 
 Nothing is sent anywhere by this app. The recogniser is used only when it can work on the
 device, the keyboard has no network code in it, and the log has what happened and never
@@ -305,11 +306,14 @@ given little memory, and holds no dictionary, no rules and no engine.
 ## What it does not do
 
 - No Qwen3-ASR, and not as the Mac runs it for as long as a sentence is recognised with
-  the app off the screen: an app that is not in front is refused the graphics processor,
-  and on the processor it took 140 s for one sentence on the Mac. The built-in recogniser
-  is the one on the Mac that measured least accurate. Whether Whisper's 626 MB model
-  would do better on a phone is backlog P7; nothing has been tried on one.
-  `docs/measurements.md` section 57.
+  the app off the screen: by Apple's documentation an app that is not in front is
+  refused the graphics processor, and on the processor it took 140 s for one sentence on
+  the Mac. The built-in recogniser is the one on the Mac that measured least accurate.
+- No Whisper either. It was tried once on a phone, in a build that is not in the
+  repository, on three invented sentences in a generated voice: behind the window its
+  626 MB model took 2.0 to 2.7 s a sentence on the Neural Engine and over 7 s on the
+  processor alone. Whether to build it is backlog P7, with what it would take.
+  `docs/measurements.md` sections 57 and 60.
 - No settings, and no history kept past the app being closed.
 - No file of one's own brought in from the Files app, no rule written on the phone, no
   changing how a term itself is written, and no lesson taught on the phone going back

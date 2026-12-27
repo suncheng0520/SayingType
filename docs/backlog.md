@@ -626,7 +626,10 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   cannot be told without a record; the window closed by hand while a sentence is being
   said; a recording to its limit; five minutes with nothing said; the phone locking
   itself in the middle of a sentence; music playing in another app, and Bluetooth
-  headphones; the battery over an evening.
+  headphones; the battery over an evening. **Of the five minutes, one thing has been
+  seen and it is the other way**: on 2026-12-27 the window was still up eleven minutes
+  after it went up, switched on once and not touched by the user's account, with the
+  trial of section 60 having run behind it. Not explained.
 - [ ] **P14. What was chosen for the user, each theirs to change.** The key says 麥克風
   beside the symbol and nothing of state. One press begins and one ends. Standing by
   ends after five minutes with no sentence. A recording the key began has the app's
@@ -724,24 +727,33 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   21.5% with them and without (section 43). The correction is the part that is sure.
 - [ ] **P7. A better engine on the phone: which, if any.** The user's word on 2026-12-26
   was 「先量引擎」, after some words were misheard. It was read and measured on the Mac
-  that night, section 57, and nothing was done on a phone. **Qwen3-ASR as the Mac runs
-  it cannot recognise in the shape that is built**, with the app off the screen: Apple's
-  documentation refuses the graphics processor to an app that is not in front and states
-  no exception for a window, and MLX on the processor took 140 s for a 6 s sentence on
-  the Mac. It was not memory that settled it, which is what this entry used to ask.
-  **Not ruled out: Whisper's 626 MB model**, the best its makers list for this phone, on
-  the processor alone, or on the Neural Engine with the entitlement that iOS 27 asks for
-  in the background, which nobody is known to have been given on a free account and
-  which is the user's to ask Apple for. On the 25 recordings that model is about four
-  characters in a hundred better than the Mac's built-in recogniser, and it is slower.
-  Both engine targets compile for a phone as they stand. **What would settle the rest is
-  one trial on the phone, written out in section 57 and not to be made without the
-  user's word**: it downloads 627 MB to the Mac and takes the app's place on the phone
-  for an evening, and it says how long Whisper takes on the phone's processor behind the
-  window, whether the Neural Engine is refused there, whether Metal is, and how much
-  memory the app is given. More than about 3 s for a 6 s sentence, and Whisper is not
-  worth building. A Qwen3-ASR made for the Neural Engine exists in other people's
-  conversions; it would be an engine written anew, and it waits on the same entitlement.
+  that night, section 57, and tried on their phone the next morning, on their word for
+  that one trial, section 60. **Nothing is being built, and the user has not said what
+  is next.** What stands:
+  - **Qwen3-ASR as the Mac runs it** cannot be counted on with the app off the screen:
+    Apple's documentation refuses the graphics processor to an app that is not in front
+    and states no exception for a window, and MLX on the processor took 140 s for a 6 s
+    sentence on the Mac. The 1.7B does not fit in what the phone gives the app either.
+  - **Whisper's 626 MB model on the processor alone is dropped**: 7.4 to 8.3 s a
+    sentence behind the window, 6.3 to 7.4 s in front.
+  - **The same model on the Neural Engine recognised behind the window in 2.0 to 2.7 s,
+    with no entitlement**, where Apple's notes for iOS 27 say one is needed, and wrote
+    what the Mac writes. The first load took 90 s; Core ML kept 2 GB beside the model's
+    627 MB; the app is given 3375 MB in front and behind alike, and the Neural Engine
+    takes 1.1 GB of it while it works.
+  - One empty Metal command buffer behind the window completed and was not refused,
+    which says little about MLX: it had no work in it.
+
+  **All of that is one run, on three invented sentences in a generated voice.** Two
+  things could follow, each written out in section 60 with what it costs and what is
+  not known, and neither begun. Whisper on the Neural Engine in the app: about four
+  characters in a hundred fewer wrong than the Mac's built-in recogniser on the 25
+  recordings, and full stops, for about a second and a half more to wait after each
+  sentence, 2.7 GB on the phone, and an allowance that Apple's notes say is not there.
+  Or a trial of whether Qwen3-ASR's 0.6B can recognise behind the window, whose first
+  part is on the Mac alone, a download of 1.01 GB and the 25 recordings, and may show
+  there is nothing to try. A Qwen3-ASR made for the Neural Engine exists in other
+  people's conversions; it would be an engine written anew.
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.
 - [x] **P9. An icon.** The iOS set of the user's logo pack of 2026-12-27, as it came, in

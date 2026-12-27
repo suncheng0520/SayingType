@@ -558,7 +558,13 @@ until the app is deleted; the user has not been told what to do with it.
   system leaves the app running, and the keyboard's key can ask it to listen without
   anybody leaving the field they type in. **The window goes up only at that tap**, never
   by itself, and comes down at the switch, at its own close button, when the system
-  takes it, or after five minutes with no sentence. **It is a window made for film**:
+  takes it, or after five minutes with no sentence. **That last has never been seen on
+  the phone, and once it was seen not to happen** (2026-12-27): the window was still up
+  eleven minutes after it went up, with no sentence said and, by the user's word,
+  「打開一次之後就沒再動它」. It was during the trial of section 60, whose build had
+  this code unchanged. Not explained; the microphone is not open while it stands by,
+  so what it costs is the battery and a line of the screen that is not true. **It is a
+  window made for film**:
   Apple says nothing either way about this use, so App Review may refuse it and a
   release may end it. Public calls only, the window says what it is, and **the
   video-call kind of window, which Apple's header keeps for a call that is active, is
@@ -630,12 +636,25 @@ until the app is deleted; the user has not been told what to do with it.
   Neural Engine with an entitlement iOS 27 newly asks for in the background, which
   would be registered with Apple and is the user's to say. It is about four characters
   in a hundred better than the built-in recogniser on the 25 recordings, and slower.
-  **The trial on the phone that would settle it is written out in section 57 and is
-  not made without the user's word.** Both engine targets compile for a phone as they
-  stand; the keyboard must never link either. **The user put their own dictionary
-  before that trial** on 2026-12-27: 「先做字典，再往手機上試 Whisper」. The trial's own
-  actions, the download, the trial build and the phone on the cable, are each still
-  asked when it comes. The app already hands the dictionary's terms to the recogniser,
+  **The trial was made on the phone on 2026-12-27, at the user's word for that trial
+  alone** (「進行下一步」, then 「可以，下載模型，做好就裝」), after the dictionary, which
+  they had put first; section 60. From a copy outside the repository, with the model in
+  the bundle, the microphone never opened and the network never asked, and the
+  repository's build put back the same morning. **One run, three invented sentences in
+  a generated voice**: behind the window the Neural Engine recognised a sentence in 2.0
+  to 2.7 s with no entitlement, and wrote what the Mac writes; the processor alone took
+  6.3 to 8.3 s and is dropped. The first load for the Neural Engine took 90 s, Core ML
+  kept 2 GB of its own beside the model's 627 MB, the app is given 3375 MB in front and
+  behind alike, and the Neural Engine takes 1.1 GB of it while it works. One empty
+  Metal command buffer behind the window completed, which was not expected and says
+  little of MLX: it had no work in it. **Nothing is built of it, and neither thing that
+  could follow is begun without the user's word**: Whisper on the Neural Engine in the
+  app, which rests on an allowance Apple's notes say is not there; or whether
+  Qwen3-ASR's 0.6B can recognise behind the window, whose first part is on the Mac
+  alone and may end it. Whisper answers nothing for `zh-TW`: it wants `zh`. Both
+  engine targets compile for a phone as they stand; the keyboard must never link
+  either. A trial's download, its build and the phone on the cable are each asked of
+  the user when they come. The app already hands the dictionary's terms to the recogniser,
   **which measured as no help on the Mac** (section 43), so what is sure of a
   dictionary is the correction and not the hearing.
 - **A person's own dictionary and rules on the phone** (2026-12-27, at the user's word,
@@ -748,7 +767,7 @@ system's own question
 about speech
 recognition says the sound is sent to Apple, above our line that says it is not; the
 engine refuses when the device cannot do it alone. `iOS/README.md`,
-`docs/measurements.md` sections 51, 52, 54, 56, 57 and 59; 58 is `main`'s.
+`docs/measurements.md` sections 51, 52, 54, 56, 57, 59 and 60; 58 is `main`'s.
 
 Not built: Polish mode.
 
