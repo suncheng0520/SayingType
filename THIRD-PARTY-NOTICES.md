@@ -28,6 +28,11 @@ project. Each model repository carries its own terms, which apply to the user wh
 it. Qwen3-ASR is published by Alibaba Cloud under Apache-2.0; the copy fetched is the MLX
 conversion at `mlx-community/Qwen3-ASR-1.7B-8bit`.
 
+The phone app fetches no model. The one that can be chosen in it is the same publisher's
+smaller Qwen3-ASR 0.6B, under Apache-2.0 as well, in the MLX conversion at
+`mlx-community/Qwen3-ASR-0.6B-8bit`, and it is used only when the phone's owner has put its
+files on the phone. This file is carried in the phone app and shown there as 授權聲明.
+
 OpenCC is not linked, built or fetched as a package. Two of its dictionary files are
 copied into this repository unmodified, and none of its code is used; see the OpenCC
 section at the end.

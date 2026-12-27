@@ -7397,3 +7397,55 @@ of a person's own that would not load was called one that is not known.
 
 825 tests pass, which is 811 and fourteen new ones. Three of the fourteen need the
 installed model and are skipped without it, as the five before them are.
+
+## 66. The 0.6B joined to the phone app: what it adds for somebody who never chooses it
+
+2026-12-27, in a simulator and from builds for a phone that were unsigned and never
+installed. Step 4 of the design. Nothing here ran on a phone.
+
+| | before (`ae02682`) | with the 0.6B joined |
+|---|---|---|
+| the app's program | 4,042,504 bytes | 28,896,080 |
+| the whole app | 6,008 KB | 35,720 KB |
+| the keyboard's program | 579,016 bytes | 634,008 |
+| `mlx`, `Qwen`, `URLSession` in the keyboard's strings | 0, 0, 0 | 0, 0, 0 |
+| `URLSession` in the app's strings | 0 | 1 |
+| initialisers run when the app's program is loaded | 0 | 6 |
+
+Release builds. The model itself is not in the app: it is a gigabyte beside it, put there
+or not.
+
+- **Nothing is made for somebody who never chose.** Held by a test that says every event
+  to the runner three times and counts no engine made, and by the log of the simulator's
+  launches: `the model's engine was made` is in those where it was chosen, with its files
+  there and room for it, and in no other.
+- **MLX still runs a little for everybody**, because it is linked: six of its files have
+  something to set up when the program is loaded. By their source that is a default error
+  handler, the number of processors (twice), an empty string, numeric limits and a table
+  of class and selector names. None makes a graphics device, starts a thread or reads a
+  file; the device is made by the first thing asked of it.
+- **The one `URLSession` is the engine's download**, which the phone's engine is made
+  without the right to (`mayDownload: false`, section 65).
+- The keyboard grew by 54,992 bytes, because the new values are in the target it links.
+  It calls none of them.
+
+### What a stand-in hid
+
+MLX does not run in a simulator, so something stands in for the model there. It wrote its
+sentence in Traditional. Qwen3-ASR writes Simplified, and the card shows 聽到的是 with the
+engine's own text whenever that differs from the result: on a phone that would have been
+every sentence, with a second one under it in Simplified. No photograph could show it, and
+reading the code did. The stand-in writes Simplified now, and what was heard is given in
+Traditional and only when a word was changed (`Pipeline.heard`).
+
+### What this does not show
+
+- The sixteen lines that ask the real engine (`ModelOnThePhone`). They compile for a
+  phone and have never run.
+- What a program seven times the size and six initialisers cost a launch on a phone.
+- The window: no simulator here has one, and what changed in `Standby` was read and not
+  run.
+
+912 tests pass, which is 888 and twenty-four new ones: 23 hold the runner, with a scripted
+model and a scripted clock, and one what was heard. The runner was broken 27 ways, one at
+a time, and each was caught.

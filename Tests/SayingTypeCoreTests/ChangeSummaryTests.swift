@@ -67,6 +67,26 @@ struct ChangeSummaryTests {
         #expect(summary.isEmpty)
     }
 
+    @Test("what was heard is given in Traditional, and only when a word was changed")
+    func heardBesideWritten() throws {
+        let pipeline = try Pipeline.load(
+            mode: .correct, profile: "writing", dictionaries: ["global", "books", "people", "ai"],
+            dictionaryDirectory: shippedDictionary, ruleDirectory: shippedRules,
+            enabledRules: [Rule.finalFullStop])
+        func heard(_ raw: String) throws -> String? {
+            pipeline.heard(raw, asWritten: try pipeline.run(raw).rendered)
+        }
+        // As Qwen3-ASR writes it: converted throughout, its full stop left off, and no
+        // word of it changed.
+        #expect(try pipeline.run("我们昨天见过面。").rendered == "我們昨天見過面")
+        #expect(try heard("我们昨天见过面。") == nil)
+        // A title put right, against what was heard and not against the engine's script.
+        #expect(try heard("我昨天读奥德赛。") == "我昨天讀奧德賽。")
+        // An engine that writes Traditional: its own text, as before.
+        #expect(try heard("我昨天讀奧德賽") == "我昨天讀奧德賽")
+        #expect(try heard("這句話沒有要改的") == nil)
+    }
+
     @Test("a term said the way it is written is not a change")
     func alreadyCanonical() throws {
         let summary = ChangeSummary(try pipeline().run("卡繆寫了《鼠疫》"))

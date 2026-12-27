@@ -44,6 +44,14 @@ final class Standby: NSObject {
     @ObservationIgnored var onBeat: () -> Void = {}
     /// The window went up or came down.
     @ObservationIgnored var onChange: () -> Void = {}
+    /// `stands` changed: the window went up, was asked to go, was no longer asked to
+    /// because a sentence began, or went.
+    @ObservationIgnored var onStanding: () -> Void = {}
+
+    /// The window is up and has not been asked to go. Asked is counted as gone by
+    /// whatever holds something only for as long as the window stands: the phone took
+    /// seven minutes to say that a window it was asked to end had gone.
+    var stands: Bool { isUp && endingBecause == nil }
 
     @ObservationIgnored private var controller: AVPictureInPictureController?
     @ObservationIgnored private var beat: Timer?
@@ -51,6 +59,8 @@ final class Standby: NSObject {
     @ObservationIgnored private var lastSentence = Date()
     @ObservationIgnored private var sentenceInHand = false
     @ObservationIgnored private var endingBecause: String?
+    /// It was asked to go because nothing had been said, and not by a person.
+    @ObservationIgnored private var endingByItself = false
     /// How many times this window has been asked to go and has stayed.
     @ObservationIgnored private var askedToGo = 0
     /// The window's picture was taken away, to bring it down from behind another app.
@@ -99,6 +109,7 @@ final class Standby: NSObject {
         guard let controller, !isUp else { return }
         problem = nil
         endingBecause = nil
+        endingByItself = false
         askedToGo = 0
         guard controller.isPictureInPicturePossible else {
             problem = "現在叫不出小視窗。等一下再試，或把 SayingType 關掉重開。"
@@ -110,8 +121,10 @@ final class Standby: NSObject {
         controller.startPictureInPicture()
     }
 
-    func end(_ why: String) {
+    /// - Parameter byItself: nobody asked: the window ran out of time with nothing said.
+    func end(_ why: String, byItself: Bool = false) {
         guard isUp else { return }
+        let wasStanding = stands
         // Said once for each reason, not at every tick. The window is asked again each
         // second until the system says it has gone, and that is the only other line: a log
         // with nothing here could not tell a window that was never asked to go from one
@@ -121,7 +134,11 @@ final class Standby: NSObject {
             Self.log.notice(
                 "asking the window to go after \(stood) s: \(why, privacy: .public)")
         }
+        // By itself only while nobody has asked: a window a person switched off is going,
+        // whatever its count of idle time says afterwards.
+        endingByItself = endingBecause == nil ? byItself : endingByItself && byItself
         endingBecause = why
+        if wasStanding { onStanding() }
         // Once its picture is gone the controller's own word is believed: the system told
         // the delegate when this was tried, and nothing promises that it always will.
         if pictureWithdrawn, controller?.isPictureInPictureActive == false {
@@ -149,6 +166,24 @@ final class Standby: NSObject {
         if wasInHand, !sentenceInHand { lastSentence = Date() }
         self.phase = phase
         draw()
+        if !wasInHand, sentenceInHand { staysForASentence() }
+    }
+
+    /// A sentence began in a window that was asked to go for want of one, and has not
+    /// gone. It is no longer asked to, the count of its idle time begins again when the
+    /// sentence ends, and it stands, for whatever is held only while it does. Without
+    /// this, what was asked of it before would be counted against it the next time, and
+    /// the model would be kept away for as long as that window stayed up.
+    ///
+    /// Not for a window a person switched off, which is going, nor for one whose picture
+    /// was taken away, which cannot be given back.
+    private func staysForASentence() {
+        guard isUp, endingBecause != nil, endingByItself, !pictureWithdrawn else { return }
+        Self.log.notice("a sentence began: the window is no longer asked to go")
+        endingBecause = nil
+        endingByItself = false
+        askedToGo = 0
+        onStanding()
     }
 
     /// The sentence in hand waits for the app to be on the screen again (`Absence`). It
@@ -181,6 +216,7 @@ final class Standby: NSObject {
         RunLoop.main.add(timer, forMode: .common)
         beat = timer
         onChange()
+        onStanding()
     }
 
     fileprivate func cameDown() {
@@ -193,6 +229,7 @@ final class Standby: NSObject {
         Self.log.notice(
             "no longer standing by: the window went after \(stood) s, \(why, privacy: .public)")
         endingBecause = nil
+        endingByItself = false
         askedToGo = 0
         if pictureWithdrawn {
             // A window was possible again as soon as the same layer was given back, and
@@ -209,6 +246,7 @@ final class Standby: NSObject {
         saysWhatItDoes = false
         draw()
         onChange()
+        onStanding()
     }
 
     fileprivate func failed(_ domain: String, _ code: Int) {
@@ -225,7 +263,9 @@ final class Standby: NSObject {
         draw()
         let idle = Date().timeIntervalSince(lastSentence)
         if StandingBy.endsItself(idle: idle, sentenceInHand: sentenceInHand) {
-            end("ended by itself after \(Int(StandingBy.longestIdle)) s with no sentence")
+            end(
+                "ended by itself after \(Int(StandingBy.longestIdle)) s with no sentence",
+                byItself: true)
         }
         onBeat()
     }

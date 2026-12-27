@@ -67,6 +67,18 @@ public struct Pipeline: Sendable {
         try run(AnnotatedText(raw: raw))
     }
 
+    /// What was heard, for a person to hold against what was written: the engine's words
+    /// in Traditional, with nothing in them put right. Nil when there is nothing to
+    /// compare.
+    ///
+    /// The engine's own text will not do. Qwen3-ASR writes Simplified, which differs from
+    /// the result in every sentence, and so does a full stop left off the end where a
+    /// person asked for that. The name the dictionary put right would be lost among them.
+    public func heard(_ raw: String, asWritten written: String) -> String? {
+        let heard = (try? normalizer.normalize(raw).rendered) ?? raw
+        return heard == written || heard == written + "。" ? nil : heard
+    }
+
     /// Loads a pipeline from the repository's own `dictionary/` and `rules/` directories.
     /// - Parameter phonetics: whether pronunciation matching runs at all.
     ///   On by default, because the real control is per entry: an entry has to declare

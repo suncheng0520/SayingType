@@ -28,6 +28,13 @@ One app, and a keyboard inside it.
   only thing iOS lets put it there. A person switches it on in the system's settings. It
   is one key with a microphone on it. A keyboard may not listen, so the key asks the app
   to, and types the sentence that comes back.
+- **Who writes the sentences can be chosen**, in the sheet behind 辨識 on the main
+  screen: the phone's own recogniser, which it is until a person chooses, or Qwen3-ASR's
+  0.6B, a gigabyte that also runs on the phone. That one cannot be chosen while its
+  files are not on the phone, and nothing puts them there yet. Whatever it does not
+  write, or not in time, the phone's own recogniser writes from the same sound, and the
+  sentence's card says why. It has run in a simulator only, with something standing in
+  for the model (`docs/measurements.md` section 66).
 - **Standing by** is what lets the app answer the key while another app is on the
   screen. 鍵盤待命, a switch on the app's main screen, puts up a small
   picture-in-picture window that says SayingType and 待命中; while it is up the system
@@ -258,6 +265,12 @@ xcrun simctl launch booted dev.sayingtype.SayingType \
 #  -SayingTypeDemoScreen kept         that lesson kept, which writes a file
 #  -SayingTypeDemoScreen taught       the list of what was taught
 #  -SayingTypeDemoScreen forgot       that lesson taken back, and the list
+#  -SayingTypeDemoScreen recogniser   the sheet behind 辨識; notices, the licences in it
+#  -recogniser qwen3-asr-0.6b         the 0.6B chosen, which needs the next one
+#  -SayingTypeDemoModel answers       something stands in for the model: answers, silent,
+#                                     refuses, hangs, slow, loading, broken, missing
+#      -SayingTypeDemoMemory 2000     megabytes the phone is said to have left
+#  -dropsFinalFullStop YES            句尾加句號 switched off
 xcrun simctl io booted screenshot /tmp/phone.png
 ```
 
@@ -291,6 +304,8 @@ App/                       the app
   DictationModel.swift       joins the button to the microphone, the engine and the pipeline
   DictationScreen.swift      the one screen
   Teaching.swift             teaching a word from a sentence, and what was taught
+  Recogniser.swift           the row and the sheet where who writes is chosen, its words
+  ChosenModel.swift          the one place the 0.6B's engine is made, and its stand-ins
   KeyboardSteps.swift        how to switch the keyboard on, and a field to try it in
   PhoneRecorder.swift        the microphone, as 16 kHz mono, and the one kind of session
   Standby.swift              the small window, and the picture drawn into it
@@ -323,10 +338,10 @@ key does (`KeyDictation`), whether a field holds a word still being chosen
 (`HalfTyped`), and what passes between the key and the app and what the app does about
 it (`KeySignal`, `KeyAnswer`, `KeyWatch`, `StandingBy`) are in the package, in
 `Sources/SayingTypePhone/`, so that they are tested on a Mac by `./Scripts/test.sh` with
-no phone. So are two for a second recogniser that the app does not have yet: what a
-person chose (`PhoneSettings`), and who writes a sentence and when the model is held
-(`ModelUse`). The keyboard links that target and nothing else of the package: a keyboard is
-given little memory, and holds no dictionary, no rules and no engine.
+no phone. So are those for the second recogniser: what a person chose (`PhoneSettings`),
+who writes a sentence and when the model is held (`ModelUse`), and the carrying out of it
+(`ModelRunner`). The keyboard links that target and nothing else of the package: a
+keyboard is given little memory, and holds no dictionary, no rules and no engine.
 
 ## What it does not do
 

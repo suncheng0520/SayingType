@@ -884,6 +884,13 @@ a picture-in-picture window, and the keyboard's key asks it for a sentence.**
   means in each state, which of the app's words it believes (only those about its own
   press), when it types (only the sentence that answers its press, in time, on the
   screen), and what it sends when it leaves the field (a cancel).
+- **A sentence has one writer, and which is a value too** (`ModelUse`). A person may
+  choose a model that needs a gigabyte and the graphics processor, which a phone gives
+  only sometimes; the built-in recogniser writes whatever the model does not, from the
+  same sound. Taking whichever answers first was the other way and was not built: two
+  answers to one press is a sentence typed twice. `ModelRunner` carries it out with the
+  tasks and timers a value cannot have, through one chain, against a scripted model and
+  a scripted clock.
 - **Nothing in the app answers an address, and the keyboard has nothing that opens an
   app.** The keyboard has no network code, nothing of the pipeline, and no claim on
   the microphone.

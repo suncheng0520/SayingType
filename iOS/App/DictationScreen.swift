@@ -7,10 +7,14 @@ import SwiftUI
 /// A sentence can be copied, and a word in it taught: the newest from its card, an
 /// earlier one from a long press, since a tap on it copies. `Teaching.swift` has the
 /// form and the list of what was taught.
+///
+/// Above the test facts, a row says which recogniser writes the sentences and opens the
+/// sheet where that is chosen; `Recogniser.swift`.
 struct DictationScreen: View {
     let model: DictationModel
     @State private var showsKeyboardSteps = Demo.screen == "keyboard" || Demo.screen == "typing"
     @State private var showsTaughtWords = Demo.screen == "taught" || Demo.screen == "forgot"
+    @State private var showsRecogniser = Demo.screen == "recogniser" || Demo.screen == "notices"
     /// The sentence a word is being taught from.
     @State private var teaching: DictationModel.Sentence?
     @State private var hasShownDemo = false
@@ -33,6 +37,7 @@ struct DictationScreen: View {
                         } else {
                             welcome
                         }
+                        RecogniserRow(model: model) { showsRecogniser = true }
                         TestFacts(model: model)
                     }
                     .padding(16)
@@ -58,6 +63,7 @@ struct DictationScreen: View {
             }
             .sheet(isPresented: $showsKeyboardSteps) { KeyboardSteps() }
             .sheet(isPresented: $showsTaughtWords) { TaughtWords(model: model) }
+            .sheet(isPresented: $showsRecogniser) { RecogniserSheet(model: model) }
             .sheet(item: $teaching) { TeachSheet(sentence: $0, model: model) }
             .onChange(of: model.sentences.first?.id, initial: true) {
                 // For a photograph of the form, which has to have a sentence to open on.
@@ -150,11 +156,17 @@ private struct NewestSentence: View {
                 .font(.title3)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if sentence.recognised != sentence.text {
-                Text("聽到的是：\(sentence.recognised)")
+            if let heard = sentence.heard {
+                Text("聽到的是：\(heard)")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
+            }
+            if let why = sentence.why {
+                // The model was chosen and the built-in recogniser wrote this one.
+                Text(RecogniserWords.writtenByBuiltIn(why))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
             HStack(spacing: 10) {
                 Button("複製", systemImage: "doc.on.doc") { model.copy(sentence) }
@@ -353,7 +365,11 @@ private struct TestFacts: View {
                 if let newest = model.sentences.first, newest.recorded > 0 {
                     fact(
                         "上一句",
-                        String(format: "錄音 %.1f 秒，辨識 %.2f 秒", newest.recorded, newest.took))
+                        String(format: "錄音 %.1f 秒，辨識 %.2f 秒", newest.recorded, newest.took)
+                            + writer(of: newest))
+                }
+                if model.recogniser == .model, let left = PhoneModel.memoryLeft {
+                    fact("app 還能用的記憶體", "\(left) MB")
                 }
             }
             .padding(.top, 6)
@@ -373,11 +389,23 @@ private struct TestFacts: View {
     }
 
     private var engine: String {
-        switch model.engineStatus {
-        case .preparing: "手機內建，準備中"
-        case .ready: "手機內建，只在裝置上辨識"
-        case .unavailable: "手機內建，不能用"
-        }
+        let builtIn =
+            switch model.engineStatus {
+            case .preparing: "手機內建，準備中"
+            case .ready: "手機內建，只在裝置上辨識"
+            case .unavailable: "手機內建，不能用"
+            }
+        guard model.recogniser == .model else { return builtIn }
+        let standing = ModelStanding(
+            chosen: .model, isOnThePhone: model.modelIsOnThePhone, use: model.modelUse)
+        let state = RecogniserWords.short(standing).map { "（\($0)）" } ?? ""
+        return "\(PhoneModel.shownName)\(state)；\(builtIn)"
+    }
+
+    /// Which recogniser wrote a sentence, said only where there is a choice to speak of.
+    private func writer(of sentence: DictationModel.Sentence) -> String {
+        guard model.recogniser == .model || sentence.writer == .model else { return "" }
+        return sentence.writer == .model ? "，0.6B 寫的" : "，內建寫的"
     }
 
     private func fact(_ name: String, _ value: String) -> some View {

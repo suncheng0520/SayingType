@@ -35,6 +35,12 @@ import os
 /// request to stop is obeyed whenever a recording is in hand, window or no window. A
 /// trial build that asked for the window first left the microphone open for two minutes;
 /// `docs/measurements.md` section 56.
+///
+/// **Which recogniser writes a sentence is `ModelUse`'s to say, and `ModelRunner` carries
+/// it out.** The built-in one, unless a person chose the model and its files are on the
+/// phone; and then the built-in one still writes whatever the model does not, from the
+/// same sound. Somebody who never chose has no model made: `PhoneModel.make` is called
+/// by the runner alone, when it carries out a load, and no load is asked for until then.
 @MainActor
 @Observable
 final class DictationModel {
@@ -50,11 +56,19 @@ final class DictationModel {
         let id: Int
         /// What the pipeline made of it, which is what is copied and handed over.
         let text: String
-        /// What the engine wrote.
+        /// What the engine wrote, in whatever script it writes.
         let recognised: String
+        /// What was heard, as it is shown under the sentence. Nil when no word of it was
+        /// changed.
+        let heard: String?
         /// How long the recording was, and how long the engine took, in seconds.
         let recorded: TimeInterval
         let took: TimeInterval
+        /// Which recogniser wrote it.
+        var writer = Recogniser.builtIn
+        /// Why the built-in one wrote it though the model was chosen. Nil when the
+        /// recogniser that was chosen wrote it.
+        var why: SentencePlan.Why?
     }
 
     /// How much is in force, for whoever wants to see that their own files were read.
@@ -107,10 +121,24 @@ final class DictationModel {
     let sharedFolder = SharedContainer.directory()
     /// The window that keeps the app within the keyboard's reach.
     let standby = Standby()
+    /// Which recogniser a person chose, and whether a sentence keeps its full stop.
+    private(set) var recogniser = PhoneSettings(defaults: .standard).recogniser
+    private(set) var endsWithFullStop = PhoneSettings(defaults: .standard).endsWithFullStop
+    /// Whether the model's files are on the phone, when last looked. Not looked at all
+    /// for somebody who has not chosen it and has not opened the sheet where it is.
+    private(set) var modelIsOnThePhone = false
+    /// Where the model stands, for the screen: a copy of the runner's.
+    private(set) var modelUse = ModelUse()
 
     @ObservationIgnored private let recorder = PhoneRecorder()
-    @ObservationIgnored private let engine: any TranscriptionEngine = AppleSpeechEngine(
-        language: "zh-TW")
+    @ObservationIgnored private let engine: any TranscriptionEngine = DictationModel.builtIn()
+    @ObservationIgnored private let settings = PhoneSettings(defaults: .standard)
+    @ObservationIgnored private let runner = ModelRunner(
+        make: { PhoneModel.make() }, memoryLeft: { PhoneModel.memoryLeft })
+    @ObservationIgnored private var looksForTheModel = false
+    /// How long the sentence in hand may take, when the model is to write it: said to
+    /// the keyboard while it is recognised, so that it waits that long and no longer.
+    @ObservationIgnored private var mayTake: TimeInterval?
     @ObservationIgnored private var pipeline: Pipeline?
     /// What the person's own files looked like when the pipeline was last built.
     @ObservationIgnored private var pipelineStamp: PersonalFilesStamp?
@@ -143,6 +171,17 @@ final class DictationModel {
 
     var limit: TimeInterval { PhoneDictation.usualLimit }
 
+    init() {
+        // Before anything can be asked of the runner: what it does with the model is in
+        // the log from the first of it, and that nothing was done is known by the log
+        // having no such line.
+        runner.onChange = { [weak self] in
+            guard let self, self.modelUse != self.runner.use else { return }
+            self.modelUse = self.runner.use
+        }
+        runner.onEvent = { [weak self] in self?.record($0) }
+    }
+
     // MARK: - Launch
 
     func start() async {
@@ -151,8 +190,21 @@ final class DictationModel {
         loadPipeline()
         watchForInterruptions()
         prepareToStandBy()
+        beginWithTheModel()
         if let demo = Demo.text {
             // Drawn for a photograph: the system is asked nothing.
+            if Demo.model != nil {
+                // Who writes it is decided as on a phone, with stand-ins to write it.
+                // The sound is silence made here. Said once the app is on the screen,
+                // as a sentence at its own button would be.
+                engineStatus = .ready
+                while UIApplication.shared.applicationState != .active {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                runner.cameToFront()
+                await recognise(Demo.sound)
+                return
+            }
             let sentence = show(recognised: demo, recorded: 0, took: 0)
             engineStatus = .ready
             if Demo.screen == "kept", let sentence, let heard = Demo.heard,
@@ -180,6 +232,16 @@ final class DictationModel {
         }
     }
 
+    /// The built-in recogniser, which writes every sentence the model does not.
+    private static func builtIn() -> any TranscriptionEngine {
+        #if targetEnvironment(simulator)
+            // A simulator has no recogniser, and nobody to say that one may listen. For a
+            // photograph of what is done with the model, something stands in for it.
+            if Demo.model != nil, let text = Demo.text { return StandInRecogniser(text: text) }
+        #endif
+        return AppleSpeechEngine(language: "zh-TW")
+    }
+
     /// Builds the pipeline from the shipped dictionary and rules and the person's own.
     private func loadPipeline() {
         // Taken before the files are read: one saved while they are being read is then
@@ -205,7 +267,8 @@ final class DictationModel {
                 dictionaryDirectory: dictionary,
                 ruleDirectory: rules,
                 userDictionaryDirectory: UserLocations.dictionaryDirectory,
-                userRuleDirectory: UserLocations.rulesDirectory
+                userRuleDirectory: UserLocations.rulesDirectory,
+                enabledRules: settings.enabledRules
             )
             pipeline = loaded
             pipelineProblem = loaded.problems.first.map {
@@ -275,6 +338,9 @@ final class DictationModel {
             if next.phase == .idle { keyPress = nil }
             standby.show(next.phase)
             sayState()
+            // A recording begins: the model is loaded if it is wanted and is not. The
+            // microphone does not wait for it.
+            if next.phase == .opening { runner.recordingBegan() }
         }
         apply(effects)
     }
@@ -290,6 +356,7 @@ final class DictationModel {
         absence.left(
             sentenceInHand: dictation.phase == .listening || dictation.phase == .recognising)
         change { $0.interrupted() }
+        runner.leftTheFront()
     }
 
     /// The app is on the screen again.
@@ -297,6 +364,8 @@ final class DictationModel {
         absence.returned()
         // Whoever put a file in over the cable comes here to see whether it was read.
         if hasStarted { lookAtOwnFiles() }
+        lookForTheModel()
+        runner.cameToFront()
         guard let samples = kept else { return }
         kept = nil
         Self.log.notice("back on the screen; recognising again what was kept")
@@ -425,6 +494,16 @@ final class DictationModel {
             }
             self.sayState()
         }
+        standby.onStanding = { [weak self] in
+            guard let self else { return }
+            // Asked to go is gone, for the model: what the window holds for it is given
+            // back when the count runs out, whatever is still on the glass.
+            if self.standby.stands {
+                self.runner.windowWentUp()
+            } else {
+                self.runner.windowWentDown()
+            }
+        }
         standby.prepare()
         KeySignal.watch(.request) { [weak self] in
             MainActor.assumeIsolated { self?.requestArrived() }
@@ -514,7 +593,9 @@ final class DictationModel {
         signal.say(
             StandbyState(
                 date: now, standing: standby.isUp && engineStatus == .ready, doing: doing,
-                press: press))
+                press: press,
+                // Only for a sentence the model was given, and only while it is on its way.
+                mayTake: doing == .recognising ? mayTake : nil))
         if !quietly { KeySignal.post(.state) }
     }
 
@@ -648,6 +729,39 @@ final class DictationModel {
         // the keyboard that asked: its sentence stays here.
         if isSecondAttempt { keyPress = nil }
         lookAtOwnFiles()
+        // Who writes it. Whatever the model does not write, the built-in recogniser
+        // writes below, from the same sound; the two are never both taken.
+        let plan = runner.plan(seconds: recorded)
+        var why: SentencePlan.Why?
+        switch plan {
+        case .builtIn(let reason):
+            why = reason
+            if reason.isSaid {
+                Self.log.notice(
+                    "the built-in recogniser writes this sentence: \(reason.rawValue, privacy: .public)"
+                )
+            }
+        case .model:
+            // Before it is asked: the keyboard that waits for this sentence is told how
+            // long it may take, the model's time and the built-in recogniser's after it.
+            mayTake = ModelUse.longestWait(for: plan)
+            sayState()
+            let began = ProcessInfo.processInfo.systemUptime
+            switch await runner.write(samples, seconds: recorded) {
+            case .wrote(let text):
+                let took = ProcessInfo.processInfo.systemUptime - began
+                let sentence = show(recognised: text, recorded: recorded, took: took, by: .model)
+                leaveForKeyboard(sentence)
+                sentenceEnded()
+                return
+            case .silence:
+                nothingHeard(in: samples)
+                sentenceEnded()
+                return
+            case .builtIn(let reason):
+                why = reason
+            }
+        }
         do {
             let vocabulary = pipeline?.resolver.dictionary
             let context =
@@ -661,13 +775,11 @@ final class DictationModel {
             Self.log.notice(
                 "recognised \(seconds, privacy: .public) s in \(took, privacy: .public) s")
             let sentence = show(
-                recognised: transcript.text, recorded: recorded, took: transcript.duration)
+                recognised: transcript.text, recorded: recorded, took: transcript.duration,
+                by: .builtIn, why: why.flatMap { $0.isSaid ? $0 : nil })
             leaveForKeyboard(sentence)
         } catch TranscriptionError.emptyResult {
-            let peak = samples.reduce(Float(0)) { max($0, abs($1)) }
-            let loudest = String(format: "%.4f", peak)
-            Self.log.notice("nothing was heard, peak \(loudest, privacy: .public)")
-            if remark == nil { remark = "沒有聽到內容。" }
+            nothingHeard(in: samples)
         } catch {
             let kind = Self.kind(of: error)
             switch absence.afterFailure(isSecondAttempt: isSecondAttempt) {
@@ -695,8 +807,16 @@ final class DictationModel {
         sentenceEnded()
     }
 
+    private func nothingHeard(in samples: [Float]) {
+        let peak = samples.reduce(Float(0)) { max($0, abs($1)) }
+        let loudest = String(format: "%.4f", peak)
+        Self.log.notice("nothing was heard, peak \(loudest, privacy: .public)")
+        if remark == nil { remark = "沒有聽到內容。" }
+    }
+
     /// The sentence is done with, whatever became of it, and the button answers again.
     private func sentenceEnded() {
+        mayTake = nil
         absence.sentenceEnded()
         change {
             $0.recognitionEnded()
@@ -726,13 +846,16 @@ final class DictationModel {
     ///
     /// - Returns: the sentence, or nil when there was nothing in it to show.
     @discardableResult
-    private func show(recognised: String, recorded: TimeInterval, took: TimeInterval)
-        -> Sentence?
-    {
+    private func show(
+        recognised: String, recorded: TimeInterval, took: TimeInterval,
+        by writer: Recogniser = .builtIn, why: SentencePlan.Why? = nil
+    ) -> Sentence? {
         var text = recognised
+        var heard: String?
         if let pipeline {
             do {
                 text = try pipeline.run(recognised).rendered
+                heard = pipeline.heard(recognised, asWritten: text)
             } catch {
                 // What was said is shown as it was heard, and not lost to a rule.
                 Self.log.error("the pipeline failed: \(Self.kind(of: error), privacy: .public)")
@@ -743,11 +866,117 @@ final class DictationModel {
             return nil
         }
         let sentence = Sentence(
-            id: nextID, text: text, recognised: recognised, recorded: recorded, took: took)
+            id: nextID, text: text, recognised: recognised, heard: heard, recorded: recorded,
+            took: took, writer: writer, why: why)
         sentences.insert(sentence, at: 0)
         nextID += 1
         if sentences.count > Self.capacity { sentences.removeLast() }
         return sentence
+    }
+
+    // MARK: - The recogniser a person chose
+
+    /// Once, at launch: the runner is told what was chosen, and hears of a phone short of
+    /// memory. Where the app is, it is told as that changes.
+    private func beginWithTheModel() {
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.recogniser == .model else { return }
+                Self.log.notice("the phone says it is short of memory")
+                self.runner.memoryWarning()
+            }
+        }
+        lookForTheModel()
+        if UIApplication.shared.applicationState == .active { runner.cameToFront() }
+    }
+
+    /// Looks whether the model's files are on the phone, and tells the runner that and
+    /// what was chosen. At launch, when the app is on the screen again, when the sheet is
+    /// opened and when the choice changes.
+    ///
+    /// - Parameter sheetOpened: the sheet where the model can be chosen was opened. Until
+    ///   it has been, or the model is chosen, nothing is looked for.
+    func lookForTheModel(sheetOpened: Bool = false) {
+        if sheetOpened { looksForTheModel = true }
+        guard recogniser == .model || looksForTheModel else { return }
+        let isThere = PhoneModel.isOnThePhone
+        if isThere != modelIsOnThePhone { modelIsOnThePhone = isThere }
+        runner.settings(isChosen: recogniser == .model, isOnThePhone: isThere)
+    }
+
+    /// A person chose a recogniser. The model cannot be chosen while its files are not
+    /// on the phone.
+    func choose(_ choice: Recogniser) {
+        guard choice != recogniser else { return }
+        if choice == .model {
+            lookForTheModel(sheetOpened: true)
+            guard modelIsOnThePhone else { return }
+        }
+        settings.recogniser = choice
+        recogniser = settings.recogniser
+        Self.log.notice("the recogniser chosen is \(self.recogniser.rawValue, privacy: .public)")
+        lookForTheModel()
+    }
+
+    /// A person switched the full stop at the end of a sentence on or off.
+    func keepFullStop(_ keeps: Bool) {
+        guard keeps != endsWithFullStop else { return }
+        settings.endsWithFullStop = keeps
+        endsWithFullStop = settings.endsWithFullStop
+        let what = endsWithFullStop ? "kept" : "left off"
+        Self.log.notice("the full stop at the end is \(what, privacy: .public)")
+        // The rule that leaves it off is switched on or off where the pipeline is built.
+        loadPipeline()
+    }
+
+    /// What the runner did with the model, for the log: kinds and figures, never a word.
+    private func record(_ event: ModelRunner.Event) {
+        let left = PhoneModel.memoryLeft.map { "\($0) MB left" } ?? "memory not said"
+        switch event {
+        case .made:
+            Self.log.notice("the model's engine was made")
+        case .loading(let take):
+            Self.log.notice("loading the model, take \(take); \(left, privacy: .public)")
+        case .loaded(let take, let seconds):
+            let took = String(format: "%.2f", seconds)
+            Self.log.notice(
+                "the model is loaded, take \(take), in \(took, privacy: .public) s; \(left, privacy: .public)"
+            )
+        case .wouldNotLoad(let take, let error):
+            let there = PhoneModel.isOnThePhone ? "yes" : "no"
+            Self.log.error(
+                "the model would not load, take \(take): \(Self.kind(of: error), privacy: .public); its files are there: \(there, privacy: .public)"
+            )
+        case .letGo:
+            Self.log.notice("the model was let go; \(left, privacy: .public)")
+        case .asked(let deadline):
+            let time = String(format: "%.1f", deadline)
+            Self.log.notice(
+                "a sentence is the model's, which has \(time, privacy: .public) s; \(left, privacy: .public)"
+            )
+        case .answered(let seconds, let silence):
+            let took = String(format: "%.2f", seconds)
+            let what = silence ? "heard nothing" : "wrote a sentence"
+            Self.log.notice(
+                "the model \(what, privacy: .public) in \(took, privacy: .public) s; \(left, privacy: .public)"
+            )
+        case .handedOver(let why):
+            Self.log.notice(
+                "the sentence is handed over to the built-in recogniser: \(why.rawValue, privacy: .public)"
+            )
+        case .refused(let error):
+            let kind = Self.kind(of: error)
+            Self.log.error("the model refused a sentence: \(kind, privacy: .public)")
+        case .stopped(let seconds):
+            let took = String(format: "%.2f", seconds)
+            Self.log.notice("the model stopped \(took, privacy: .public) s after it was asked")
+        case .givenUp:
+            Self.log.error("the model did not stop when called off: not asked again in this run")
+        case .lookedAgain:
+            Self.log.notice("memory was short with the app in front; asked again")
+        }
     }
 
     // MARK: - What is done with a sentence

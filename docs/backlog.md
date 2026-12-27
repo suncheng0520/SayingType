@@ -644,7 +644,8 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   limit of two minutes. When the app is not standing by the key opens nothing and a
   line says where to switch it on. The key is dimmed when a press would do nothing.
 - [ ] **P15. A sentence that did not reach its field is in the app and can only be
-  copied.** When the keyboard has gone, or the sentence came later than 6 s, it is on
+  copied.** When the keyboard has gone, or the sentence came later than it waits (6 s,
+  or as long as the app says the smaller model may take, 30 s at the most), it is on
   the app's list and nothing carries it to a keyboard: 交給鍵盤 went with the key it
   needed. Whether 複製 is enough is the user's to say after using it.
 - [ ] **P16. Before anybody else is given this: what Apple makes of the window.** It
@@ -822,8 +823,22 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   writes the sentence, and how long a keyboard waits for the two together (19.5 s for a
   recording of two minutes, where it was 6). Chosen and not measured, so to be looked at
   on the phone: 2600 MB left before the model is loaded, two seconds for a decode to
-  answer that it was called off, and two late ones running before it is given up. Next:
-  the app in a simulator, and then the question whether to put it on the phone.
+  answer that it was called off, and two late ones running before it is given up.
+
+  **Step 4, the app in a simulator, is done the same night, section 66**: a row 辨識 and
+  its sheet, 句尾加句號, the licences, and `ModelRunner`, which carries out what step 3
+  decides. Something stands in for the model there, because MLX does not run in a
+  simulator, so the sixteen lines that ask the real one have been compiled and never
+  run. Next, before a model is put on any phone:
+  - The app checks the five files, their sizes and their contents, before the model can
+    be chosen or loaded. Today it asks whether they exist, and a copy that broke off
+    would be handed to MLX.
+  - **A load that ends the app is not begun again by itself.** The model is loaded when
+    the app comes to the screen, so one that crashed there would crash every time it is
+    opened, and nobody could reach the sheet to choose the built-in one.
+  - A way to delete the model's files in the app. The Mac has no safe way to take one
+    file off a phone, and deleting the app would take the dictionary with it.
+  - The models folder marked as not for backup, by the app, before anything is in it.
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.
 - [x] **P9. An icon.** The iOS set of the user's logo pack of 2026-12-27, as it came, in
