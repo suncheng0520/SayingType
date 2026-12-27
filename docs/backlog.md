@@ -734,9 +734,11 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
 - [ ] **P7. A better engine on the phone: which, if any.** The user's word on 2026-12-26
   was 「先量引擎」, after some words were misheard. It was read and measured on the Mac
   that night, section 57, and tried on their phone the next morning, on their word for
-  that one trial, section 60. **Nothing is being built. A design of the 0.6B in the app
-  is written, outside the repository, and its step 0, a measurement on the phone,
-  passed its line on 2026-12-27 (section 63). Whether to build is the user's to say.**
+  that one trial, section 60. **A design of the 0.6B in the app is written, outside
+  the repository; its step 0, a measurement on the phone, passed its line on 2026-12-27
+  (section 63), and that evening the user said 「要」 to building it on the Mac and in a
+  simulator. Nothing goes on their phone without being asked again, and the download is
+  not part of it yet.**
   What stands:
   - **Qwen3-ASR as the Mac runs it** cannot be counted on with the app off the screen:
     Apple's documentation refuses the graphics processor to an app that is not in front
@@ -798,8 +800,8 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   recording of 30 s in one piece took 2.26 s and left the app 1631 MB at its lowest,
   one of a minute 5.02 s and 1065 MB, so the design cuts at 30 s. Read sentences, one
   voice, the Mac's microphone, the app in front, one run. The repository's build is
-  back on the phone. **Passing the line is a question to the user and not a build:
-  nothing of the design is begun.** They asked whether the two together would do
+  back on the phone. Passing the line was a question to the user and not a build.
+  They asked whether the two together would do
   better. Little: the better version at every place where they differ would leave 75
   wrong in place of 86, nothing here can tell which that is, and 47 are wrong the same
   way in both.

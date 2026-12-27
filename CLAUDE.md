@@ -680,7 +680,7 @@ until the app is deleted; the user has not been told what to do with it.
   wrong. **A trial's screen must say which of its parts were not run**: the first run
   was cut short by the app coming back to the screen, and the screen called it finished.
   The user asked to read a design first, 「可以，先寫設計給我看」. It is written, in no
-  repository, **and nothing of it is built**. **Its first step was a measurement on the
+  repository. **Its first step was a measurement on the
   phone, made the same day at their word 「可以，做測量版，做好就裝」; section 63.** On
   their 25 recordings, corrected, the 0.6B has 86 characters wrong of 506 and the
   phone's own recogniser 109, over the line of 15 drawn beforehand, at 0.46 s a sentence
@@ -690,8 +690,12 @@ until the app is deleted; the user has not been told what to do with it.
   version at every place where they differ would leave 75, nothing here can tell which
   that is, and 47 are wrong the same way in both. **A part that cannot be rehearsed has
   to say why when it fails**: the built-in rounds ran for the first time on the phone,
-  and as first written a recording with no answer was only counted. Whether to build is
-  the user's to say, and they have been asked. The downloads and the trial copies are in
+  and as first written a recording with no answer was only counted. **It is being built
+  since that evening, at the user's word 「要」, on the Mac and in a simulator only**: a
+  recogniser that can be chosen, 內建 staying the default and writing any sentence the
+  0.6B does not answer in time. Their phone is asked for again when there is something to
+  put on it. The first version comes by cable, for them to use for some days; the
+  download waits for their word after that. The downloads and the trial copies are in
   the other session's scratch folder and in no repository. Whisper answers nothing for
   `zh-TW`: it wants `zh`. Both
   engine targets compile for a phone as they stand; the keyboard must never link
