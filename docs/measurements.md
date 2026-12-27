@@ -8091,8 +8091,9 @@ So what is measured of the conversion on the Mac holds for a phone with that sys
 
 ### What this does not show
 
-- `Scripts/phone-model.sh --to-phone`, which has never run. Its other half has, on the real
-  files (5 of 5, 1011 MB) and on invented ones that were wrong in four ways.
+- `Scripts/phone-model.sh --to-phone`, which had not run when this was written (it has
+  since, section 69). Its other half had, on the real files (5 of 5, 1011 MB) and on
+  invented ones that were wrong in four ways.
 - What reading the files costs a phone, and what a load that a phone ends looks like.
 - **A mark pressed by a finger.** Nothing presses the glass of a simulator, so each was
   opened by a launch argument that does what the press does.
@@ -8102,3 +8103,34 @@ So what is measured of the conversion on the Mac holds for a phone with that sys
 957 tests pass, and 1,012 with `main` merged. The stage's logic was broken 57 ways by its builder and four more in the
 review, one at a time. Three were not caught at first: two tests were added or made strict,
 and a branch that nothing reached was taken out.
+
+## 69. The 0.6B in the app on the phone, and new signing before the old had ended
+
+2026-12-27, 21:10 to 21:21, on the user's word for all three: the install, the gigabyte
+copied, and new profiles from Apple with their account, 「可以，手機接上了，裝好跟我說」.
+It is the first run on a phone of what sections 65, 66 and 68 built.
+
+**New profiles came with five days left on the old.** The two made on 2026-12-25 were
+moved out of `~/Library/Developer/Xcode/UserData/Provisioning Profiles`, so that the build
+would not find them, and a build with `-allowProvisioningUpdates` for
+`generic/platform=iOS` brought two new ones, which end seven days after it: 2027-01-03,
+13:11 UTC. Nothing was registered, no sign-in and no password was asked for, and the phone
+was not named to the build. With the old ones left where they were it has not been tried.
+
+**The copy.** `Scripts/phone-model.sh --to-phone` ran for the first time: 30 s for the
+fingerprints on the Mac, a listing of the folder, 1011 MB copied and the listing again,
+and five of five at their sizes. What it had guessed of `devicectl` held: a folder that is
+there can be listed, and the names and sizes stand in what `device info files` writes. What
+it does about a folder that is not there has not run.
+
+**The app.** Release from `b8947cb`, installed over the build that was there. In the
+picture the user sent, 辨識 says Qwen3-ASR 0.6B and 已載入, and the sentence they had just
+said was written by it: its card does not say that the built-in recogniser wrote it, and
+the sentence ends in a full stop, which that one never writes. So on a phone the five files
+were read and found right, the model could be chosen and was loaded, and the lines that ask
+the real one, compiled until then and never run, have run.
+
+Not known yet: what reading the files, the load and the sentence took, which 測試資訊 and
+the log say and nobody has read out; a second sentence; the model with the window up and
+another app in front, in this app and not in a trial build; and whether a mark opens under
+a finger.

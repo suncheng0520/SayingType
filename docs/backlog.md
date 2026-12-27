@@ -645,10 +645,12 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   screens were photographed in a simulator. 2026-12-25.
 - [ ] **P2. On a phone.** The user chose a bundle identifier and gave their word for the
   certificate and the phone on 2026-12-25, and the build was signed with their free
-  account from the command line and installed that day. It expires on 2027-01-01, and
-  so does every build since, all signed with the same two profiles. They tried it the same day, by their account: `zh-TW` is recognised on the device, roughly
-  right, for one sentence; a recording from the keyboard is refused when the audio
-  engine starts, with the audio session's unspecified error, fourteen times of fourteen.
+  account from the command line and installed that day. A build opens for the seven days
+  its two profiles last: the present ones until 2027-01-03, renewed on 2026-12-27 with
+  five days left (section 69). They tried the first build the day it was installed, by
+  their account: `zh-TW` is recognised on the device, roughly right, for one sentence; a
+  recording from the keyboard is refused when the audio engine starts, with the audio
+  session's unspecified error, fourteen times of fourteen.
   The app and the keyboard do share the folder under a free account: a sentence left by
   the one was typed by the other six times of six. The recogniser does answer once the
   app has left the screen: 120 s of sound in 2.58 s, on 2026-12-26, section 56. Still
@@ -898,13 +900,15 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   **What had to be there before a model is put on any phone is done too, section 68**: the
   five files held to their sizes and SHA-256 before the model can be chosen, a load that
   ended the app not begun again by itself, 刪掉模型, and the models folder marked as not
-  for backup. `Scripts/phone-model.sh` carries the files over the cable and has only been
-  run without a phone. Next is their phone, for some days of use, each part asked of the
-  user: the install, the gigabyte copied, and new signing profiles from Apple, because
-  the present ones end on 2027-01-01. The download in the app is built only if it is
-  worth keeping after that. To look at in those days: what reading the files and a load
-  take, `memory left to the app at launch` in the log, and whether a mark opens under a
-  finger.
+  for backup. `Scripts/phone-model.sh` carries the files over the cable.
+
+  **On their phone since the evening of 2026-12-27, section 69**, on their word for the
+  install, the gigabyte copied and new signing profiles from Apple, and it wrote a
+  sentence of theirs. Some days of use come next, and the download in the app is built
+  only if it is worth keeping after that. To look at in those days: how long a sentence
+  takes and how much memory is left to the app, which 測試資訊 says; the model with the
+  window up and another app in front; whether the system ends the app more often for the
+  memory it holds; and whether a mark opens under a finger.
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.
 - [x] **P9. An icon.** The iOS set of the user's logo pack of 2026-12-27, as it came, in

@@ -620,12 +620,15 @@ this package. **It is on a phone, and the user has tried it** (2026-12-25 and 26
 with their free account from the command line and installed, and by their account
 `zh-TW` is recognised on the device, roughly right, and the keyboard is refused the
 microphone. Its screens were photographed in a simulator. A free account's build stops
-opening when its profiles end, seven days after Apple made them: these on 2027-01-01 at
-09:52 UTC. **Installing it again does not add to that**, because every build since has
-been signed with the same two. New ones come from Apple (`-allowProvisioningUpdates`),
-and the user is asked before that is done.
-**What is on the phone since 2026-12-26, 21:42, is this branch's build, and the user
-tried it that evening**: by their account the orange dot came on and the words were
+opening when its profiles end, seven days after Apple made them: **the present two on
+2027-01-03 at 13:11 UTC**. Installing it again does not add to that, because a build is
+signed with the two that are on the Mac. New ones come from Apple
+(`-allowProvisioningUpdates`), before the old have ended if those are moved out of
+Xcode's folder first (done once, on 2026-12-27, section 69), and the user is asked each
+time. **On the phone since 2026-12-27, 21:11: Release from `b8947cb`**, with the smaller
+model's files beside it.
+**The build of 2026-12-26, 21:42, made from this branch and not a trial, the user
+tried that evening**: by their account the orange dot came on and the words were
 typed where they were, with some of them wrong; **with the window pushed off the
 edge of the screen the key still worked and the dot went out after the stop; and a
 sentence left without a stop was ended by itself, typed nowhere and kept in the app's
@@ -651,8 +654,10 @@ until the app is deleted; the user has not been told what to do with it.
   `KeyboardModel` and `KeyboardViewController`, which join those values to the
   microphone, the window and the text field, have no tests**: they are read, by the
   builder and then by the reviewer, and tried on a phone.
-- **A person can choose the smaller model in place of the built-in recogniser, and it has
-  only run in a simulator, with something standing in for it** (2026-12-27, steps 3 to 5
+- **A person can choose the smaller model in place of the built-in recogniser, and it
+  wrote its first sentence in the app on the user's phone on 2026-12-27** (section 69).
+  One sentence is all that is known of it there: some days of use come next, and the
+  download in the app is built only if the user wants to keep it. (Steps 3 to 5
   of its design; `ModelUse`, `SentencePlan`, `PhoneSettings`, `LoadMark` and
   `ModelRunner` in `SayingTypePhone`, `ModelFiles` in the engine's target,
   `ChosenModel.swift` and `Recogniser.swift` in the app). The row 辨識 opens the sheet
@@ -664,10 +669,10 @@ until the app is deleted; the user has not been told what to do with it.
   was found is written down beside the folder so that a gigabyte is read once. The date
   it goes by is the disk's own of the last change, not the one a file carries, which a
   tool that copies may set. They come by cable, with `Scripts/phone-model.sh`, whose
-  half that touches a phone **has never run and is asked of the user each time**; the
-  app makes the folder when the sheet is opened and marks the models folder as not for
-  backup. `Qwen3ASREngine.forThePhone` is the one way the app makes the engine, and it
-  fetches nothing.
+  half that touches a phone has run once, 30 s for 1011 MB, **and is asked of the user
+  each time**; the app makes the folder when the sheet is opened and marks the models
+  folder as not for backup. `Qwen3ASREngine.forThePhone` is the one way the app makes
+  the engine, and it fetches nothing.
   **A load that ended the app is not begun again by itself**: a file is there while a
   load is under way (`LoadMark`), and a launch that finds it goes back to the built-in
   recogniser and says so, or the app would end at every opening. Swiping the app away
@@ -726,7 +731,8 @@ until the app is deleted; the user has not been told what to do with it.
   used again**: the next window went up black, with nothing wrong in the log and the
   layer saying it was rendering, so `CardView.renew` makes a new one and `prepare` a
   controller for it. **After any change to how a window is brought down, photograph the
-  next one.** Mended in the repository, on no phone yet. `end` writes a line when it
+  next one.** On the phone since the evening of 2026-12-27, where nobody has yet said
+  that they saw a window go this way. `end` writes a line when it
   first asks (`asking the window to go after N s`, with one of the code's two reasons)
   and one when the picture is taken away. The count is from the last sentence and not
   from the window going up. That is the likely reason the window was still up eleven
@@ -853,12 +859,11 @@ until the app is deleted; the user has not been told what to do with it.
   version at every place where they differ would leave 75, nothing here can tell which
   that is, and 47 are wrong the same way in both. **A part that cannot be rehearsed has
   to say why when it fails**: the built-in rounds ran for the first time on the phone,
-  and as first written a recording with no answer was only counted. **It is being built
-  since that evening, at the user's word 「要」, on the Mac and in a simulator only**, and
-  the engine's part is done (section 65): a recogniser that can be chosen, 內建 staying the default and writing any sentence the
-  0.6B does not answer in time. Their phone is asked for again when there is something to
-  put on it. The first version comes by cable, for them to use for some days; the
-  download waits for their word after that. The downloads and the trial copies are in
+  and as first written a recording with no answer was only counted. **It was built that
+  evening, at the user's word 「要」, and is on their phone** (sections 65, 66, 68 and
+  69): a recogniser that can be chosen, 內建 staying the default and writing any sentence
+  the 0.6B does not answer in time. This first version came by cable, for them to use
+  for some days; the download waits for their word after that. The trial copies are in
   the other session's scratch folder and in no repository. Whisper answers nothing for
   `zh-TW`: it wants `zh`. Both
   engine targets compile for a phone as they stand; the keyboard must never link

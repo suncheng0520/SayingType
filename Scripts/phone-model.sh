@@ -46,9 +46,9 @@
 # follows with every name taken out; 7 what the phone lists is not the five files at
 # their sizes; 8 the model's folder is not on the phone.
 #
-# THE HALF THAT TOUCHES THE PHONE HAS NOT BEEN RUN. It was written on 2026-12-27 with no
-# phone to run it against, from `phone-dictionary.sh`, which has been. What is not known
-# from a run is said where it stands.
+# THE HALF THAT TOUCHES THE PHONE HAS RUN ONCE, on 2026-12-27: 30 s for all of it, five
+# files of five (docs/measurements.md section 69). What is not known from a run is said
+# where it stands.
 set -euo pipefail
 
 usage() { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; }
@@ -230,8 +230,9 @@ list() {
 
 # How many of the table's files the listing has at their sizes, and which it has not.
 #
-# NOT KNOWN FROM A RUN: the shape of what `device info files` writes. So nothing here
-# depends on it. A file counts as listed when its name stands anywhere in the listing as
+# This was written before anybody had seen what `device info files` writes, so nothing here
+# depends on its shape; in its one run it found the names and the sizes there. A file
+# counts as listed when its name stands anywhere in the listing as
 # the last part of a path, and as listed at its size when that size stands in the same
 # entry, as a number or as digits. It answers with two numbers, how many are listed at
 # their sizes and how many are listed at all; or "unreadable"; or "nested" when the

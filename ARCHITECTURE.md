@@ -1170,5 +1170,5 @@ for once, because a notification can be posted by any app; the keyboard goes on 
 that it is in front of somebody, and the app stops listening when it stops saying so;
 and the window says what it is.
 
-Nothing is built from any of it yet. A probe was built outside the repository and has
-run in a simulator only. The user chooses the shape.
+The window and the key were built on 2026-12-26, in this project's own code, once the user
+had chosen that shape (backlog P3).

@@ -16,6 +16,11 @@ on that phone, over the cable, and teaching the app a word was built. **That bui
 onto the phone the same morning, from `25bb44a`, and the user taught it a word there:
 「找到了，可以教，句子有改對」. Nothing else of it on a phone has been reported**; section 59.
 
+That evening the smaller model joined it: a build of `b8947cb`, the model's five files
+over the cable, and new signing, which lasts until 2027-01-03. The user chose the model
+and it wrote a sentence of theirs. **One sentence is all that is known of it there**;
+section 69.
+
 ## What it is
 
 One app, and a keyboard inside it.
@@ -31,10 +36,10 @@ One app, and a keyboard inside it.
 - **Who writes the sentences can be chosen**, in the sheet behind 辨識 on the main
   screen: the phone's own recogniser, which it is until a person chooses, or Qwen3-ASR's
   0.6B, a gigabyte that also runs on the phone. That one cannot be chosen while its
-  files are not on the phone, and nothing puts them there yet. Whatever it does not
-  write, or not in time, the phone's own recogniser writes from the same sound, and the
-  sentence's card says why. It has run in a simulator only, with something standing in
-  for the model (`docs/measurements.md` section 66).
+  files are not on the phone: they come over a cable (below), and nothing in the app
+  fetches them. Whatever it does not write, or not in time, the phone's own recogniser
+  writes from the same sound, and the sentence's card says why
+  (`docs/measurements.md` sections 66, 68 and 69).
 - **Standing by** is what lets the app answer the key while another app is on the
   screen. 鍵盤待命, a switch on the app's main screen, puts up a small
   picture-in-picture window that says SayingType and 待命中; while it is up the system
@@ -152,8 +157,9 @@ Open 辨識 in the app once before the copy: that makes the folder and marks it 
 backup. The files are held to the published sizes and SHA-256 here, and again by the app,
 which reads them before the model can be chosen. When the app says 檔案不對 or
 檔案不完整, press 刪掉模型 and copy again. **It has no way to remove anything on the
-phone, and is not to be given one. The half that touches a phone has never run**, and a
-copy is asked of the phone's owner each time. Section 68.
+phone, and is not to be given one.** The half that touches a phone has run once, on
+2026-12-27: 30 s, five files of five. A copy is asked of the phone's owner each time.
+Sections 68 and 69.
 
 ## How the key and the app talk
 
@@ -235,7 +241,10 @@ Done once, on 2026-12-25, for one phone, from the command line and with a free a
    Apple made them. **Installing it again does not add to that**: a build made without
    `-allowProvisioningUpdates` is signed with the profiles already on the Mac and ends
    when they do. New ones have to come from Apple, which is what that flag is for.
-   Whether it gives them before the old ones have ended has not been tried here.
+   They come before the old ones have ended if those are out of the way: on 2026-12-27,
+   with five days left, the two were moved out of
+   `~/Library/Developer/Xcode/UserData/Provisioning Profiles` and the build brought two
+   new ones. With the old ones left there it has not been tried. Section 69.
 
 **The build's output names the team and the identifier on nearly every line.** Keep it
 out of anything that is shared.
@@ -367,14 +376,10 @@ keyboard is given little memory, and holds no dictionary, no rules and no engine
 
 ## What it does not do
 
-- No Qwen3-ASR, and not as the Mac runs it for as long as a sentence is recognised with
-  the app off the screen: by Apple's documentation an app that is not in front is
-  refused the graphics processor, and on the processor it took 140 s for one sentence on
-  the Mac. The built-in recogniser is the one on the Mac that measured least accurate.
-  A smaller Qwen3-ASR, of 1 GB, loads in the Mac's engine as it stands, fits in what the
-  phone gives an app by the Mac's figures, and did better on the Mac than Whisper's
-  model below; whether the phone lets it run off the screen nobody has tried. Section
-  61.
+- No Qwen3-ASR of the size the Mac runs, which is 2.5 GB and has not been tried on a
+  phone. The smaller one is what a person may choose here, and **nothing in the app
+  downloads it**: that is built only if some days of use say it is worth keeping
+  (backlog P7). Sections 61, 62, 63, 65, 66, 68 and 69.
 - No Whisper either. It was tried once on a phone, in a build that is not in the
   repository, on three invented sentences in a generated voice: behind the window its
   626 MB model took 2.0 to 2.7 s a sentence on the Neural Engine and over 7 s on the
