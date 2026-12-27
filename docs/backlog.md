@@ -630,9 +630,13 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   seen, and it is probably no fault**: on 2026-12-27 the window was still up eleven
   minutes after it went up, switched on once and not touched by the user's account. The
   same pictures show that a sentence had been dictated that morning, and the count is
-  from the last sentence; when it was said is not known (section 60). The window ending
-  itself has still never been seen on a phone. `Standby.end` now logs when it first asks
-  the window to go, which is in no build on the phone yet.
+  from the last sentence; when it was said is not known (section 60). **That afternoon
+  there was a fault, and it is mended here and not on the phone**: the system does not
+  obey the app's call to end the window while another app is on the screen, so a window
+  asked to go at 300 s went at 729 s, when the app was opened. Now one that has stayed
+  has its picture taken away, which brought it down in under a second on a simulated
+  iPad (section 64). Still to be seen on the phone: that window ending itself behind
+  another app, and the next one showing its words.
 - [ ] **P14. What was chosen for the user, each theirs to change.** The key says 麥克風
   beside the symbol and nothing of state. One press begins and one ends. Standing by
   ends after five minutes with no sentence. A recording the key began has the app's
@@ -784,9 +788,9 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   outside the repository, and nothing is built.** Not known, and the design has to live
   with it: a refusal was never seen, nothing longer than 20 s was run on the phone, and
   Apple's page still refuses the graphics processor to an app in the background. The
-  same trial saw the window asked to go at 300 s and reported gone at 729 s; what that
-  was is open in section 62. A Qwen3-ASR made for the Neural Engine exists in other
-  people's conversions; it would be an engine written anew.
+  same trial saw the window asked to go at 300 s and reported gone at 729 s, which was a
+  fault and is mended (section 64, P13). A Qwen3-ASR made for the Neural Engine exists
+  in other people's conversions; it would be an engine written anew.
 
   **The design's step 0 was measured the same afternoon, section 63**, on the user's
   word for a measurement build with their 25 recordings inside it, one install and one

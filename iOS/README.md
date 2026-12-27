@@ -34,8 +34,9 @@ One app, and a keyboard inside it.
   keeps the app running. **The microphone is opened only between a press of the key
   and the next**, and the window says 聆聽中 while it is. The window goes when the
   switch is turned off, when it is closed, or by itself five minutes after the last
-  sentence, or after it went up if there was none; that last has not been seen to happen
-  on a phone (`docs/measurements.md` section 60). It can be pushed off the edge of the
+  sentence, or after it went up if there was none; that last did not work behind
+  another app until 2026-12-27, and has not been seen on a phone since
+  (`docs/measurements.md` sections 62 and 64). It can be pushed off the edge of the
   screen, and by the user's account the key still works with it there.
 
 Nothing is sent anywhere by this app. The recogniser is used only when it can work on the

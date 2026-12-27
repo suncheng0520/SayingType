@@ -340,4 +340,33 @@ public enum StandingBy {
     public static func endsItself(idle: TimeInterval, sentenceInHand: Bool) -> Bool {
         !sentenceInHand && idle >= longestIdle
     }
+
+    /// How the window is asked to go.
+    public enum Asking: Equatable, Sendable {
+        /// By the system's own call, which is obeyed while the app is in front.
+        case stop
+        /// By taking away what the window shows, which brings it down wherever the app is.
+        case withdrawPicture
+    }
+
+    /// The system's call to end the window is not obeyed while the app is behind another
+    /// app: nothing happens and nothing is said until the app is in front again, when the
+    /// window goes within a second. On the phone it was asked at 300 s and gone at 729 s
+    /// (`docs/measurements.md` section 62). Behind another app is the one place where a
+    /// window that ends itself matters, since with the app in front nobody needs it to.
+    ///
+    /// So the window is asked the ordinary way first, wherever the app is. One that has
+    /// stayed, with the app not in front, has its picture taken away instead: Apple's
+    /// page for the picture's source says a window whose source is not ready "ends
+    /// immediately", and on a simulated iPad one with no source at all came down in under
+    /// a second (section 64). Nobody has seen that on a phone yet.
+    ///
+    /// **In front nothing is different**: the ordinary way, however often it is asked.
+    ///
+    /// - Parameters:
+    ///   - inFront: the app is the one on the screen and in use.
+    ///   - askedBefore: how many times this window has been asked to go and has stayed.
+    public static func asking(inFront: Bool, askedBefore: Int) -> Asking {
+        inFront || askedBefore < 1 ? .stop : .withdrawPicture
+    }
 }

@@ -6747,8 +6747,8 @@ say**, and there are two readings:
 - B. The window went at 14:37, the app was suspended before it was told, and it heard at
   its return.
 
-**Neither is shown, and until one is this is not called a fault.** The reviewing
-session has asked the user what they saw. If it is A, the main screen's sentence that
+**Neither is shown, and until one is this is not called a fault.** (It is A: section 64,
+the same evening.) The reviewing session has asked the user what they saw. If it is A, the main screen's sentence that
 the window ends itself after five minutes is untrue in the one place it matters, behind
 another app.
 
@@ -7124,3 +7124,109 @@ product and its derived data were deleted. Nothing of the 0.6B's design is begun
   ones are invented sentences in a generated voice.
 - Why the app's hints change nothing: whether the recogniser ignores them on the
   device, or these sentences hold none of the terms.
+
+## 64. The window that stayed when asked to go from behind another app: shown, and a mend
+
+2026-12-27, afternoon. Section 62 left two readings of the phone's window, asked to go
+at 300 s and reported gone at 729 s, a second after the app was in front again: A, that
+a stop asked for from behind another app is not carried out, and B, that the window
+went and the app heard late. Neither was shown, and it was not called a fault.
+
+**It is A, shown in a simulator, and there is a mend, which is on no phone yet.** A
+simulated iPad on iOS 27.3, the app's own code with the count
+shortened by a launch argument, the microphone revoked and never asked for. A simulated
+iPhone has no such windows, so it is an iPad or nothing.
+
+### A, shown
+
+Before the mend, the count at 15 s:
+
+| the app | what the window did |
+|---|---|
+| in front | asked at 15 s, gone 0.54 s later, the delegate told |
+| behind Settings | asked every second for 47 s; the controller said the window was active each time; no callback; photographed still up a minute later |
+| in front again | gone 0.8 s after the app was active |
+
+That is the phone's 300 s and 729 s in small.
+
+### What brings a window down from behind
+
+Two ways were reported by other developers (section 62) and both were tried from behind:
+
+- **The controller's `contentSource` set to nil**: the window went in 0.84 s and the
+  delegate was told that it had stopped.
+- The controller let go: the window left the screen, and nothing was told to anybody.
+
+Apple's pages, read on 2026-12-27. `stopPictureInPicture()`: "Stops Picture in Picture,
+if active.", and "Regardless of how Picture in Picture stops, the controller calls the
+delegate's pictureInPictureControllerWillStopPictureInPicture(_:) method." Nothing about
+an app that is not in front. `contentSource`: "You can change a content source while a
+Picture in Picture session is active, but only if the new content source is ready for
+display. If it isn't ready, the session ends immediately." Nothing about nil, and nothing
+on any of six pages about using a layer a second time.
+
+- `developer.apple.com/documentation/avkit/avpictureinpicturecontroller/stoppictureinpicture()`
+- `developer.apple.com/documentation/avkit/avpictureinpicturecontroller/contentsource-swift.property`
+
+### The mend
+
+`StandingBy.asking(inFront:askedBefore:)`, in the package with its tests: the window is
+asked the ordinary way first, wherever the app is; one that has stayed, with the app not
+in front, has its picture taken away. **In front nothing is different**, however often
+it is asked. `Standby.end` follows it, and once the picture is gone believes the
+controller's own word as well as the delegate's.
+
+**The first form of it was wrong, and only a photograph showed it.** The picture was
+given back to the same layer as soon as the window had gone. A window was possible
+again within 4 ms, went up at the next tap, and was black: no name, no word. The log
+had nothing wrong in it, and the layer said it was rendering. Six ways of giving the
+picture back were tried, the middle of the window measured in each photograph, where
+the card with its words measures 51.8 and black is 0:
+
+| how the picture was given back | the next window |
+|---|---|
+| the same layer, at once | black |
+| the same layer, flushed first | black |
+| the same layer, flushed afterwards with its image removed | black |
+| the same layer, a new controller | black |
+| the same layer, only once the app was in front | black |
+| **a new layer and a new controller** | **the card, 51.8** |
+| (no mend: brought down in front the ordinary way, put up again) | the card, 51.8 |
+
+So a layer whose window was brought down that way is not used again. `CardView` now
+holds the layer in a view of its own and replaces it (`renew`); the app's screen holds
+`CardView` and does not see the change.
+
+### The mend, one run of the app, four windows
+
+| | up | asked | how | gone | the window |
+|---|---|---|---|---|---|
+| 1 | 16:25:13.86 | 16:25:28.86 behind, again 16:25:29.86 | picture taken away | 16:25:30.70 | the card |
+| 2 | 16:25:43.10 | 16:25:58.10 in front | the ordinary way | 16:25:58.63 | the card, on a new layer |
+| 3 | 16:26:11.49 | 16:26:26.49 behind, again 16:26:27.49 | picture taken away | 16:26:28.34 | the card, on window 2's layer |
+| 4 | 16:26:37.77 | | | | the card, on a new layer |
+
+Behind, the window is gone 1.85 s after the count runs out: a second for the ordinary
+asking to be seen to fail, and 0.84 s. In front it is 0.53 s, as before the mend. The
+app was never reopened. Photographed at every step: the window gone from over Settings,
+the app's own card saying 沒有待命 on its new layer, and each next window with its
+words. No crash report.
+
+On the Mac: the three new tests and the rest of the package's, 811 in all, pass; the
+linter is quiet; a release build for a phone, unsigned, compiles the code and has none
+of the rehearsal's names in it.
+
+### What is not known
+
+- **A phone.** All of this is a simulated iPad. That a stop from behind is ignored on
+  the phone is section 62's reading A and fits what was seen there; that taking the
+  picture away brings the window down on the phone is other developers' report and
+  nothing seen here.
+- Whether a phone's second window would have been black. The new layer makes it not
+  matter.
+- An app that is neither in front nor behind: the app switcher, the notification list
+  pulled down. The rule treats it as not in front.
+- A press of the key in the second between the asking and the going. As before the
+  mend, in front or behind.
+- Why the stop is ignored, and whether it will go on being. The mend does not depend on
+  it: where the ordinary way works, the window is gone before the second asking.

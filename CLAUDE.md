@@ -558,16 +558,19 @@ until the app is deleted; the user has not been told what to do with it.
   system leaves the app running, and the keyboard's key can ask it to listen without
   anybody leaving the field they type in. **The window goes up only at that tap**, never
   by itself, and comes down at the switch, at its own close button, when the system
-  takes it, or after five minutes with no sentence. **That last does
-  not happen behind another app, as far as can be told** (2026-12-27, section 62). In
-  the trial of the 0.6B the code asked the window to go at 300 s, and heard that it had
-  gone at 729 s, one second after the app was on the screen again. Other developers
-  report of their own phones that `stopPictureInPicture()` does nothing unless the app
-  is in front. What was on the glass in between nobody has said, so a simulated iPad is
-  to show it before it is called a fault, and no mend is written. `end` writes a line
-  when it first asks (`asking the window to go after N s`, with one of the code's two
-  reasons), so that the log can tell asked and not obeyed from never asked; the build
-  on the phone since 14:48 that day has it. The count is from the last sentence and not
+  takes it, or after five minutes with no sentence. **The system does not obey
+  `stopPictureInPicture()` while another app is on the screen**, and says nothing
+  (2026-12-27, sections 62 and 64): on the phone a window asked to go at 300 s went at
+  729 s, a second after the app was opened, and a simulated iPad did the same. So one
+  that has been asked and has stayed, with the app not in front, has its picture taken
+  away (`StandingBy.asking`, `contentSource = nil`), which brought it down there in under
+  a second. In front nothing is different. **A layer whose window went that way is not
+  used again**: the next window went up black, with nothing wrong in the log and the
+  layer saying it was rendering, so `CardView.renew` makes a new one and `prepare` a
+  controller for it. **After any change to how a window is brought down, photograph the
+  next one.** Mended in the repository, on no phone yet. `end` writes a line when it
+  first asks (`asking the window to go after N s`, with one of the code's two reasons)
+  and one when the picture is taken away. The count is from the last sentence and not
   from the window going up. That is the likely reason the window was still up eleven
   minutes on in the trial of section 60, which the reviewing session first told the user
   was a fault: its pictures show 清除, which stands only when a sentence has been

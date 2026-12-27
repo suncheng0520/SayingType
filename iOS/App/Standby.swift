@@ -51,6 +51,10 @@ final class Standby: NSObject {
     @ObservationIgnored private var lastSentence = Date()
     @ObservationIgnored private var sentenceInHand = false
     @ObservationIgnored private var endingBecause: String?
+    /// How many times this window has been asked to go and has stayed.
+    @ObservationIgnored private var askedToGo = 0
+    /// The window's picture was taken away, to bring it down from behind another app.
+    @ObservationIgnored private var pictureWithdrawn = false
     @ObservationIgnored private var phase = PhoneDictation.Phase.idle
     /// Whether the card says what the app is doing: from the tap that asks for the window
     /// until the window has gone.
@@ -95,6 +99,7 @@ final class Standby: NSObject {
         guard let controller, !isUp else { return }
         problem = nil
         endingBecause = nil
+        askedToGo = 0
         guard controller.isPictureInPicturePossible else {
             problem = "現在叫不出小視窗。等一下再試，或把 SayingType 關掉重開。"
             Self.log.error("asked to stand by, and the system says no window is possible")
@@ -117,6 +122,23 @@ final class Standby: NSObject {
                 "asking the window to go after \(stood) s: \(why, privacy: .public)")
         }
         endingBecause = why
+        // Once its picture is gone the controller's own word is believed: the system told
+        // the delegate when this was tried, and nothing promises that it always will.
+        if pictureWithdrawn, controller?.isPictureInPictureActive == false {
+            cameDown()
+            return
+        }
+        let inFront = UIApplication.shared.applicationState == .active
+        if !pictureWithdrawn,
+            StandingBy.asking(inFront: inFront, askedBefore: askedToGo) == .withdrawPicture
+        {
+            // The system does not obey the call below from behind another app, and says
+            // nothing. A window with nothing to show it does take down.
+            pictureWithdrawn = true
+            Self.log.notice("the window stayed when asked from behind: taking its picture away")
+            controller?.contentSource = nil
+        }
+        askedToGo += 1
         controller?.stopPictureInPicture()
     }
 
@@ -171,6 +193,19 @@ final class Standby: NSObject {
         Self.log.notice(
             "no longer standing by: the window went after \(stood) s, \(why, privacy: .public)")
         endingBecause = nil
+        askedToGo = 0
+        if pictureWithdrawn {
+            // A window was possible again as soon as the same layer was given back, and
+            // went up, and was black: whatever was drawn on that layer afterwards was not
+            // shown, flushed or not, with a new controller or the old one. So the layer is
+            // not used again. A new one, and a controller for it, at once, so that the
+            // next tap finds a window possible.
+            pictureWithdrawn = false
+            controller?.delegate = nil
+            controller = nil
+            sourceView.renew()
+            prepare()
+        }
         saysWhatItDoes = false
         draw()
         onChange()
@@ -267,16 +302,41 @@ extension Standby: AVPictureInPictureSampleBufferPlaybackDelegate {
     }
 }
 
-/// A view whose layer takes frames, and the one kind of frame this app gives it: a dark
+/// The view the window grows out of, and the one kind of frame this app gives it: a dark
 /// card with the app's name and a word for what it is doing.
+///
+/// The layer that takes the frames is in a view of its own inside this one, because a
+/// layer whose window was brought down by taking its picture away shows nothing in the
+/// next window, and has to be replaced (`renew`). The app's screen holds this view and
+/// never sees the change.
 final class CardView: UIView {
 
     static let size = CGSize(width: 480, height: 180)
 
-    override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
+    private var film = FilmView()
 
-    /// The layer, as what it is. Never nil: its class is set above.
-    var displayLayer: AVSampleBufferDisplayLayer? { layer as? AVSampleBufferDisplayLayer }
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        hold(film)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    /// The layer the picture is drawn on. Never nil: `FilmView` sets its class.
+    var displayLayer: AVSampleBufferDisplayLayer? { film.layer as? AVSampleBufferDisplayLayer }
+
+    /// A layer that has never been in a window, in place of the one there was.
+    func renew() {
+        film.removeFromSuperview()
+        film = FilmView()
+        hold(film)
+    }
+
+    private func hold(_ film: FilmView) {
+        film.frame = bounds
+        film.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(film)
+    }
 
     static func frame(_ title: String, _ words: String) -> CMSampleBuffer? {
         let width = Int(size.width)
@@ -347,6 +407,11 @@ final class CardView: UIView {
         }
         return sample
     }
+}
+
+/// A view whose layer takes frames.
+private final class FilmView: UIView {
+    override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
 }
 
 /// The card, on the app's own screen.

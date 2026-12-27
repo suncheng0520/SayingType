@@ -288,4 +288,25 @@ struct StandingByTests {
     func notDuringASentence() {
         #expect(!StandingBy.endsItself(idle: 4000, sentenceInHand: true))
     }
+
+    @Test("in front the window is asked the ordinary way, however often it has been asked")
+    func inFrontNothingChanges() {
+        for asked in [0, 1, 2, 60, 4000] {
+            #expect(StandingBy.asking(inFront: true, askedBefore: asked) == .stop)
+        }
+    }
+
+    @Test("behind another app it is asked the ordinary way once, then its picture is taken away")
+    func behindAnotherApp() {
+        #expect(StandingBy.asking(inFront: false, askedBefore: 0) == .stop)
+        for asked in [1, 2, 60, 4000] {
+            #expect(StandingBy.asking(inFront: false, askedBefore: asked) == .withdrawPicture)
+        }
+    }
+
+    @Test("a window asked in front that stays is not given the other way until the app is behind")
+    func askedInFrontThenLeft() {
+        #expect(StandingBy.asking(inFront: true, askedBefore: 3) == .stop)
+        #expect(StandingBy.asking(inFront: false, askedBefore: 3) == .withdrawPicture)
+    }
 }
