@@ -719,8 +719,11 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   taking a word back or of the counts. Before it went on, the files were copied once
   more, so that the Mac's taught words and the phone's are two files (section 59): that
   layout was shown on the Mac, on the user's own files, to give the same dictionary. **A
-  copy to this container is never made with removal**, which empties all of it. **The
-  third, the import, is not begun.** Not in any of it: rules written on the phone,
+  copy to this container is never made with removal**, which empties all of it.
+  `Scripts/phone-dictionary.sh` stages that layout and, asked, copies it and reads it
+  back; it has no way to remove, and its copy has been run on invented files against a
+  stand-in for the phone, never against a phone. **The third, the import, is not
+  begun.** Not in any of it: rules written on the phone,
   changing how a term itself is written, lessons going back to the Mac. The dictionary
   stays in the phone's backups, by the user's word. **A dictionary there reaches
   recognition as well as correction**: the app hands the dictionary's terms to the

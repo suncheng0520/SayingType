@@ -79,6 +79,25 @@ Three ways for a file to get there were chosen by the user on 2026-12-27, in thi
    and the same for `rules`. The identifier is the one the build was signed under, which
    is not the placeholder. **These are a person's own words: copy them and print nothing
    of them**, counts and exit codes only.
+
+   `Scripts/phone-dictionary.sh` does it in the layout described below, and is the way
+   to do it again:
+
+   ```bash
+   ./Scripts/phone-dictionary.sh              # stage and check; the phone is not touched
+   ./Scripts/phone-dictionary.sh --to-phone   # then copy, read every file back, compare
+   ```
+
+   It stages what the loaders read and nothing else, checks that the Mac's taught words
+   would be read last of the Mac's files, copies each folder onto the folder of its name
+   on the one paired iPhone that is on a cable, and reads back the files it sent, those
+   only, so that the phone's own lessons never come to the Mac. The identifier comes
+   from `Config/Local.xcconfig`. It prints counts, yes or no, and exit codes; when
+   `devicectl` fails, what that said is shown with the identifier, the phone's names and
+   the files' names taken out. **It has no way to remove anything on the phone, and is
+   not to be given one**, for the reason further down. **Its copy has been run against a
+   stand-in for `devicectl` on invented files, and never against a phone**; the copies
+   that are on the phone were made by hand (section 59).
 2. **Taught in the app**: 教它一個詞 beside 複製 on the newest sentence, and from a long press
    on an earlier one. The wrong word is selected in the sentence, the right one typed,
    and the form says what the sentence would become before anything is kept. While a
