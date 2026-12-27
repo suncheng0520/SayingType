@@ -581,8 +581,8 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   screens were photographed in a simulator. 2026-12-25.
 - [ ] **P2. On a phone.** The user chose a bundle identifier and gave their word for the
   certificate and the phone on 2026-12-25, and the build was signed with their free
-  account from the command line and installed that day. It expires on 2027-01-01. They
-  tried it the same day, by their account: `zh-TW` is recognised on the device, roughly
+  account from the command line and installed that day. It expires on 2027-01-01, and
+  so does every build since, all signed with the same two profiles. They tried it the same day, by their account: `zh-TW` is recognised on the device, roughly
   right, for one sentence; a recording from the keyboard is refused when the audio
   engine starts, with the audio session's unspecified error, fourteen times of fourteen.
   The app and the keyboard do share the folder under a free account: a sentence left by

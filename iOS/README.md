@@ -207,8 +207,11 @@ Done once, on 2026-12-25, for one phone, from the command line and with a free a
    keychain may ask for the Mac's password the first time something is signed.
 4. On the phone, the first time: 設定 → 一般 → VPN 與裝置管理, and trust the developer.
    Until then the app is there and will not open.
-5. A free account's build stops opening after seven days and has to be built and
-   installed again.
+5. A free account's build stops opening when its two profiles end, seven days after
+   Apple made them. **Installing it again does not add to that**: a build made without
+   `-allowProvisioningUpdates` is signed with the profiles already on the Mac and ends
+   when they do. New ones have to come from Apple, which is what that flag is for.
+   Whether it gives them before the old ones have ended has not been tried here.
 
 **The build's output names the team and the identifier on nearly every line.** Keep it
 out of anything that is shared.

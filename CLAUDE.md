@@ -514,7 +514,10 @@ this package. **It is on a phone, and the user has tried it** (2026-12-25 and 26
 with their free account from the command line and installed, and by their account
 `zh-TW` is recognised on the device, roughly right, and the keyboard is refused the
 microphone. Its screens were photographed in a simulator. A free account's build stops
-opening after seven days, this one on 2027-01-01, and is built and installed again.
+opening when its profiles end, seven days after Apple made them: these on 2027-01-01 at
+09:52 UTC. **Installing it again does not add to that**, because every build since has
+been signed with the same two. New ones come from Apple (`-allowProvisioningUpdates`),
+and the user is asked before that is done.
 **What is on the phone since 2026-12-26, 21:42, is this branch's build, and the user
 tried it that evening**: by their account the orange dot came on and the words were
 typed where they were, with some of them wrong; **with the window pushed off the
