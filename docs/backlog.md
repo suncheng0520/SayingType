@@ -829,16 +829,18 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   its sheet, 句尾加句號, the licences, and `ModelRunner`, which carries out what step 3
   decides. Something stands in for the model there, because MLX does not run in a
   simulator, so the sixteen lines that ask the real one have been compiled and never
-  run. Next, before a model is put on any phone:
-  - The app checks the five files, their sizes and their contents, before the model can
-    be chosen or loaded. Today it asks whether they exist, and a copy that broke off
-    would be handed to MLX.
-  - **A load that ends the app is not begun again by itself.** The model is loaded when
-    the app comes to the screen, so one that crashed there would crash every time it is
-    opened, and nobody could reach the sheet to choose the built-in one.
-  - A way to delete the model's files in the app. The Mac has no safe way to take one
-    file off a phone, and deleting the app would take the dictionary with it.
-  - The models folder marked as not for backup, by the app, before anything is in it.
+  run.
+
+  **What had to be there before a model is put on any phone is done too, section 68**: the
+  five files held to their sizes and SHA-256 before the model can be chosen, a load that
+  ended the app not begun again by itself, 刪掉模型, and the models folder marked as not
+  for backup. `Scripts/phone-model.sh` carries the files over the cable and has only been
+  run without a phone. Next is their phone, for some days of use, each part asked of the
+  user: the install, the gigabyte copied, and new signing profiles from Apple, because
+  the present ones end on 2027-01-01. The download in the app is built only if it is
+  worth keeping after that. To look at in those days: what reading the files and a load
+  take, `memory left to the app at launch` in the log, and whether a mark opens under a
+  finger.
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.
 - [x] **P9. An icon.** The iOS set of the user's logo pack of 2026-12-27, as it came, in

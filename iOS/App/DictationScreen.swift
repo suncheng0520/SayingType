@@ -14,7 +14,8 @@ struct DictationScreen: View {
     let model: DictationModel
     @State private var showsKeyboardSteps = Demo.screen == "keyboard" || Demo.screen == "typing"
     @State private var showsTaughtWords = Demo.screen == "taught" || Demo.screen == "forgot"
-    @State private var showsRecogniser = Demo.screen == "recogniser" || Demo.screen == "notices"
+    @State private var showsRecogniser = ["recogniser", "notices", "delete"]
+        .contains(Demo.screen ?? "")
     /// The sentence a word is being taught from.
     @State private var teaching: DictationModel.Sentence?
     @State private var hasShownDemo = false
@@ -95,12 +96,9 @@ struct DictationScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("點下面的按鈕開始說話，說完再點一下。")
                 .font(.title3)
-            Text(
-                "文字會出現在這裡，可以複製。要在別的 app 裡直接說，打開上面的「鍵盤待命」，"
-                    + "再用 SayingType 鍵盤的麥克風鍵。聲音和文字都留在這支手機上。"
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
+            Text("聲音和文字都留在這支手機上。")
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
         .padding(.vertical, 24)
     }
@@ -162,9 +160,9 @@ private struct NewestSentence: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
-            if let why = sentence.why {
+            if let reason = sentence.builtInBecause {
                 // The model was chosen and the built-in recogniser wrote this one.
-                Text(RecogniserWords.writtenByBuiltIn(why))
+                Text(RecogniserWords.writtenByBuiltIn(reason))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -188,25 +186,40 @@ private struct NewestSentence: View {
     }
 }
 
-/// The switch that puts the small window up, with a line that says what it does.
+/// The switch that puts the small window up, and behind its mark what that does.
 ///
 /// A switch and not something that happens by itself: the window is the system's and
 /// stays on the screen in every app, and Apple's rule for it is that it goes up at a
 /// person's tap and never otherwise.
+///
+/// The small picture of the window is always there, whether or not the explanation is
+/// open: the window grows out of it.
 private struct StandingByControl: View {
     let model: DictationModel
+    @State private var open = Note.asked.intersection([.standby])
+    @Environment(\.scenePhase) private var scenePhase
+
+    private static let name = "鍵盤待命"
 
     var body: some View {
         let standby = model.standby
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle(
-                "鍵盤待命",
-                isOn: Binding(
-                    get: { standby.isUp },
-                    set: { $0 ? model.standBy() : model.endStandingBy() })
-            )
-            .font(.headline)
-            .disabled(!standby.isSupported)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 0) {
+                Text(Self.name)
+                    .font(.headline)
+                    .accessibilityHidden(true)
+                // Beside the switch and not in it: pressing it switches nothing.
+                NoteMark(note: .standby, name: Self.name, open: $open)
+                Spacer(minLength: 8)
+                Toggle(
+                    Self.name,
+                    isOn: Binding(
+                        get: { standby.isUp },
+                        set: { $0 ? model.standBy() : model.endStandingBy() })
+                )
+                .labelsHidden()
+                .disabled(!standby.isSupported)
+            }
             HStack(alignment: .top, spacing: 12) {
                 if standby.isSupported {
                     // The window as it will look, and what it grows out of.
@@ -215,12 +228,12 @@ private struct StandingByControl: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .accessibilityHidden(true)
                 }
-                Text(
-                    "打開後，畫面上會留一個小視窗，SayingType 鍵盤的麥克風鍵就能在別的 app 裡直接用。"
-                        + "麥克風只在你說話的時候打開。\(Self.minutes) 分鐘沒有說話，小視窗會自己收起來。"
-                )
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                if open.contains(.standby) {
+                    Text(Self.words)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             if let problem = standby.problem {
                 Text(problem)
@@ -228,11 +241,20 @@ private struct StandingByControl: View {
                     .foregroundStyle(.red)
             }
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.top, 4)
+        .padding(.bottom, 12)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 14))
+        // Closed again whenever the app has been away, as a sheet is when it opens.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { open.removeAll() }
+        }
     }
 
     private static let minutes = Int(StandingBy.longestIdle / 60)
+    private static let words =
+        "打開後，在別的 app 裡也能用鍵盤的麥克風鍵。畫面上會留一個小視窗，"
+        + "\(minutes) 分鐘沒說話就收起來。麥克風只在你說話時打開。"
 }
 
 /// The button, with the level and the clock above it while it listens.
@@ -396,9 +418,8 @@ private struct TestFacts: View {
             case .unavailable: "手機內建，不能用"
             }
         guard model.recogniser == .model else { return builtIn }
-        let standing = ModelStanding(
-            chosen: .model, isOnThePhone: model.modelIsOnThePhone, use: model.modelUse)
-        let state = RecogniserWords.short(standing).map { "（\($0)）" } ?? ""
+        let standing = ModelStanding(chosen: .model, files: model.modelFiles, use: model.modelUse)
+        let state = RecogniserWords.state(standing, isChosen: true).map { "（\($0)）" } ?? ""
         return "\(PhoneModel.shownName)\(state)；\(builtIn)"
     }
 

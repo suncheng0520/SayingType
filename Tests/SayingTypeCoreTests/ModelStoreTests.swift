@@ -51,6 +51,34 @@ struct ModelStoreTests {
         #expect(found == store.folder(repository: repository, variant: "small"))
     }
 
+    @Test("the models folder is marked as not for backup, and says so when asked afresh")
+    func markedNotForBackup() throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ModelStore(root: root)
+        #expect(!store.isMarkedNotForBackup)
+        #expect(store.markNotForBackup() == true)
+        // Another store on the same folder, which was told nothing: the disk says it.
+        #expect(ModelStore(root: root).isMarkedNotForBackup)
+        // Said again, it is still marked; and a model put in afterwards changes nothing.
+        try install("small", parts: parts, in: store)
+        #expect(ModelStore(root: root).isMarkedNotForBackup)
+        #expect(store.markNotForBackup() == true)
+    }
+
+    @Test("with no models folder there is nothing to mark, and none is made to be marked")
+    func nothingToMark() throws {
+        let root = try temporaryRoot().appendingPathComponent("models", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        let store = ModelStore(root: root)
+        #expect(store.markNotForBackup() == nil)
+        #expect(!store.isMarkedNotForBackup)
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+        // A file of that name is no folder either.
+        try Data("x".utf8).write(to: root)
+        #expect(store.markNotForBackup() == nil)
+    }
+
     @Test("nothing on disk means not installed")
     func missingModelIsNotFound() throws {
         let root = try temporaryRoot()

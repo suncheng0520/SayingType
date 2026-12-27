@@ -412,12 +412,75 @@ public actor Qwen3ASREngine: TranscriptionEngine {
                 .init(
                     name: "model.safetensors", bytes: 2_463_307_541,
                     sha256: "bf304b009cc7eca79283056f787b44c952d24ac22cec787b39732bba3c23c13c"),
-            ])
+            ]),
+        // The smaller model, which is the one a phone can hold. It is in no list and is
+        // nobody's default: on a Mac it is used only by whoever names it, and the phone
+        // app is made never to fetch. It is here so that its files can be held to these
+        // sizes and fingerprints wherever they came from: one cut short is never loaded.
+        // `docs/measurements.md` section 61; `Scripts/phone-model.sh` has the same rows.
+        phoneModel: Published(
+            source: hubFolder(
+                model: phoneModel, revision: "89e96d92ba34aca20b3e29fb10cc284097d1219f"),
+            files: [
+                .init(
+                    name: "config.json", bytes: 7187,
+                    sha256: "5d104a945fed08728ab010f12bf3ce5ab4d0794bba276d81bff5bd83ae9d2be0"),
+                .init(
+                    name: "tokenizer_config.json", bytes: 12487,
+                    sha256: "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c"),
+                .init(
+                    name: "vocab.json", bytes: 2_776_833,
+                    sha256: "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"),
+                .init(
+                    name: "merges.txt", bytes: 1_671_853,
+                    sha256: "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"),
+                .init(
+                    name: "model.safetensors", bytes: 1_006_229_426,
+                    sha256: "b5bfe4abc1b4c6e58b633096682ec2b6297298add1527119936107d211adf0e8"),
+            ]),
     ]
 
     private static func hubFolder(model: String, revision: String) -> URL {
         // A constant with no user input in it, so it always parses.
         // swift-format-ignore: NeverForceUnwrap
         URL(string: "https://huggingface.co/\(repository)/\(model)/resolve/\(revision)/")!
+    }
+}
+
+// MARK: - On a phone
+
+extension Qwen3ASREngine {
+
+    /// The model a phone can hold: Qwen3-ASR's smaller one at 8 bits, a gigabyte on disk
+    /// and in memory, and the one that was measured there (`docs/measurements.md`
+    /// sections 62 and 63).
+    public static let phoneModel = "Qwen3-ASR-0.6B-8bit"
+
+    /// The longest stretch decoded in one go on a phone, in seconds. A minute in one
+    /// piece took 566 MB more than two halves and was no quicker (section 63).
+    public static let phoneLongestPiece = 30.0
+
+    /// The engine as the phone app makes it, and the only way it does: the smaller
+    /// model, pieces of thirty seconds, and **nothing fetched**. What is in the models
+    /// folder is loaded if it is whole by size, or `prepare` throws; a file that is
+    /// missing or short is not asked of the network and is not handed to MLX.
+    public static func forThePhone(modelStore: ModelStore = ModelStore()) -> Qwen3ASREngine {
+        Qwen3ASREngine(
+            model: phoneModel, modelStore: modelStore, longestPiece: phoneLongestPiece,
+            mayDownload: false)
+    }
+
+    /// The files of a model in the models folder, to be held to what this engine knows
+    /// of them, or nil for a model it has no sizes and fingerprints for.
+    ///
+    /// Asking this reads nothing and starts nothing: no MLX, no network.
+    public static func files(of model: String, in modelStore: ModelStore = ModelStore())
+        -> ModelFiles?
+    {
+        let name = variant(named: model)
+        guard let published = published[name] else { return nil }
+        return ModelFiles(
+            folder: modelStore.folder(repository: repository, variant: name),
+            files: published.files)
     }
 }

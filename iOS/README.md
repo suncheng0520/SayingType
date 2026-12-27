@@ -138,6 +138,23 @@ stays on the phone: nothing here deletes one file there. Section 59.
 **The folders are in the phone's backups**, iCloud's if that is on, by the user's word
 on 2026-12-27; nothing marks them to be left out.
 
+## The smaller model, over the cable
+
+Whoever chooses Qwen3-ASR 0.6B under 辨識 needs its five files on the phone, a gigabyte
+beside the app, and this version of the app does not fetch them:
+
+```bash
+./Scripts/phone-model.sh              # find them on this Mac and check them; the phone is not touched
+./Scripts/phone-model.sh --to-phone   # then copy them, and list what arrived
+```
+
+Open 辨識 in the app once before the copy: that makes the folder and marks it as not for
+backup. The files are held to the published sizes and SHA-256 here, and again by the app,
+which reads them before the model can be chosen. When the app says 檔案不對 or
+檔案不完整, press 刪掉模型 and copy again. **It has no way to remove anything on the
+phone, and is not to be given one. The half that touches a phone has never run**, and a
+copy is asked of the phone's owner each time. Section 68.
+
 ## How the key and the app talk
 
 Through the folder the two share, and nothing else. The keyboard writes a request with
@@ -265,11 +282,16 @@ xcrun simctl launch booted dev.sayingtype.SayingType \
 #  -SayingTypeDemoScreen kept         that lesson kept, which writes a file
 #  -SayingTypeDemoScreen taught       the list of what was taught
 #  -SayingTypeDemoScreen forgot       that lesson taken back, and the list
-#  -SayingTypeDemoScreen recogniser   the sheet behind 辨識; notices, the licences in it
-#  -recogniser qwen3-asr-0.6b         the 0.6B chosen, which needs the next one
+#  -SayingTypeDemoScreen recogniser   the sheet behind 辨識; notices, the licences in it;
+#                                     delete, the question 刪掉模型 asks
+#      -SayingTypeDemoPress choose    the model chosen, or delete, deleted: saved and done
+#  -SayingTypeDemoNote model          an explanation open: model, fullStop, standby
+#  -recogniser qwen3-asr-0.6b         the 0.6B chosen; its files have to be in the
+#                                     simulator's own models folder, the real ones
 #  -SayingTypeDemoModel answers       something stands in for the model: answers, silent,
-#                                     refuses, hangs, slow, loading, broken, missing
+#                                     refuses, hangs, slow, loading, broken
 #      -SayingTypeDemoMemory 2000     megabytes the phone is said to have left
+#      -SayingTypeDemoCheckSeconds 30 the reading of its files made that much longer
 #  -dropsFinalFullStop YES            句尾加句號 switched off
 xcrun simctl io booted screenshot /tmp/phone.png
 ```

@@ -118,6 +118,101 @@ struct NoDownloadTests {
         #expect(left == Qwen3ASRModel.requiredFiles.sorted())
     }
 
+    // MARK: - As the phone makes it
+
+    /// The phone's model in a models folder, each file at the size its table gives and
+    /// none of them a model's, less the ones named and with these cut short.
+    private static func phoneStore(missing: Set<String> = [], short: Set<String> = []) throws
+        -> (ModelStore, URL)
+    {
+        let root = emptyFolder()
+        let store = ModelStore(root: root)
+        let published = try #require(Qwen3ASREngine.published[Qwen3ASREngine.phoneModel])
+        let folder = store.folder(
+            repository: Qwen3ASREngine.repository, variant: Qwen3ASREngine.phoneModel)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for file in published.files where !missing.contains(file.name) {
+            let url = folder.appendingPathComponent(file.name)
+            #expect(FileManager.default.createFile(atPath: url.path, contents: nil))
+            // A length and no contents: a gigabyte of it takes no room.
+            let handle = try FileHandle(forWritingTo: url)
+            let length = short.contains(file.name) ? file.bytes / 2 : file.bytes
+            try handle.truncate(atOffset: UInt64(length))
+            try handle.close()
+        }
+        return (store, root)
+    }
+
+    private static func listing(_ store: ModelStore) throws -> [String] {
+        let folder = store.folder(
+            repository: Qwen3ASREngine.repository, variant: Qwen3ASREngine.phoneModel)
+        return try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted().map {
+            let size = try FileManager.default.attributesOfItem(
+                atPath: folder.appendingPathComponent($0).path)[.size]
+            return "\($0) \(size ?? "?")"
+        }
+    }
+
+    @Test(
+        "the phone's engine, a file missing or cut short: nothing is asked for, and it is not loaded",
+        arguments: [
+            (["model.safetensors"], []), (["config.json"], []), ([], ["model.safetensors"]),
+            ([], ["vocab.json"]), (["merges.txt"], ["model.safetensors"]),
+        ] as [(Set<String>, Set<String>)])
+    func phoneModelNotWhole(missing: Set<String>, short: Set<String>) async throws {
+        let (store, root) = try Self.phoneStore(missing: missing, short: short)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let before = try Self.listing(store)
+        let engine = Qwen3ASREngine.forThePhone(modelStore: store)
+        let asked = await Self.watching {
+            await #expect {
+                try await engine.prepare { _ in }
+            } throws: { error in
+                // That it is not all there, and not what a load said of it: the load was
+                // never tried.
+                "\(error)".contains(Qwen3ASREngine.phoneModel)
+                    && "\(error)".contains("nothing is fetched")
+            }
+        }
+        #expect(asked.isEmpty)
+        guard case .failed = await engine.state else {
+            Issue.record("the engine should have recorded that it failed")
+            return
+        }
+        // As they were: nothing deleted, nothing put right, nothing added.
+        #expect(try Self.listing(store) == before)
+    }
+
+    @Test("the phone's engine, every file at its size and none a model's: the load's own failure")
+    func phoneModelNotAModel() async throws {
+        let (store, root) = try Self.phoneStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let before = try Self.listing(store)
+        let engine = Qwen3ASREngine.forThePhone(modelStore: store)
+        let asked = await Self.watching {
+            await #expect {
+                try await engine.prepare { _ in }
+            } throws: { error in
+                !"\(error)".contains("nothing is fetched")
+                    && !"\(error)".contains("knows how to download")
+            }
+        }
+        #expect(asked.isEmpty)
+        #expect(try Self.listing(store) == before)
+    }
+
+    @Test("the phone's engine with no models folder at all: nothing asked for, nothing made")
+    func phoneModelAbsent() async throws {
+        let root = Self.emptyFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let engine = Qwen3ASREngine.forThePhone(modelStore: ModelStore(root: root))
+        let asked = await Self.watching {
+            await #expect(throws: (any Error).self) { try await engine.prepare { _ in } }
+        }
+        #expect(asked.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+    }
+
     @Test("a model on disk that will not load says why, and not that it is missing")
     func loadFailureIsKept() async throws {
         let (store, root) = try Self.store(withJunkNamed: "Some-Local-Model")

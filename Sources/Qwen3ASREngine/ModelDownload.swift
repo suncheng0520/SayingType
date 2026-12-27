@@ -179,11 +179,14 @@ struct ModelDownload: Sendable {
     }
 
     /// Read a megabyte at a time, so that a file of gigabytes is never held in memory.
-    static func sha256(of url: URL) -> String? {
+    ///
+    /// - Parameter isCancelled: asked before each megabyte; when it says yes, nil.
+    static func sha256(of url: URL, isCancelled: () -> Bool = { false }) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         var hasher = SHA256()
         while true {
+            if isCancelled() { return nil }
             // Reading returns nil at the end of the file, which is not a failure, so the
             // two have to be told apart.
             let chunk: Data?

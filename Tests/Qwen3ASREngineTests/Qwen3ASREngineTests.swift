@@ -135,28 +135,53 @@ struct Qwen3ASREngineTests {
 
     // MARK: - What may be downloaded
 
-    @Test("the default model can be downloaded, from a fixed revision over HTTPS")
+    @Test("a model with a table is fetched from a fixed revision over HTTPS")
     func defaultModelIsPublished() throws {
-        let published = try #require(Qwen3ASREngine.published[Qwen3ASREngine.defaultModel])
-        #expect(published.source.scheme == "https")
-        #expect(published.source.host == "huggingface.co")
-        // A commit, forty hexadecimal digits, and not a branch that can move.
-        let revision = published.source.pathComponents.last ?? ""
-        #expect(revision.count == 40)
-        let isHexadecimal = revision.allSatisfy { $0.isHexDigit }
-        #expect(isHexadecimal)
-        #expect(published.source.absoluteString.hasSuffix("/"))
+        #expect(Qwen3ASREngine.published[Qwen3ASREngine.defaultModel] != nil)
+        for (_, published) in Qwen3ASREngine.published {
+            #expect(published.source.scheme == "https")
+            #expect(published.source.host == "huggingface.co")
+            // A commit, forty hexadecimal digits, and not a branch that can move.
+            let revision = published.source.pathComponents.last ?? ""
+            #expect(revision.count == 40)
+            let isHexadecimal = revision.allSatisfy { $0.isHexDigit }
+            #expect(isHexadecimal)
+            #expect(published.source.absoluteString.hasSuffix("/"))
+        }
+    }
+
+    @Test("two models have a table, the default one and the phone's, and no other")
+    func whichModelsHaveATable() {
+        #expect(
+            Set(Qwen3ASREngine.published.keys)
+                == [Qwen3ASREngine.defaultModel, Qwen3ASREngine.phoneModel])
+        #expect(Qwen3ASREngine.defaultModel != Qwen3ASREngine.phoneModel)
+        // A table is nobody's default.
+        #expect(Qwen3ASREngine.variant(named: "qwen3-asr") == Qwen3ASREngine.defaultModel)
+        #expect(Qwen3ASREngine().identifier == "qwen3-asr:\(Qwen3ASREngine.defaultModel)")
+    }
+
+    @Test("as the phone makes the engine: the smaller model, halves of a minute, no fetching")
+    func forThePhone() {
+        let engine = Qwen3ASREngine.forThePhone(modelStore: ModelStore(root: Self.emptyFolder()))
+        #expect(engine.identifier == "qwen3-asr:Qwen3-ASR-0.6B-8bit")
+        #expect(engine.longestPiece == 30)
+        #expect(!engine.mayDownload)
     }
 
     @Test("every file the model needs has a size and a fingerprint")
     func everyRequiredFileIsFingerprinted() throws {
-        let published = try #require(Qwen3ASREngine.published[Qwen3ASREngine.defaultModel])
-        #expect(Set(published.files.map(\.name)) == Set(Qwen3ASRModel.requiredFiles))
-        for file in published.files {
-            #expect(file.bytes > 0)
-            #expect(file.sha256.count == 64)
-            let isLowercaseHexadecimal = file.sha256.allSatisfy { $0.isHexDigit && !$0.isUppercase }
-            #expect(isLowercaseHexadecimal)
+        for (_, published) in Qwen3ASREngine.published {
+            #expect(Set(published.files.map(\.name)) == Set(Qwen3ASRModel.requiredFiles))
+            #expect(published.files.count == Qwen3ASRModel.requiredFiles.count)
+            for file in published.files {
+                #expect(file.bytes > 0)
+                #expect(file.sha256.count == 64)
+                let isLowercaseHexadecimal = file.sha256.allSatisfy {
+                    $0.isHexDigit && !$0.isUppercase
+                }
+                #expect(isLowercaseHexadecimal)
+            }
         }
     }
 

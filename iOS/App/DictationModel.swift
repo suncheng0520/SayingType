@@ -1,6 +1,7 @@
 import AVFoundation
 import AppleSpeechEngine
 import Observation
+import Qwen3ASREngine
 import SayingTypeCore
 import SayingTypePhone
 import UIKit
@@ -66,9 +67,10 @@ final class DictationModel {
         let took: TimeInterval
         /// Which recogniser wrote it.
         var writer = Recogniser.builtIn
-        /// Why the built-in one wrote it though the model was chosen. Nil when the
-        /// recogniser that was chosen wrote it.
-        var why: SentencePlan.Why?
+        /// Why the built-in one wrote it though the model was chosen, in the words the
+        /// card says it in: how the model's files stood then is part of them. Nil when
+        /// the recogniser that was chosen wrote it.
+        var builtInBecause: String?
     }
 
     /// How much is in force, for whoever wants to see that their own files were read.
@@ -124,9 +126,21 @@ final class DictationModel {
     /// Which recogniser a person chose, and whether a sentence keeps its full stop.
     private(set) var recogniser = PhoneSettings(defaults: .standard).recogniser
     private(set) var endsWithFullStop = PhoneSettings(defaults: .standard).endsWithFullStop
-    /// Whether the model's files are on the phone, when last looked. Not looked at all
-    /// for somebody who has not chosen it and has not opened the sheet where it is.
-    private(set) var modelIsOnThePhone = false
+    /// How the model's files stand, when last looked. Not looked at all for somebody
+    /// who has not chosen it and has not opened the sheet where it is.
+    private(set) var modelFiles = ModelFilesStanding.notLooked
+    /// Whether the model may be chosen and loaded: only with every file of it read and
+    /// found to be the file it should be.
+    var modelIsOnThePhone: Bool { modelFiles == .whole }
+    /// Whether anything of the model is on the phone to be deleted.
+    private(set) var modelCanBeDeleted = false
+    private(set) var isDeletingTheModel = false
+    private(set) var deletingFailed = false
+    /// The app took the choice of the model back at a launch, because the run before
+    /// ended while loading it. Until a person chooses again.
+    private(set) var modelWasTakenBack = false
+    /// And that launch was this one.
+    private(set) var modelWasTakenBackNow = false
     /// Where the model stands, for the screen: a copy of the runner's.
     private(set) var modelUse = ModelUse()
 
@@ -134,8 +148,12 @@ final class DictationModel {
     @ObservationIgnored private let engine: any TranscriptionEngine = DictationModel.builtIn()
     @ObservationIgnored private let settings = PhoneSettings(defaults: .standard)
     @ObservationIgnored private let runner = ModelRunner(
-        make: { PhoneModel.make() }, memoryLeft: { PhoneModel.memoryLeft })
+        make: { PhoneModel.make() }, memoryLeft: { PhoneModel.memoryLeft },
+        markLoad: { DictationModel.markLoad($0) })
     @ObservationIgnored private var looksForTheModel = false
+    @ObservationIgnored private var hasMadeRoom = false
+    /// The reading of the model's files, while one is under way.
+    @ObservationIgnored private var reading: Task<Void, Never>?
     /// How long the sentence in hand may take, when the model is to write it: said to
     /// the keyboard while it is recognised, so that it waits that long and no longer.
     @ObservationIgnored private var mayTake: TimeInterval?
@@ -172,9 +190,28 @@ final class DictationModel {
     var limit: TimeInterval { PhoneDictation.usualLimit }
 
     init() {
-        // Before anything can be asked of the runner: what it does with the model is in
-        // the log from the first of it, and that nothing was done is known by the log
-        // having no such line.
+        // Before anything is said to the runner, which loads the model as soon as the
+        // app is on the screen: a load that ended the last run is not begun again by
+        // itself. `PhoneSettings.takeBack` has why.
+        let mark = PhoneModel.loadMark
+        if mark.isThere {
+            if settings.takeBack(after: mark) {
+                // In this run the built-in one, whatever the saved choice now reads:
+                // a launch argument can state the choice over what is saved.
+                recogniser = .builtIn
+                modelWasTakenBack = true
+                modelWasTakenBackNow = true
+                Self.log.error(
+                    "the last run ended while the model was loading: the built-in recogniser is chosen again and nothing is loaded"
+                )
+            } else {
+                Self.log.notice(
+                    "the mark of a load was there with the built-in recogniser chosen: taken away")
+            }
+        }
+        if !modelWasTakenBack { modelWasTakenBack = settings.wasTakenBack }
+        // And what the runner does with the model is in the log from the first of it:
+        // that nothing was done is known by the log having no such line.
         runner.onChange = { [weak self] in
             guard let self, self.modelUse != self.runner.use else { return }
             self.modelUse = self.runner.use
@@ -187,6 +224,16 @@ final class DictationModel {
     func start() async {
         guard !hasStarted else { return }
         hasStarted = true
+        // For everybody, once: what the phone leaves an app that has loaded nothing is
+        // what says whether a model would fit.
+        let left = PhoneModel.memoryLeft.map { "\($0) MB" } ?? "not said"
+        Self.log.notice("memory left to the app at launch: \(left, privacy: .public)")
+        // Only where there is a models folder. Somebody who never had one gets none.
+        if let isMarked = PhoneModel.store.markNotForBackup() {
+            let word = isMarked ? "yes" : "no"
+            Self.log.notice(
+                "the models folder is marked as not for backup: \(word, privacy: .public)")
+        }
         loadPipeline()
         watchForInterruptions()
         prepareToStandBy()
@@ -867,7 +914,11 @@ final class DictationModel {
         }
         let sentence = Sentence(
             id: nextID, text: text, recognised: recognised, heard: heard, recorded: recorded,
-            took: took, writer: writer, why: why)
+            took: took, writer: writer,
+            builtInBecause: why.map {
+                RecogniserWords.reason(
+                    $0, files: modelFiles, wouldNotLoad: runner.use.trouble == .wouldNotLoad)
+            })
         sentences.insert(sentence, at: 0)
         nextID += 1
         if sentences.count > Self.capacity { sentences.removeLast() }
@@ -892,32 +943,182 @@ final class DictationModel {
         if UIApplication.shared.applicationState == .active { runner.cameToFront() }
     }
 
-    /// Looks whether the model's files are on the phone, and tells the runner that and
-    /// what was chosen. At launch, when the app is on the screen again, when the sheet is
-    /// opened and when the choice changes.
+    /// Looks how the model's files stand, and tells the runner that and what was chosen.
+    /// At launch, when the app is on the screen again, when the sheet is opened and
+    /// when the choice changes.
+    ///
+    /// A look is five questions about sizes and dates. Files that are all there and
+    /// were not read since they were written are read, on another thread, which takes
+    /// seconds; until that has found them right the model is not on the phone as far as
+    /// the runner is told, and cannot be chosen.
     ///
     /// - Parameter sheetOpened: the sheet where the model can be chosen was opened. Until
-    ///   it has been, or the model is chosen, nothing is looked for.
+    ///   it has been, or the model is chosen, nothing is looked for and no folder made.
     func lookForTheModel(sheetOpened: Bool = false) {
         if sheetOpened { looksForTheModel = true }
         guard recogniser == .model || looksForTheModel else { return }
-        let isThere = PhoneModel.isOnThePhone
-        if isThere != modelIsOnThePhone { modelIsOnThePhone = isThere }
-        runner.settings(isChosen: recogniser == .model, isOnThePhone: isThere)
+        guard !isDeletingTheModel, let files = PhoneModel.files else { return }
+        makeRoom(for: files)
+        // While they are being read, what the reading finds is waited for.
+        if reading == nil {
+            switch files.glance() {
+            case .nothing: stand(.nothing)
+            case .faulty(let fault): stand(ModelFilesStanding(fault), about: fault.file)
+            case .whole: stand(.whole)
+            case .unread: read(files)
+            }
+        }
+        tellTheRunner()
     }
 
-    /// A person chose a recogniser. The model cannot be chosen while its files are not
-    /// on the phone.
+    private func tellTheRunner() {
+        let holds = PhoneModel.files?.holdsAnything ?? false
+        if holds != modelCanBeDeleted { modelCanBeDeleted = holds }
+        runner.settings(isChosen: recogniser == .model, isOnThePhone: modelIsOnThePhone)
+    }
+
+    /// The model's folder, made once somebody has opened the sheet or chosen the model:
+    /// a copy over the cable is made onto a folder that is there, and one that already
+    /// carries the mark that keeps a gigabyte out of a backup.
+    private func makeRoom(for files: ModelFiles) {
+        guard !hasMadeRoom else { return }
+        hasMadeRoom = true
+        guard !FileManager.default.fileExists(atPath: files.folder.path) else { return }
+        do {
+            try files.makeFolder()
+        } catch {
+            Self.log.error(
+                "the model's folder could not be made: \(Self.kind(of: error), privacy: .public)")
+            return
+        }
+        let word = PhoneModel.store.markNotForBackup() == true ? "yes" : "no"
+        Self.log.notice(
+            "the model's folder was made; the models folder is marked as not for backup: \(word, privacy: .public)"
+        )
+    }
+
+    private func stand(_ standing: ModelFilesStanding, about file: String? = nil) {
+        guard standing != modelFiles else { return }
+        modelFiles = standing
+        // A model's file names are its publisher's, the same on every phone.
+        let which = file.map { " (\($0))" } ?? ""
+        Self.log.notice(
+            "the model's files: \(String(describing: standing), privacy: .public)\(which, privacy: .public)"
+        )
+    }
+
+    /// Reads the files and holds them to their fingerprints, off the main thread. If the
+    /// app is ended in the middle nothing was written down, and it begins again.
+    private func read(_ files: ModelFiles) {
+        stand(.checking)
+        let began = ProcessInfo.processInfo.systemUptime
+        let longer = Demo.checkSeconds
+        reading = Task.detached(priority: .utility) { [weak self] in
+            if longer > 0 { try? await Task.sleep(for: .seconds(longer)) }
+            let verdict = files.check()
+            let took = ProcessInfo.processInfo.systemUptime - began
+            await self?.wasRead(verdict, in: took)
+        }
+    }
+
+    private func wasRead(_ verdict: ModelFiles.Verdict?, in seconds: TimeInterval) {
+        reading = nil
+        // Cut off, which only deleting does: what is there is looked at when it is done.
+        guard !isDeletingTheModel, let verdict else { return }
+        let took = String(format: "%.2f", seconds)
+        Self.log.notice("the model's files were read in \(took, privacy: .public) s")
+        switch verdict {
+        case .whole: stand(.whole)
+        case .nothing: stand(.nothing)
+        case .faulty(let fault): stand(ModelFilesStanding(fault), about: fault.file)
+        case .changedMeanwhile:
+            // A copy that is still arriving. Nothing is known yet: looked at again
+            // shortly, and read again when it has stopped changing.
+            Self.log.notice("the model's files changed while they were read; looking again")
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(3))
+                self?.lookForTheModel()
+            }
+        }
+        tellTheRunner()
+    }
+
+    /// A person chose a recogniser. The model cannot be chosen until its files have
+    /// been read and found right.
     func choose(_ choice: Recogniser) {
-        guard choice != recogniser else { return }
+        // The one already chosen, chosen again, is still a person choosing: it ends
+        // what the app said about taking the choice back.
+        guard choice != recogniser || modelWasTakenBack else { return }
         if choice == .model {
             lookForTheModel(sheetOpened: true)
             guard modelIsOnThePhone else { return }
         }
         settings.recogniser = choice
         recogniser = settings.recogniser
+        modelWasTakenBack = settings.wasTakenBack
         Self.log.notice("the recogniser chosen is \(self.recogniser.rawValue, privacy: .public)")
         lookForTheModel()
+    }
+
+    /// How much room deleting the model would give back, in bytes.
+    var bytesDeletingGivesBack: Int64 { PhoneModel.files?.bytesHeld ?? 0 }
+
+    /// A person said to delete the model's files, and said yes when asked.
+    ///
+    /// Everything in the model's folder goes, and what was written down about it; the
+    /// folder stays for the next copy. If the model was chosen, the built-in recogniser
+    /// is chosen in its place: there is nothing left to choose. The model is let go
+    /// first and a reading of the files is stopped. **A model that hangs is not waited
+    /// for**: it is what somebody deletes it for. What it has open it can go on reading
+    /// after the name is gone, and the room comes back when it is done with it.
+    func deleteTheModel() {
+        guard !isDeletingTheModel, let files = PhoneModel.files else { return }
+        isDeletingTheModel = true
+        deletingFailed = false
+        let wasChosen = recogniser == .model
+        // A person acting, so whatever the app said about taking the choice back is
+        // over too. In this run the built-in one whatever the saved choice then reads.
+        settings.recogniser = .builtIn
+        recogniser = .builtIn
+        modelWasTakenBack = false
+        let chosen = wasChosen ? "; it was chosen, and the built-in recogniser is now" : ""
+        Self.log.notice("the model's files are being deleted\(chosen, privacy: .public)")
+        let reading = reading
+        reading?.cancel()
+        runner.settings(isChosen: false, isOnThePhone: false)
+        Task {
+            if await !runner.settled() {
+                Self.log.notice("the model did not end what it was doing; deleting all the same")
+            }
+            await reading?.value
+            let failure = await Task.detached(priority: .userInitiated) { () -> String? in
+                do {
+                    try files.delete()
+                    return nil
+                } catch {
+                    // The kind, as everywhere: a domain and a code, never its words.
+                    let error = error as NSError
+                    return "\(error.domain) \(error.code)"
+                }
+            }.value
+            if let failure {
+                Self.log.error("not all of the model's files went: \(failure, privacy: .public)")
+            } else {
+                Self.log.notice("the model's files were deleted")
+            }
+            deletingFailed = failure != nil
+            isDeletingTheModel = false
+            lookForTheModel(sheetOpened: true)
+        }
+    }
+
+    /// The mark that a load is under way, kept on the disk for the next launch to find.
+    private static func markLoad(_ isLoading: Bool) {
+        if isLoading {
+            if !PhoneModel.loadMark.set() { log.error("the mark of a load could not be made") }
+        } else {
+            PhoneModel.loadMark.clear()
+        }
     }
 
     /// A person switched the full stop at the end of a sentence on or off.
@@ -945,9 +1146,9 @@ final class DictationModel {
                 "the model is loaded, take \(take), in \(took, privacy: .public) s; \(left, privacy: .public)"
             )
         case .wouldNotLoad(let take, let error):
-            let there = PhoneModel.isOnThePhone ? "yes" : "no"
+            let there = PhoneModel.files?.glance() == .whole ? "yes" : "no"
             Self.log.error(
-                "the model would not load, take \(take): \(Self.kind(of: error), privacy: .public); its files are there: \(there, privacy: .public)"
+                "the model would not load, take \(take): \(Self.kind(of: error), privacy: .public); its files are still as they were read: \(there, privacy: .public)"
             )
         case .letGo:
             Self.log.notice("the model was let go; \(left, privacy: .public)")

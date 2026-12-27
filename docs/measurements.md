@@ -7449,3 +7449,64 @@ Traditional and only when a word was changed (`Pipeline.heard`).
 912 tests pass, which is 888 and twenty-four new ones: 23 hold the runner, with a scripted
 model and a scripted clock, and one what was heard. The runner was broken 27 ways, one at
 a time, and each was caught.
+
+## 68. The 0.6B's files on a phone: held to the published ones, and a load that ends the app
+
+2026-12-27, on the Mac and in a simulator. The stage after section 66: what the app needs
+before a gigabyte is put on anybody's phone. Nothing here ran on a phone, nothing was
+signed and nothing was fetched.
+
+**The files.** They come over a cable, where nobody checks them, and a file cut short that
+is handed to MLX as weights is the app's end. So the app holds the five to the sizes and
+SHA-256 they were published with before the model can be chosen (`ModelFiles`). Reading the
+gigabyte took 0.44 to 0.48 s in a simulator, off the main thread; on a phone it is not
+measured. What was found is written down beside the folder, and after that a glance at
+sizes and dates is enough.
+
+**A load that ends the app.** The model is loaded whenever the app comes to the screen, so
+a load that ended the app would end it at every opening, and nobody could reach the sheet
+to choose the built-in recogniser. A file is there while a load is under way and the app
+has its place. Rehearsed in a simulator by ending the app from outside in the middle of a
+load: the next launch found the file, chose the built-in recogniser again, said so and made
+no engine; the one after loaded nothing; chosen again, it loaded.
+
+| | with the 0.6B joined (section 66) | with this stage |
+|---|---|---|
+| the app's program | 28,896,080 bytes | 29,250,048 |
+| the whole app | 35,720 KB | 36,072 KB |
+| the keyboard's program | 634,008 bytes | 638,560 |
+| `mlx`, `Qwen`, `URLSession` in the keyboard's strings | 0, 0, 0 | 0, 0, 0 |
+
+Release builds, unsigned, before the review's changes below; they add a few lines.
+
+### What the review found
+
+- **A model that hangs could not be deleted.** Deleting waited for the model to end what it
+  was doing, and one that hangs does not. In a simulator, with a stand-in that never
+  answers, the five files were all there eighteen seconds after 刪掉模型, and the button was
+  off until the app was opened anew. That is the moment somebody deletes a model. It waits
+  ten seconds at the most now, twice what a load took on the phone, and not at all for a
+  model that was given up; the same rehearsal deleted all five 10.1 s after the press. A
+  file that is open can be read to its end by whoever has it open, so nothing under way is
+  harmed.
+- **A file found wrong and copied again could have stayed wrong.** The record went by the
+  date a file carries, which a tool that copies may set to the original's. It goes by the
+  disk's own date of the last change now, which nothing can set. Whether `devicectl` keeps
+  the original's date is not known here. The first test written for this passed with the old
+  way too, because a date read back is rounded; it uses a whole second now, and fails.
+- **The app said in one place only that it had taken a choice back**: in the sheet, where
+  nobody had a reason to look. The run that does it says so on the main screen as well.
+
+### What this does not show
+
+- `Scripts/phone-model.sh --to-phone`, which has never run. Its other half has, on the real
+  files (5 of 5, 1011 MB) and on invented ones that were wrong in four ways.
+- What reading the files costs a phone, and what a load that a phone ends looks like.
+- **A mark pressed by a finger.** Nothing presses the glass of a simulator, so each was
+  opened by a launch argument that does what the press does.
+- That a backup leaves the folder out. The app sets the mark on the models folder and reads
+  it back, and nothing here can see a backup.
+
+957 tests pass. The stage's logic was broken 57 ways by its builder and four more in the
+review, one at a time. Three were not caught at first: two tests were added or made strict,
+and a branch that nothing reached was taken out.

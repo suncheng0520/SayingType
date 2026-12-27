@@ -891,6 +891,11 @@ a picture-in-picture window, and the keyboard's key asks it for a sentence.**
   answers to one press is a sentence typed twice. `ModelRunner` carries it out with the
   tasks and timers a value cannot have, through one chain, against a scripted model and
   a scripted clock.
+- **A model that came by cable was checked by nobody, so the app is the judge of it**
+  (`ModelFiles`). Its files are held to the sizes and fingerprints they were published
+  with before it can be chosen, and what was found is written down, not a verdict, so
+  that a table that changes is believed at once. A load that ends the app leaves a file
+  behind (`LoadMark`) and is not begun again by itself.
 - **Nothing in the app answers an address, and the keyboard has nothing that opens an
   app.** The keyboard has no network code, nothing of the pipeline, and no claim on
   the microphone.

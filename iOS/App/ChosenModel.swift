@@ -1,30 +1,34 @@
 import Foundation
+import Qwen3ASREngine
 import SayingTypeCore
 import SayingTypePhone
 
-#if !targetEnvironment(simulator)
-    import Qwen3ASREngine
-#endif
-
 /// The model a person may choose on the phone in place of the built-in recogniser:
-/// which it is, whether it is there, and what is made to use it.
+/// which it is, where its files are, and what is made to use it.
 ///
 /// When it is made, loaded, asked and let go is `ModelRunner`'s to carry out and
-/// `ModelUse`'s to decide, both in `SayingTypePhone` and tested there. Nothing in this
-/// file decides anything.
+/// `ModelUse`'s to decide, both in `SayingTypePhone` and tested there. Whether its files
+/// are the right ones is `ModelFiles`'s to find, in the engine's target and tested
+/// there. Nothing in this file decides anything.
 enum PhoneModel {
     /// Qwen3-ASR's smaller model, 8-bit: a gigabyte on disk and in memory, and the one
     /// that was measured on a phone (`docs/measurements.md` sections 62 and 63).
-    static let name = "Qwen3-ASR-0.6B-8bit"
+    static let name = Qwen3ASREngine.phoneModel
     static let shownName = "Qwen3-ASR 0.6B"
-    /// The longest stretch decoded in one go on a phone, in seconds. A minute in one
-    /// piece took 566 MB more than two halves and was no quicker (section 63).
-    static let longestPiece = 30.0
+
+    /// The app's models folder. Nothing is made by naming it.
+    static let store = ModelStore()
+
+    /// The model's files, held to the engine's table of them. In a simulator too: the
+    /// files are real ones or none, though nothing there can load them.
+    static let files = Qwen3ASREngine.files(of: name, in: store)
+
+    /// There while the model is being loaded. In the models folder, which is there
+    /// whenever a load can begin, and out of the model's own, which a copy is made onto
+    /// and deleting empties.
+    static let loadMark = LoadMark(file: store.root.appendingPathComponent("loading"))
 
     #if targetEnvironment(simulator)
-        /// A simulator has no model: one is said to be there when a photograph asks.
-        static var isOnThePhone: Bool { Demo.model != nil && Demo.model != "missing" }
-
         /// What the phone would say is left to the app; nothing does, in a simulator.
         static var memoryLeft: Int? { Demo.memoryLeft }
 
@@ -32,15 +36,32 @@ enum PhoneModel {
             StandInModel(behaviour: StandInModel.Behaviour(named: Demo.model), text: Demo.text)
         }
     #else
-        /// Whether every file of the model is in the app's models folder. It says
-        /// nothing of whether they are the right files: a load finds that out.
-        static var isOnThePhone: Bool { Qwen3ASREngine.isInstalled(name) }
-
         /// Megabytes the phone still allows the app, asked now.
         static var memoryLeft: Int? { Int(os_proc_available_memory() >> 20) }
 
         static func make() -> any ChosenModel { ModelOnThePhone() }
     #endif
+}
+
+/// How the model's files stand, as far as the app has looked.
+///
+/// **Only `whole` lets the model be chosen or loaded**: every file there, at its size,
+/// and read and found to be the file it should be.
+enum ModelFilesStanding: Equatable {
+    /// Nobody has asked: the model is not chosen and its sheet was never opened.
+    case notLooked
+    case nothing
+    /// All there at their sizes, and being read. It takes seconds.
+    case checking
+    case whole
+    /// A file is missing or cut short.
+    case incomplete
+    /// A file is its size and is not the file it should be.
+    case wrongContents
+
+    init(_ fault: ModelFiles.Fault) {
+        self = fault.isIncomplete ? .incomplete : .wrongContents
+    }
 }
 
 #if !targetEnvironment(simulator)
@@ -54,8 +75,7 @@ enum PhoneModel {
     /// everybody, because it is linked, is what six of its files set up when the program
     /// is loaded: names, constants and the count of processors.
     struct ModelOnThePhone: ChosenModel {
-        private let engine = Qwen3ASREngine(
-            model: PhoneModel.name, longestPiece: PhoneModel.longestPiece, mayDownload: false)
+        private let engine = Qwen3ASREngine.forThePhone(modelStore: PhoneModel.store)
 
         func load() async throws {
             try await engine.prepare { _ in }

@@ -260,6 +260,8 @@ struct ModelRunnerTests {
     private let said = Said()
     private let memory = Box<Int?>(nil)
     private let made = Box(0)
+    /// What the runner said of the mark of a load under way, in order.
+    private let marks = Box<[Bool]>([])
     private let runner: ModelRunner
 
     private let sound = [Float](repeating: 0, count: 16_000 * 10)
@@ -272,12 +274,16 @@ struct ModelRunnerTests {
         let made = made
         let memory = memory
         let said = said
+        let marks = marks
         runner = ModelRunner(
             make: {
+                // The mark is there before a model is so much as made.
+                #expect(marks.value.last == true)
                 made.value += 1
                 return model
             },
             memoryLeft: { memory.value },
+            markLoad: { marks.value.append($0) },
             sleep: { try await clock.sleep($0) },
             uptime: { 0 })
         runner.onEvent = { said.add($0) }
@@ -355,6 +361,8 @@ struct ModelRunnerTests {
             #expect(said.all.isEmpty)
             #expect(await model.log.isEmpty)
             #expect(await clock.asleep.isEmpty)
+            // Nothing was marked and nothing unmarked: there was never a load.
+            #expect(marks.value.isEmpty)
         }
     }
 
@@ -594,6 +602,180 @@ struct ModelRunnerTests {
             await model.end(.success("第一句"))
             #expect(await first == .wrote("第一句"))
             #expect(await model.log.count { $0 == .writeBegan } == 1)
+        }
+    }
+
+    // MARK: - The mark of a load under way
+
+    @Test("a load is marked before it can begin, and unmarked when it has ended")
+    func markedWhileLoading() async {
+        await ending {
+            runner.settings(isChosen: true, isOnThePhone: true)
+            runner.cameToFront()
+            // Said in the same breath as the load is asked for: nothing has run yet.
+            #expect(marks.value == [true])
+            #expect(await model.log(of: 1) == [.loadBegan])
+            #expect(marks.value == [true])
+            await model.finishLoad()
+            await said.heard("loaded 1")
+            #expect(marks.value == [true, false])
+            // A sentence, a recording and the app going away leave it alone.
+            async let outcome = runner.write(sound, seconds: 10)
+            #expect(await model.log(of: 3).last == .writeBegan)
+            await model.end(.success("好"))
+            #expect(await outcome == .wrote("好"))
+            runner.leftTheFront()
+            await said.heard("let go")
+            #expect(marks.value == [true, false])
+        }
+    }
+
+    @Test("a load that fails is unmarked too: the app is still here")
+    func unmarkedWhenALoadFails() async {
+        await ending {
+            await hold()
+            #expect(marks.value == [true])
+            await model.failLoad()
+            await said.heard("would not load 1")
+            #expect(marks.value == [true, false])
+        }
+    }
+
+    @Test("behind another app with no window, the mark goes at once, though the load goes on")
+    func unmarkedBehind() async {
+        await ending {
+            await hold()
+            runner.leftTheFront()
+            // An app the phone suspends here and ends later has not crashed.
+            #expect(marks.value == [true, false])
+            await model.finishLoad()
+            await said.heard("let go")
+            #expect(marks.value == [true, false])
+        }
+    }
+
+    @Test("behind another app with the window up, the mark stays until the window goes")
+    func markedBehindTheWindow() async {
+        await ending {
+            await hold()
+            runner.windowWentUp()
+            runner.leftTheFront()
+            #expect(marks.value == [true])
+            runner.windowWentDown()
+            #expect(marks.value == [true, false])
+            await model.finishLoad()
+            await said.heard("let go")
+            #expect(marks.value == [true, false])
+        }
+    }
+
+    @Test("back in front with the first load still under way: marked again, until the last ends")
+    func markedAgain() async {
+        await ending {
+            await hold()
+            runner.leftTheFront()
+            runner.cameToFront()
+            #expect(marks.value == [true, false, true])
+            // The first load ends, and the second has not begun: still marked.
+            await model.finishLoad()
+            #expect(await model.log(of: 4) == [.loadBegan, .loadEnded, .letGo, .loadBegan])
+            #expect(marks.value == [true, false, true])
+            await model.finishLoad()
+            await said.heard("loaded 2")
+            #expect(marks.value == [true, false, true, false])
+        }
+    }
+
+    @Test("back in front and short of memory, with a load still under way: marked all the same")
+    func markedAgainWithNoNewLoad() async {
+        await ending {
+            await hold()
+            runner.leftTheFront()
+            #expect(marks.value == [true, false])
+            memory.value = 100
+            runner.cameToFront()
+            // No second load was asked for, and the first is still the app's risk.
+            #expect(runner.use.trouble == .memoryShort)
+            #expect(marks.value == [true, false, true])
+            await model.finishLoad()
+            await said.heard("let go")
+            #expect(marks.value == [true, false, true, false])
+        }
+    }
+
+    @Test("settled is when all that was asked has been carried out")
+    func settled() async {
+        await ending {
+            await hold()
+            runner.settings(isChosen: false, isOnThePhone: true)
+            let done = Box(false)
+            let waiting = Task { @MainActor in
+                #expect(await runner.settled())
+                done.value = true
+            }
+            await pause()
+            // The load has not ended, and the letting go waits behind it.
+            #expect(!done.value)
+            await model.finishLoad()
+            await waiting.value
+            #expect(await model.log == [.loadBegan, .loadEnded, .letGo])
+            // And with nothing asked, at once. No timer is left behind by either.
+            #expect(await runner.settled())
+            await pause()
+            #expect(await clock.asleep.isEmpty)
+        }
+    }
+
+    @Test("a decode that hangs is not waited for: so long and no longer, and given up, not at all")
+    func settledDoesNotWaitForAHang() async {
+        await ending {
+            await load()
+            await model.beDeaf()
+            async let outcome = runner.write(sound, seconds: 10)
+            #expect(await model.log(of: 3).last == .writeBegan)
+            // Somebody deletes the model while it hangs: it is to be let go, which waits
+            // behind the decode that does not end.
+            runner.settings(isChosen: false, isOnThePhone: false)
+            async let settled = runner.settled()
+            await clock.pass(ModelRunner.longestToSettle)
+            #expect(await !settled)
+            // The sentence has its writer all the same, and the model is given up.
+            await clock.pass(deadline)
+            #expect(await outcome == .builtIn(.late))
+            await clock.pass(ModelUse.longestCallingOff)
+            await said.heard("given up")
+            #expect(await clock.asleep.isEmpty)
+            #expect(await !runner.settled())
+            await pause()
+            #expect(await clock.asleep.isEmpty)
+            // Should it end after all, it is let go then.
+            await model.end(.success("晚了"))
+            await said.heard("let go")
+        }
+    }
+
+    @Test("settled waits for what was asked while it waited, too")
+    func settledAfterWhatCameMeanwhile() async {
+        await ending {
+            await hold()
+            let done = Box(false)
+            let waiting = Task { @MainActor in
+                #expect(await runner.settled())
+                done.value = true
+            }
+            await pause()
+            #expect(!done.value)
+            // Asked while it waits: the model let go, and loaded a second time.
+            runner.leftTheFront()
+            runner.cameToFront()
+            await model.finishLoad()
+            #expect(await model.log(of: 4) == [.loadBegan, .loadEnded, .letGo, .loadBegan])
+            await pause()
+            // What it began waiting for has ended, and the second load has not.
+            #expect(!done.value)
+            await model.finishLoad()
+            await waiting.value
+            #expect(runner.use.isLoaded)
         }
     }
 

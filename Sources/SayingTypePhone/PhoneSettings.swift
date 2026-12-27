@@ -15,6 +15,9 @@ public enum Recogniser: String, CaseIterable, Equatable, Sendable {
 /// and the full stop left where it is, and choosing those again takes the key away, so
 /// the phone is as it was before anybody looked. Nothing here is a word that was said.
 ///
+/// One thing the app decides by itself: `takeBack(after:)`, at a launch that follows a
+/// load of the model in which the app ended.
+///
 /// It is given its `UserDefaults`, so that it is tested on a store of the test's own.
 public struct PhoneSettings {
 
@@ -23,6 +26,7 @@ public struct PhoneSettings {
     static let fullStopKey = "dropsFinalFullStop"
     /// The shipped rule that leaves the full stop off the end; `rules/default.yaml`.
     public static let fullStopRule = "punctuation.final-full-stop"
+    static let takenBackKey = "modelTakenBack"
 
     private let defaults: UserDefaults
 
@@ -45,7 +49,40 @@ public struct PhoneSettings {
             } else {
                 defaults.set(newValue.rawValue, forKey: Self.recogniserKey)
             }
+            // A person has chosen, either one: what the app did by itself is over.
+            defaults.removeObject(forKey: Self.takenBackKey)
         }
+    }
+
+    /// The model was chosen, and the app took the choice back because the last load of
+    /// it was the app's end. Said where the recogniser is chosen, until a person
+    /// chooses again; saved for nobody else. Never true with the model chosen, however
+    /// it came to be.
+    public var wasTakenBack: Bool {
+        defaults.bool(forKey: Self.takenBackKey) && recogniser == .builtIn
+    }
+
+    /// At launch, before anything is asked of the model: if the mark of a load is there,
+    /// the last run ended inside one, and the model is not loaded again by itself.
+    ///
+    /// The model is loaded whenever the app comes to the screen. A load that ends the
+    /// app would end it at every opening, and nobody could get as far as choosing the
+    /// built-in recogniser. So the choice goes back to that one, saved, and stays there
+    /// until a person chooses the model again, which is them saying to try.
+    ///
+    /// The mark is taken away either way. With the built-in recogniser chosen already
+    /// there is nothing to take back.
+    ///
+    /// - Returns: whether the choice was taken back just now.
+    @discardableResult
+    public func takeBack(after mark: LoadMark) -> Bool {
+        guard mark.isThere else { return false }
+        mark.clear()
+        guard recogniser == .model else { return false }
+        recogniser = .builtIn
+        // After the choice, which takes this away whenever it is set.
+        defaults.set(true, forKey: Self.takenBackKey)
+        return true
     }
 
     /// Whether a sentence keeps the full stop its recogniser ended it with. On until a

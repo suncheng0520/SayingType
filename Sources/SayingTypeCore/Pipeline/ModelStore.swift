@@ -51,4 +51,37 @@ public struct ModelStore: Sendable {
         }
         return candidate
     }
+
+    /// Asks the system to leave the models folder out of backups, and reads back whether
+    /// the folder now says so.
+    ///
+    /// A model is a gigabyte that can be put back from where it came, and a backup is no
+    /// place for it. The mark goes on the folder everything is under: a folder's mark
+    /// covers what is in it, and nothing that puts a model's files there replaces that
+    /// folder, where the system may drop the mark from a file that is written anew.
+    ///
+    /// **It is a request.** Nothing here can see a backup, so what this says is that the
+    /// folder is marked, and never that anything was kept out of one.
+    ///
+    /// - Returns: whether the folder carries the mark, read from the disk after it was
+    ///   set; nil when there is no models folder, and then none is made.
+    public func markNotForBackup() -> Bool? {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: root.path, isDirectory: &isDirectory),
+            isDirectory.boolValue
+        else { return nil }
+        var folder = root
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
+        return isMarkedNotForBackup
+    }
+
+    /// Whether the models folder carries the mark now, by the disk: asked of a URL made
+    /// for the question, which remembers nothing it was told.
+    public var isMarkedNotForBackup: Bool {
+        let asked = URL(fileURLWithPath: root.path, isDirectory: true)
+        let values = try? asked.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        return values?.isExcludedFromBackup ?? false
+    }
 }

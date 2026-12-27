@@ -22,27 +22,45 @@ import Foundation
 /// to run what the button runs.
 ///
 /// For the model a person may choose, which does not run in a simulator:
-/// `-SayingTypeDemoModel answers` says its files are there and stands something in for
-/// it that writes the sentence; `silent`, `refuses`, `hangs`, `slow`, `loading` and
-/// `broken` stand in one that does what its name says, and `missing` says the files are
-/// not there. With any of them the sentence is not put on the screen as it is: it is
-/// "said", as three seconds of silence made here, so that who writes it is decided as
-/// it would be on a phone, and a stand-in for the built-in recogniser writes it when
-/// the model does not. `-SayingTypeDemoSeconds 20` makes the silence that long.
+/// `-SayingTypeDemoModel answers` stands something in for it that writes the sentence;
+/// `silent`, `refuses`, `hangs`, `slow`, `loading` and `broken` stand in one that does
+/// what its name says. With any of them the sentence is not put on the screen as it is:
+/// it is "said", as three seconds of silence made here, so that who writes it is
+/// decided as it would be on a phone, and a stand-in for the built-in recogniser writes
+/// it when the model does not. `-SayingTypeDemoSeconds 20` makes the silence that long.
 /// `-SayingTypeDemoMemory 2000` is what the phone is said to leave the app, in
-/// megabytes, where a simulator says nothing. `-SayingTypeDemoScreen recogniser` opens
-/// the sheet where the recogniser is chosen, and `notices` the licences from it. What
-/// was chosen is not one of these: it is the app's own saved setting, which a launch
-/// argument can state like any other, `-recogniser qwen3-asr-0.6b` and
-/// `-dropsFinalFullStop YES`.
+/// megabytes, where a simulator says nothing.
+///
+/// **Whether the model's files are there is not one of these.** It is looked for as on
+/// a phone, in the simulator's own models folder, and the files are read and held to
+/// the real table: whoever photographs puts them there, or parts of them, or nothing.
+/// `-SayingTypeDemoCheckSeconds 30` makes reading them take that much longer, so that
+/// the moment can be photographed.
+///
+/// `-SayingTypeDemoScreen recogniser` opens the sheet where the recogniser is chosen,
+/// `notices` the licences from it, and `delete` the question that deleting the model
+/// asks. With the sheet open, `-SayingTypeDemoPress choose` chooses the model a second
+/// and a half later, as a press on its row would, and `-SayingTypeDemoPress delete`
+/// deletes its files as a yes to that question would: both are saved and done for
+/// real, in the simulator's own folders. `-SayingTypeDemoNote model` opens an explanation as a press of its mark would:
+/// `model` and `fullStop` in the sheet, `standby` on the main screen, and more than one
+/// with commas between. What was chosen
+/// is not one of these: it is the app's own saved setting, which a launch argument can
+/// state like any other, `-recogniser qwen3-asr-0.6b` and `-dropsFinalFullStop YES`.
 enum Demo {
     static var text: String? { value("SayingTypeDemoText") }
     static var screen: String? { value("SayingTypeDemoScreen") }
     static var heard: String? { value("SayingTypeDemoHeard") }
     static var meant: String? { value("SayingTypeDemoMeant") }
-    static var pressesKeep: Bool { value("SayingTypeDemoPress") == "keep" }
+    static var pressesKeep: Bool { press == "keep" }
+    static var press: String? { value("SayingTypeDemoPress") }
     static var model: String? { value("SayingTypeDemoModel") }
     static var memoryLeft: Int? { value("SayingTypeDemoMemory").flatMap { Int($0) } }
+    static var note: String? { value("SayingTypeDemoNote") }
+    /// Seconds added to the reading of the model's files.
+    static var checkSeconds: Double {
+        min(max(value("SayingTypeDemoCheckSeconds").flatMap { Double($0) } ?? 0, 0), 120)
+    }
 
     /// Silence, for a stand-in to be given: nothing here listens.
     static var sound: [Float] {

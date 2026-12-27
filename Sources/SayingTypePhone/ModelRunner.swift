@@ -41,6 +41,14 @@ public protocol ChosenModel: Sendable {
 /// **A timer whose wait is over is cancelled, and looks again after its sleep.** Time
 /// being up and a calling off that got no answer are said to `ModelUse` without a
 /// number, so a stale one would land on the sentence after.
+///
+/// **A load is marked while it is under way, where the app has its place.** `markLoad`
+/// is told so before the load can begin, and told the opposite when the last load asked
+/// for has ended, whichever way. What it keeps is found at the next launch
+/// (`PhoneSettings.takeBack`): a load that was the app's end is not begun again by
+/// itself, or the app would end at every opening. Behind another app with no window the
+/// mark is taken away, since an app the phone suspends there and later ends has not
+/// crashed; it is put back if the app returns with a load still under way.
 @MainActor
 public final class ModelRunner {
 
@@ -79,6 +87,9 @@ public final class ModelRunner {
     /// more. What a model gave back is counted late, and a person who leaves and comes
     /// straight back would otherwise be told the phone is short of memory.
     public static let secondLook: TimeInterval = 2
+    /// How long whoever wants the model out of the way waits for it, in seconds: twice
+    /// what a load took on the phone, which is the longest thing that ends.
+    public static let longestToSettle: TimeInterval = 10
 
     /// Where things stand, for a screen to show.
     public private(set) var use = ModelUse()
@@ -88,12 +99,17 @@ public final class ModelRunner {
 
     private let make: @MainActor () -> any ChosenModel
     private let memoryLeft: @MainActor () -> Int?
+    private let markLoad: @MainActor (Bool) -> Void
     private let sleep: @Sendable (TimeInterval) async throws -> Void
     private let uptime: @Sendable () -> TimeInterval
 
     private var model: (any ChosenModel)?
     /// The last piece of work asked of the model. The next begins when it has ended.
     private var chain: Task<Void, Never>?
+    /// Loads asked for that have not ended.
+    private var loadsUnderWay = 0
+    /// What `markLoad` was last told.
+    private var isMarked = false
     /// Attempts at a sentence, counted.
     private var attempts = 0
     /// The attempt whose word is still taken.
@@ -108,11 +124,15 @@ public final class ModelRunner {
     ///   - make: makes the model. Called once, when the first load is carried out.
     ///   - memoryLeft: megabytes the phone still allows the app, asked at that moment,
     ///     or nil when nothing says.
+    ///   - markLoad: told `true` before a load can begin and `false` when none is under
+    ///     way any more, or the app has lost its place. Never called for somebody who
+    ///     has no load asked for.
     ///   - sleep: waits this many seconds, or throws when its task is cancelled.
     ///   - uptime: seconds on a clock that does not go back, for the log's figures.
     public init(
         make: @escaping @MainActor () -> any ChosenModel,
         memoryLeft: @escaping @MainActor () -> Int? = { nil },
+        markLoad: @escaping @MainActor (Bool) -> Void = { _ in },
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = {
             try await Task.sleep(for: .seconds($0))
         },
@@ -120,6 +140,7 @@ public final class ModelRunner {
     ) {
         self.make = make
         self.memoryLeft = memoryLeft
+        self.markLoad = markLoad
         self.sleep = sleep
         self.uptime = uptime
     }
@@ -144,6 +165,7 @@ public final class ModelRunner {
     public func cameToFront() {
         guard !use.isInFront else { return }
         carry(use.cameToFront(memoryLeft: memoryLeft()))
+        mark()
         lookAgainIfShort()
     }
 
@@ -152,16 +174,19 @@ public final class ModelRunner {
         again?.cancel()
         again = nil
         carry(use.leftTheFront())
+        mark()
     }
 
     /// The small window is up, or was asked to go and stays because a sentence began.
     public func windowWentUp() {
         carry(use.windowWentUp(memoryLeft: memoryLeft()))
+        mark()
     }
 
     /// The small window was asked to go, or has gone, whichever is heard of first.
     public func windowWentDown() {
         carry(use.windowWentDown())
+        mark()
     }
 
     public func memoryWarning() {
@@ -170,6 +195,43 @@ public final class ModelRunner {
 
     public func recordingBegan() {
         carry(use.recordingBegan(memoryLeft: memoryLeft()))
+    }
+
+    /// Waits until everything asked of the model so far has been carried out: a load has
+    /// ended, a model that was to be let go has been. **And never for good.** A decode
+    /// that hangs does not end, and nothing asked after it begins, so this waits
+    /// `longestToSettle` at the most, and not at all for a model that was given up.
+    ///
+    /// - Returns: whether all of it was carried out.
+    public func settled() async -> Bool {
+        guard use.standing != .givenUp else { return false }
+        return await withCheckedContinuation { continuation in
+            let answer = FirstAnswer(continuation)
+            let limit = Task {
+                try? await self.sleep(Self.longestToSettle)
+                answer.give(false)
+            }
+            Task {
+                while let last = self.chain {
+                    await last.value
+                    if self.chain == last { break }
+                }
+                limit.cancel()
+                answer.give(true)
+            }
+        }
+    }
+
+    /// Hands one answer to whoever waits, the first that is given.
+    @MainActor
+    private final class FirstAnswer {
+        private var waiting: CheckedContinuation<Bool, Never>?
+        init(_ waiting: CheckedContinuation<Bool, Never>) { self.waiting = waiting }
+
+        func give(_ answer: Bool) {
+            waiting?.resume(returning: answer)
+            waiting = nil
+        }
     }
 
     // MARK: - A sentence
@@ -272,19 +334,32 @@ public final class ModelRunner {
         for effect in effects {
             switch effect {
             case .load(let take):
+                // Before the load can begin, and before a model is so much as made: if
+                // this is the app's end, the next launch finds the mark.
+                loadsUnderWay += 1
+                mark()
                 let model = self.model ?? made()
                 let before = chain
                 onEvent(.loading(take))
                 chain = Task {
                     await before?.value
                     let began = self.uptime()
+                    let failure: (any Error)?
                     do {
                         try await model.load()
+                        failure = nil
+                    } catch {
+                        failure = error
+                    }
+                    // It ended, either way, and the app is still here.
+                    self.loadsUnderWay -= 1
+                    self.mark()
+                    if let failure {
+                        self.onEvent(.wouldNotLoad(take, failure))
+                        self.carry(self.use.loadFailed(take))
+                    } else {
                         self.use.loaded(take)
                         self.onEvent(.loaded(take, seconds: self.uptime() - began))
-                    } catch {
-                        self.onEvent(.wouldNotLoad(take, error))
-                        self.carry(self.use.loadFailed(take))
                     }
                     self.onChange()
                 }
@@ -309,6 +384,15 @@ public final class ModelRunner {
             }
         }
         onChange()
+    }
+
+    /// Keeps the mark as it should be: there while a load is under way and the app has
+    /// its place, and not otherwise. Says so only when that changes.
+    private func mark() {
+        let should = loadsUnderWay > 0 && use.hasItsPlace
+        guard should != isMarked else { return }
+        isMarked = should
+        markLoad(should)
     }
 
     /// The one place a model is made.
