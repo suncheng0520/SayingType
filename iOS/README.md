@@ -13,8 +13,8 @@ known is in `docs/measurements.md`, sections 51, 52, 54 and 56.
 
 On 2026-12-27 the user's own dictionary and rules were copied from the Mac into the app
 on that phone, over the cable, and teaching the app a word was built. **That build went
-onto the phone the same morning, from `25bb44a`, and nobody has said they opened it or
-pressed any of it**; section 59.
+onto the phone the same morning, from `25bb44a`, and the user taught it a word there:
+「找到了，可以教，句子有改對」. Nothing else of it on a phone has been reported**; section 59.
 
 ## What it is
 

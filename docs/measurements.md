@@ -5437,8 +5437,9 @@ from the Files app, with that order recommended, they said 「好，照這個順
 design for teaching, and asked whether the dictionary should stay in the phone's
 backups, they said 「可以動工，字典留在備份裡」. This section is the first two of the three ways.
 **The copy was made on the phone, and made again in two files. What was built for
-teaching ran in a simulator, went onto the phone at 10:08 that morning, and nobody has
-pressed any of it or said they opened it.**
+teaching ran in a simulator, went onto the phone at 10:08 that morning, and the user
+taught it a word there the same day: 「找到了，可以教，句子有改對」. That sentence is all that is known
+of it on a phone.**
 
 ### The copy
 
@@ -5656,13 +5657,14 @@ facts as it gave them.
 
 **`--remove-existing-content true` empties the whole space the copy is made into, and
 not the destination folder.** It was tried first where nothing could be lost, on test
-files in the phone's temporary space (`--domain-type temporary`): with two folders under
-one root and a file beside them, a copy into the first folder with it set left that
-folder and nothing else; the second folder and the file were gone. In the app's
-container it would have taken the rules and the app's preferences with the old
-dictionary files. It was not used, and it is not a thing to do to this container at all.
-Seen in the same trial: a folder copied onto one that is there, with no removal, writes
-over a file of the same name, a different length included, and leaves the others.
+files in the phone's temporary space (`--domain-type temporary`): with `root/a` and
+`root/b` there, each a folder with files in it, and `other`, a folder at the top of the
+space with one file in it, beside `root`, a copy into `root/a` with it set left only
+`root` and `root/a` listed; `root/b` and `other` were gone. In the app's container it
+would have taken the rules and the app's preferences with the old dictionary files. It
+was not used, and it is not a thing to do to this container at all. Seen in the same
+trial: a folder copied onto one that is there, with no removal, writes over a file of
+the same name, a different length included, and leaves the others.
 
 So nothing was removed, and the Mac's taught file of the old name was written over. The
 staged folder was made by the script of this section, which gave the numbers it had
@@ -5695,10 +5697,28 @@ verified. `devicectl device install app` to the one phone on the cable: begun at
 container and the dictionary in it stayed. The product was deleted; the two logs are
 kept with the private names taken out, and nothing of them is quoted here.
 
-**Nobody has opened the app since, as far as is known.** It was not opened from the Mac,
-nothing was fetched from the phone and no log of the phone's was read. In this build for
-the first time on a phone: teaching and the list, the files read before every sentence,
-the counts in 測試資訊, and the icon.
+**The app was not opened from the Mac**, nothing was fetched from the phone and no log
+of the phone's was read. In this build for the first time on a phone: teaching and the
+list, the files read before every sentence, the counts in 測試資訊, and the icon.
+
+### On the phone, by the user
+
+The same day, as relayed by the reviewing session. They asked first 「「教它一個詞」在哪裏？」, and
+were told that it is on a sentence's card, beside 複製, so there is none until a sentence
+has been said, and that the book at the top is the list. Then: 「找到了，可以教，句子有改對」. **That
+is all that was reported**: the button was found, a word was taught on the phone by the
+person it is for, and a sentence came out right.
+
+**Not said**: which keyboard the word was typed with, and whether typing in the form was
+smooth; whether the wrong word was selected in the sentence or typed; whether it was the
+card's line that showed the sentence right or a sentence said afterwards; anything of
+教過的詞 or of taking a word back; what 測試資訊 counts; how the icon looks. Nothing was fetched
+from the phone, so which word it was is not known here either, and should not be.
+
+**A person who had just installed it could not find teaching**: the screen with no
+sentence on it says nothing of it. The reviewing session has noted that for the user as
+a line of words that could stand on the empty screen. It is not built, and is theirs to
+ask for.
 
 ### Found on the way: a sound-alike match on the wrong characters
 
@@ -5712,15 +5732,16 @@ photographs use a sentence that does not meet it.
 
 ### What nobody has done
 
-- **Anything with a finger.** The selection by hand, the long press, the swipe, the two
-  fields with a Chinese keyboard, and whether the line under the fields can be seen with
-  the keyboard up. **That a Zhuyin keyboard's half-typed sounds reach the field as
-  Bopomofo letters is what the guard is built on, and nobody has typed to see it**: no
-  keyboard has been used on this form. Nor has 加入字典 been pressed: its code was run by a
-  launch argument.
-- **Anything on the phone, by a person.** The build is on it since 10:08:49 on
-  2026-12-27, and nobody has said they opened it. So nothing is known there of the form,
-  the list, the icon, or whether 測試資訊 counts the four files of the second copy.
+- **Most of it with a finger.** The user taught one word on the phone, so the form was
+  opened and a lesson kept, by 加入字典 or by the keyboard's own key, which run the same
+  code. Not reported, and so not known: the selection by hand, the long press on an
+  earlier sentence, the swipe in the list, and whether the line under the fields can be
+  seen with the keyboard up. **That a Zhuyin keyboard's half-typed sounds reach the
+  field as Bopomofo letters is what the guard is built on, and nobody has said which
+  keyboard they typed with.**
+- **The rest of it on the phone.** The build is on it since 10:08:49 on 2026-12-27 and
+  one word has been taught with it. Nothing is known there of the list, of taking a word
+  back, of the icon, or of whether 測試資訊 counts the four files of the second copy.
 - The files read again before a sentence said through the keyboard's key, with the app
   behind its window. The reading is the same call; that a file can be read there was not
   tried.

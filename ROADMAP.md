@@ -183,8 +183,8 @@ retrofit. None is built until dictation itself is reliable.
   window pushed off the edge of the screen, and a sentence left without a stop was
   ended and kept in the app. Then one's own dictionary on the phone, which the user put
   first on 2026-12-27: the Mac's files were copied into the app over the cable that day,
-  and teaching the app a word from a sentence was built and put on the phone, where
-  nobody has yet said they used it. After it, a better engine than the system's, if
+  and teaching the app a word from a sentence was built and put on the phone, where the
+  user taught it a word the same day. After it, a better engine than the system's, if
   there is one. That was read and measured on the Mac on 2026-12-26: not Qwen3-ASR as
   the Mac runs it, which needs the graphics processor, refused to an app that is off the
   screen, and Whisper only if a trial on the phone says so, which the user has put after
