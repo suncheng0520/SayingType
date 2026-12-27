@@ -33,10 +33,10 @@ One app, and a keyboard inside it.
   picture-in-picture window that says SayingType and 待命中; while it is up the system
   keeps the app running. **The microphone is opened only between a press of the key
   and the next**, and the window says 聆聽中 while it is. The window goes when the
-  switch is turned off, when it is closed, or by itself after five minutes with no
-  sentence; that last has not been seen on a phone, and once the window was seen still
-  up after eleven (`docs/measurements.md` section 60). It can be pushed off the edge of
-  the screen, and by the user's account the key still works with it there.
+  switch is turned off, when it is closed, or by itself five minutes after the last
+  sentence, or after it went up if there was none; that last has not been seen to happen
+  on a phone (`docs/measurements.md` section 60). It can be pushed off the edge of the
+  screen, and by the user's account the key still works with it there.
 
 Nothing is sent anywhere by this app. The recogniser is used only when it can work on the
 device, the keyboard has no network code in it, and the log has what happened and never
@@ -309,6 +309,10 @@ given little memory, and holds no dictionary, no rules and no engine.
   the app off the screen: by Apple's documentation an app that is not in front is
   refused the graphics processor, and on the processor it took 140 s for one sentence on
   the Mac. The built-in recogniser is the one on the Mac that measured least accurate.
+  A smaller Qwen3-ASR, of 1 GB, loads in the Mac's engine as it stands, fits in what the
+  phone gives an app by the Mac's figures, and did better on the Mac than Whisper's
+  model below; whether the phone lets it run off the screen nobody has tried. Section
+  61.
 - No Whisper either. It was tried once on a phone, in a build that is not in the
   repository, on three invented sentences in a generated voice: behind the window its
   626 MB model took 2.0 to 2.7 s a sentence on the Neural Engine and over 7 s on the

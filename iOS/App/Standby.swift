@@ -107,6 +107,15 @@ final class Standby: NSObject {
 
     func end(_ why: String) {
         guard isUp else { return }
+        // Said once for each reason, not at every tick. The window is asked again each
+        // second until the system says it has gone, and that is the only other line: a log
+        // with nothing here could not tell a window that was never asked to go from one
+        // that was asked and stayed.
+        if endingBecause != why {
+            let stood = Int(Date().timeIntervalSince(since))
+            Self.log.notice(
+                "asking the window to go after \(stood) s: \(why, privacy: .public)")
+        }
         endingBecause = why
         controller?.stopPictureInPicture()
     }

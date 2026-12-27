@@ -627,9 +627,12 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   said; a recording to its limit; five minutes with nothing said; the phone locking
   itself in the middle of a sentence; music playing in another app, and Bluetooth
   headphones; the battery over an evening. **Of the five minutes, one thing has been
-  seen and it is the other way**: on 2026-12-27 the window was still up eleven minutes
-  after it went up, switched on once and not touched by the user's account, with the
-  trial of section 60 having run behind it. Not explained.
+  seen, and it is probably no fault**: on 2026-12-27 the window was still up eleven
+  minutes after it went up, switched on once and not touched by the user's account. The
+  same pictures show that a sentence had been dictated that morning, and the count is
+  from the last sentence; when it was said is not known (section 60). The window ending
+  itself has still never been seen on a phone. `Standby.end` now logs when it first asks
+  the window to go, which is in no build on the phone yet.
 - [ ] **P14. What was chosen for the user, each theirs to change.** The key says 麥克風
   beside the symbol and nothing of state. One press begins and one ends. Standing by
   ends after five minutes with no sentence. A recording the key began has the app's
@@ -746,14 +749,25 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
 
   **All of that is one run, on three invented sentences in a generated voice.** Two
   things could follow, each written out in section 60 with what it costs and what is
-  not known, and neither begun. Whisper on the Neural Engine in the app: about four
-  characters in a hundred fewer wrong than the Mac's built-in recogniser on the 25
-  recordings, and full stops, for about a second and a half more to wait after each
-  sentence, 2.7 GB on the phone, and an allowance that Apple's notes say is not there.
-  Or a trial of whether Qwen3-ASR's 0.6B can recognise behind the window, whose first
-  part is on the Mac alone, a download of 1.01 GB and the 25 recordings, and may show
-  there is nothing to try. A Qwen3-ASR made for the Neural Engine exists in other
-  people's conversions; it would be an engine written anew.
+  not known. Whisper on the Neural Engine in the app, not begun: about three characters
+  in a hundred fewer wrong than the Mac's built-in recogniser on the 25 recordings, and
+  full stops, for about a second and a half more to wait after each sentence, 2.7 GB on
+  the phone, and an allowance that Apple's notes say is not there. Or a trial of whether
+  Qwen3-ASR's 0.6B can recognise behind the window, which the user chose on 2026-12-27,
+  its first part only, on the Mac.
+
+  **That first part is done, section 61.** The 0.6B at 8 bits, 1.01 GB, loads in
+  `Qwen3ASREngine` as it stands. On the 25 recordings, all run the same day: 17.6% as
+  recognised and 17.0% corrected, against 19.2% and 18.6% for Whisper's 626 MB model,
+  22.1% and 21.5% for the Mac's built-in recogniser, and 16.4% and 15.4% for the 1.7B;
+  0.11 s a sentence, where Whisper took 1.12 s. Its peak footprint on the Mac is 1.8 to
+  2.8 GB, under the phone's 3375 MB; the 1.7B's is over it. It passed the line drawn
+  before measuring, so the second part is worth asking for: a trial build on the phone,
+  a buffer with work in it, MLX multiplying, then the model, in front and behind the
+  window. **Not asked of the user yet, and nothing is built for it.** MLX does not run
+  in a simulator, so that trial's own steps would run first on the phone. A Qwen3-ASR
+  made for the Neural Engine exists in other people's conversions; it would be an engine
+  written anew.
 - [ ] **P8. A recording that goes on when the way in changes**, as the Mac's does. It
   ends there now, with what was heard.
 - [x] **P9. An icon.** The iOS set of the user's logo pack of 2026-12-27, as it came, in

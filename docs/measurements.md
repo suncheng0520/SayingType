@@ -6056,20 +6056,41 @@ puts Whisper on the phone must give it `zh`, and that line is one that does not.
 
 ### The window, still up eleven minutes on
 
-Seen, and not explained here. The first picture was taken at 11:37 by the phone's clock
+Seen, and probably no fault. The first picture was taken at 11:37 by the phone's clock
 and shows the app in front with the window on the screen saying 待命中. The second and
 third, at 11:38, show the switch 鍵盤待命 on and, at the left edge of the screen, the
 grey tab with an arrow that the system leaves for a window pushed off the side. The
 trial's first step behind the window began at 11:26:09, so the window was up by then.
 When it went up the trial did not record: at some time after 11:19:37. The reviewing
 session asked the user whether they had switched it off and on again in between, and
-their words were 「打開一次之後就沒再動它」. Nothing they said and nothing in the
-pictures speaks of a sentence dictated in that time, which would have begun the count
-again. By `StandingBy.longestIdle` the window ends itself 300 s after it goes up when no
-sentence follows, and here it had stood for eleven minutes at the least. The code that
-stands by was the repository's, unchanged in the trial build. Whether the window has
-ever ended itself on the phone nobody has reported; section 56 lists the five minutes
-among the things never exercised there.
+their words were 「打開一次之後就沒再動它」. By `StandingBy.longestIdle` the window ends
+itself 300 s after the last sentence, or after it went up if there was none, and here it
+had stood for eleven minutes at the least.
+
+**The pictures themselves say that a sentence was dictated that morning.** The second
+and third show the button 清除 at the top left, which the main screen draws only while
+the app's list holds a sentence (`DictationScreen`, `if !model.sentences.isEmpty`). One
+place adds to that list, after a recognition that wrote text; the list is kept in memory
+alone; and installing the trial at 11:15:10 ended whatever process there was. So at
+least one sentence was recorded and recognised on the phone between 11:15 and 11:38,
+with the app's button or the keyboard's key. **When, the pictures do not say.** If one
+ended after about 11:33, the window at 11:38 is the code doing what it says: the count
+is from the last sentence, and a press that hears nothing begins it again as well.
+This was first written here, and told to the user, as a window that stayed with no
+sentence said. That was not known. Their words are about the switch.
+
+The code was read for anything else that could keep the window, and nothing was found.
+`sentenceInHand` is written in two places and is true only while the button is doing
+something, which the first picture's button is not. The count is begun again in three
+places, each of them a sentence ending or the window going up. The clock is on the main
+run loop and is stopped only when the window comes down. The trial read whether the
+window was up and wrote nothing of it. What reading cannot rule out is the system's:
+that the window was asked to go and stayed, or that the system said twice that it had
+gone up. **The ending has still never been seen on a phone**: section 54 saw it in a
+simulator, on an iPad, with the app on the screen throughout. `Standby.end` now writes
+a line when it first asks the window to go, where it wrote nothing and only the window's
+going was logged, so that the log can tell a window never asked from one that was asked
+and stayed. That line is in no build on the phone yet.
 
 ### Afterwards
 
@@ -6089,7 +6110,8 @@ plain.
 
 **What it gives.** On the user's 25 recordings on the Mac, this model has about four
 characters in a hundred fewer wrong than the Mac's built-in recogniser (18.2% against
-22.1% as recognised, sections 24 and 43, measured on different days), and it writes
+22.1% as recognised, sections 24 and 43, measured on different days; run on one day in
+section 61, as the engine stands, 19.2% against 22.1%, about three), and it writes
 full stops, where the Mac's built-in recogniser writes none. A name that is misheard is
 the dictionary's work with either engine.
 
@@ -6135,7 +6157,8 @@ Neural Engine is refused.
 
 ### What could follow: whether Qwen3-ASR can recognise behind the window
 
-Not begun either.
+Not begun either. (The user chose this one the same day, its first part only: section
+61. The 0.6B passed the line drawn for it.)
 
 **What the empty buffer says.** That with this app's window up, a command buffer from
 the app in the background was not answered with the error Apple's page describes.
@@ -6197,4 +6220,197 @@ nothing.**
 - A locked phone, low power mode, a warm phone, a phone doing something else in front
   that wants the processor or the Neural Engine, and the battery.
 - A recording longer than Whisper's thirty seconds, on a phone.
-- Why the window was still up at 11:37.
+- When the sentence was said that the pictures show, and so whether the window at
+  11:37 is explained by it. And whether the window ends itself on a phone at all.
+
+## 61. A smaller Qwen3-ASR, on the Mac: whether it is worth a phone
+
+2026-12-27, about noon. Section 60 ended with two things that could follow. The
+reviewing session put them to the user, whose answer was 「Ｂ」: the Mac part of the
+question whether Qwen3-ASR can recognise behind the window, and nothing on the phone.
+That session's question had named the two things it needs: the download of the smaller
+model to this Mac with no account information, as the Whisper folder was fetched, and
+their 25 recordings run through it once, error rates and seconds only, no sentence
+printed. So both had their word, for this and no more.
+
+**What it found. `Qwen3ASREngine` loads the 0.6B as it stands. On the 25 recordings it
+has 17.6% of characters wrong as recognised and 17.0% corrected, against 19.2% and
+18.6% for Whisper's 626 MB model and 22.1% and 21.5% for the built-in recogniser, and
+16.4% and 15.4% for the 1.7B, all four run the same day. It answers in 0.11 s. Its peak
+footprint on the Mac is 1.8 to 2.8 GB, under the 3375 MB the phone gave the app; the
+1.7B's is over that from the first sentence. By the line drawn before measuring, the
+trial on the phone is worth asking for. Nothing here was on a phone, and nothing here
+says the model can run there with the app off the screen.**
+
+### The line, drawn before anything was measured
+
+The reviewing session's, as it was sent: if the 0.6B does no better on the 25 than
+Whisper's 626 MB model and the built-in recogniser, there is nothing to try on a phone,
+and that is the answer.
+
+### The download
+
+Finished at 11:58:16: `mlx-community/Qwen3-ASR-0.6B-8bit`, public, not gated, tagged
+Apache-2.0, with the repository at commit `89e96d92ba34aca20b3e29fb10cc284097d1219f`.
+Eleven files, 1,010,773,761 bytes, of which `model.safetensors` is 1,006,229,426.
+
+- Fetched as section 60's folder was: this Mac looked over for a token by existence
+  only and none found, then `curl` under a plain client name, a file at a time, from the
+  address that names the commit. Hugging Face learned this Mac's address and which
+  files.
+- Each file held to the repository's listing as it landed: one by the SHA-256 the
+  listing gives, ten by their git blob SHA-1. All eleven matched.
+- The folder, by the command of section 60:
+  `b6e3268fbd2ffb6bb3858245dfda849b8045e94ec1724d13b291e79b0cc608b5`.
+- The five files the engine asks for, as a manifest would name them:
+
+| file | bytes | SHA-256 |
+|---|---|---|
+| `config.json` | 7,187 | `5d104a945fed08728ab010f12bf3ce5ab4d0794bba276d81bff5bd83ae9d2be0` |
+| `tokenizer_config.json` | 12,487 | `4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c` |
+| `vocab.json` | 2,776,833 | `ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910` |
+| `merges.txt` | 1,671,853 | `8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5` |
+| `model.safetensors` | 1,006,229,426 | `b5bfe4abc1b4c6e58b633096682ec2b6297298add1527119936107d211adf0e8` |
+
+  The three tokenizer files are the 1.7B's, byte for byte.
+- It is in a store in this session's scratch folder, laid out as the engine's own store
+  is. **It was never in the person's models folder**, so nothing their app lists
+  changed.
+
+### Whether the engine loads it: yes, as it stands
+
+Section 57 said it should and that nobody had tried.
+
+- **No manifest is needed.** `Qwen3ASREngine.load` loads a model that is whole on disk
+  and is not among the published ones without a word to the network, and says
+  `unknownModel` only if that load fails. It is asked for as
+  `--model qwen3-asr:Qwen3-ASR-0.6B-8bit`.
+- Its `config.json` has the same 167 keys as the 1.7B's and differs in eight values, all
+  of them sizes: an encoder of 18 layers 896 wide with 14 heads against 24 of 1,024 with
+  16, and a language model 1,024 wide against 2,048, of 28 layers both, with heads of
+  the same width. The model code reads each of those from the file or from the weights.
+- **No source of the engine was changed.** One thing was, in a copy outside the
+  repository, the worktree at `003de90` archived: six lines in
+  `UserLocations.modelsDirectory`, so that an environment variable names another store,
+  because no command takes one and the person's folder was not to be written to. The
+  copy built for release in 51 s with no package fetched.
+- The first load took 3.0 s, and 0.4 s once the file had been read.
+
+**Every run below was made under `sandbox-exec` with every network operation denied**,
+except the built-in recogniser's, which runs as the app. The Mac is section 57's M4 Pro.
+Beside the 0.6B the store held a clone of the 1.7B from the person's models folder,
+which was read and not changed and whose `model.safetensors` has the SHA-256 the
+engine's manifest names, and a clone of section 60's Whisper folder with its tokenizer,
+with section 60's digest.
+
+### The three invented sentences
+
+Section 57's three and its way: `sayingtype transcribe --mode raw` with no personal
+files, a process for each sentence, twice each. The time is what the command prints as
+`recognised in`, the memory is the peak footprint `/usr/bin/time -l` prints, in MB of
+1,048,576 bytes. Both runs are given where they differ.
+
+| | 5.9 s | 14.4 s | 20.3 s | peak footprint, MB |
+|---|---|---|---|---|
+| Qwen3-ASR 0.6B at 8 bits | 0.13 s | 0.37, 0.26 s | 0.37, 0.40 s | 2075, 1817; 2099, 2093; 2277, 2280 |
+| Qwen3-ASR 1.7B at 8 bits | 0.24, 0.26 s | 0.54 s | 0.74, 0.77 s | 3341, 3368; 3650, 3654; 3805, 3836 |
+
+- **The two wrote the same text to the character**, for all three sentences and both
+  runs, and it is what the voice says. Whisper's 626 MB model wrote 見 for 借 in the
+  first of them (section 60).
+- The 1.7B's footprints are section 57's 3.25 to 3.74 GB, which were counted in 1,024s.
+
+### The 25 recordings
+
+`sayingtype bench` with no `--details`, the three engines one after another in one
+process from the scratch store, begun at 12:03:38, 55 s in all; then
+`./Scripts/as-app.sh bench --models apple-speech` at 12:04:59, which is a second copy
+of the Mac app in command mode, the one built from `main` at `09d95f6` that morning. The
+user's own copy of the app was running before and after, and was not touched. The
+person's own dictionary and rules were read by both, as the app reads them, and no
+vocabulary was sent to any engine.
+
+| | as recognised | corrected | exact | median | slowest |
+|---|---|---|---|---|---|
+| Qwen3-ASR 0.6B at 8 bits | 17.6% | 17.0% | 6 of 25 | 0.11 s | 0.16 s |
+| Qwen3-ASR 1.7B at 8 bits | 16.4% | 15.4% | 7 of 25 | 0.22 s | 0.33 s |
+| Whisper 626 MB, as the Mac's engine runs it | 19.2% | 18.6% | 4 of 25 | 1.12 s | 1.62 s |
+| the Mac's built-in recogniser | 22.1% | 21.5% | 4 of 25 | 0.15 s | 0.38 s |
+
+- **No sentence of theirs was printed, quoted or kept**, said or expected. The command
+  prints a line for each recording with its file's name, its seconds and a count; those
+  lines were dropped before anything was written, and what was kept is the table.
+  Nothing was written to the bench folder or copied out of it.
+- **What a point is.** The recordings are 506 characters, 157 s of speech in all, one
+  voice, the longest 10.6 s. A point is five characters. The 0.6B has 8 characters fewer
+  wrong than Whisper's 626 MB model, 23 fewer than the built-in recogniser, and 6 to 8
+  more than the 1.7B. **The 8 are small, on 25 sentences; the 23 are not.**
+- Against earlier days: the 1.7B's and the built-in recogniser's error rates are
+  section 43's to the decimal. Whisper's 626 MB model had 18.2% and 17.8% in section 24,
+  measured there with its first-token threshold off; today it ran as the engine stands,
+  with the gate the engine gives a model it has no measurement for. Whether that is the
+  five characters was not looked into.
+- **The built-in recogniser here is the Mac's.** The phone's own has never been run on
+  these recordings.
+
+So the line is passed, on both counts. The 0.6B is also ten times as quick as Whisper
+on this Mac and twice as quick as the 1.7B.
+
+### Memory, against the phone's 3375 MB
+
+Peak footprint on the Mac, a process for each, twice each for the first two rows. The
+last two are the 20.3 s sentence joined to itself three times and six times, because two
+minutes is the longest recording the phone's key allows and the engine cuts a recording
+at a minute.
+
+| | 0.6B, MB | 1.7B, MB |
+|---|---|---|
+| the longest of the 25, 10.6 s | 1972, 1974 | 3408, 3525 |
+| the 20.3 s sentence | 2277, 2280 | 3805, 3836 |
+| one minute | 2751 | 4321 |
+| two minutes | 2763 | 4328 |
+
+- The long ones lost and repeated nothing with either model: 261 and 522 characters
+  for 87 said once, in 1.2 and 2.3 s for the 0.6B.
+- **The 0.6B's largest figure is about 600 MB under what the phone gave the app. The
+  1.7B is at or over it from the first sentence**, as section 60 supposed.
+- **These are a Mac's footprints.** What MLX holds on a phone, where the graphics
+  processor's memory is the app's, was not measured, and the 0.6B's peak is twice the
+  size of its weights and more, for a reason that was not looked into.
+
+### What was written to this Mac, and taken away
+
+Core ML wrote four entries, 2.5 GB, under `~/Library/Caches/sayingtype/` for the 626 MB
+model during the bench, as section 60 would have it. The names in every such folder had
+been listed before the run; those four were removed and no other, and the list is the
+107 names it was. The scratch store, the copy and the table are in this session's
+scratch folder and nowhere else.
+
+### What this does and does not say about a phone
+
+- **Worth trying is all it says.** Whether MLX is let run with the app behind its
+  window is the whole of section 60's question and is untouched: Apple's page says the
+  graphics processor is refused there, one empty buffer was not, and no buffer with work
+  in it has been tried.
+- The phone trial is section 60's second part as written there, with this model: a
+  buffer with work in it, MLX multiplying, then the model on the three sentences, in
+  front and behind the window, each step written down before it begins. **It is asked
+  of the user again before anything is built for it.** MLX does not run in a simulator,
+  so its steps would run first on the phone.
+- For a phone the model would need what the Mac's has: Qwen3-ASR writes Simplified, and
+  the phrase table that conversion leans on is in the phone app's bundle already
+  (`SayingType_SayingTypeCore.bundle`, seen in an unsigned build), where the built-in
+  recogniser has never needed it.
+
+### What is not known
+
+- **Anything about this model on a phone**: whether it runs off the screen at all, its
+  seconds on the phone's graphics processor, its footprint there.
+- A second voice. One person's 25 sentences are all any figure here rests on.
+- How the 0.6B behaves where the 1.7B was studied and it was not: over silence, whose
+  threshold was set on the 1.7B; over a hum before a sentence (section 40); across a
+  pause (section 34); with vocabulary in its prompt; in the preview while speaking.
+- The other conversions: 4, 5 and 6 bits are smaller and were not fetched. By a third
+  party's card the 4-bit one is far worse on Mandarin (section 57).
+- Why Whisper's 626 MB model is five characters worse than in section 24.
+- Why the footprint is twice the weights, and whether it need be.
