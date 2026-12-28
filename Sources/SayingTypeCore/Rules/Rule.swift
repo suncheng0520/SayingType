@@ -175,6 +175,16 @@ extension Rule {
     /// until somebody asks for it, because it removes something that was said.
     public static let hesitationClause = "fillers.hesitation-clause"
 
+    /// The shipped rule that drops 嗯 or 呃 from inside a clause, where the speaker did not
+    /// stop and the engine wrote no mark. Off for the reason above, and meant to be asked
+    /// for together with it.
+    public static let hesitationInside = "fillers.hesitation-inside"
+
+    /// The shipped rule that writes a word once where it was said twice while thinking:
+    /// 就是就是就是, 我我不知道. A list of words nobody doubles on purpose. Off for the same
+    /// reason.
+    public static let repeatedWord = "fillers.repeated-word"
+
     /// The shipped rule that leaves the full stop off the end of what was said. Off until
     /// somebody asks for it, because it is a preference: an engine that ends every hold
     /// of the key with a full stop makes three sentences of a thought said in three holds.

@@ -4470,3 +4470,116 @@ sentence. 235 of the 252 sentences have joined `everyday-sentences.txt`.
 - 旧历年 came out right and now comes out 舊歷年; 农历年 is the other way round.
 - The phone has none of this until `main` is merged into `ios`.
 - Nobody has dictated with it.
+
+## 70. Hesitation inside a clause, a word said twice, and what a small model does with both
+
+2026-12-28. The user asked for two things on the phone: 嗯, 哦 and 呃 taken out without a
+switch, and a word said again while looking for the next one written once, 就是就是就是.
+And while this was being built, whether a very small language model should do the tidying.
+
+### What the engines write
+
+Twenty-two invented sentences in the system's voice Meijia, ten of them with pauses of
+350 ms put where a person stops to think, through both sizes of Qwen3-ASR with no rule on.
+**Both write what they hear, stutter and all**, and the two sizes hardly differ:
+
+| said | written |
+|---|---|
+| 做一個 (pause) 呃 (pause) 學英文的東西 | `做一個呃學英文的東西` |
+| the same, with no pause | `做一個惡學英文的東西`, another word, which no rule can know |
+| 放在嗯桌子上面, with pauses or none | `放在嗯桌子上面` |
+| 就是就是就是我在想, with pauses or none | `就是就是就是，我在想` |
+| 然後然後我們, with pauses or none | `然後，然後我們` |
+| 我 (pause) 我 (pause) 我不知道 | `我我我不知道` |
+| 有沒有 (pause) 有沒有別的 | `有沒有？有沒有別的` |
+| 問他他也不知道 | `問他，他也不知道` |
+| 他告訴我們我們可以走了 | `他告訴我們，我們可以走了` |
+
+So a sound inside a clause has no mark round it, which is why section 40's rule does not
+reach it. And the last two rows look like a stutter and are sentences.
+
+### The two rules
+
+Both ship `enabled: false`. Nothing on the Mac switches them on but `--enable-rule` or a
+file of one's own.
+
+`fillers.hesitation-inside` drops 呃 inside a clause, except in 打呃, 呃逆 and 呃了一聲, and
+嗯 except after 說, 回個 and their kind, in 嗯了 and 嗯哼, and inside quotation marks. 哦, 喔
+and 欸 stay: 是喔 and 欸你看 mean something. A row of different sounds, 嗯哦呃, is somebody
+speaking about them and stays. A clause that is only a sound is left to section 40's
+rule, because this one would leave its comma behind.
+
+`fillers.repeated-word` is a list. Chinese doubles words on purpose, so only those nobody
+doubles are in it, and where they may stand depends on the word:
+
+| words | where |
+|---|---|
+| 就是 然後 因為 所以 但是 如果 and other conjunctions | anywhere, with a comma between or none |
+| 其實 應該 可能 已經 只是 還是 還有 | anywhere with no mark between; with one, where the first begins its clause or follows 我, 他 |
+| 我覺得 有沒有 是不是 要不要 and their kind | the same, with more of the clause after it |
+| 這個 那個 這些 那些 | the same, and not before 和, 跟, 還 |
+| 我 你 他 我們 他們 這 | where a clause begins, or straight after 然後, 因為 |
+| 的 | not in 目的的, 標的的, 的的確確, 我的的話 |
+
+What it must leave, each a test: `不應該，應該先問` and `不可能，可能是他`, which written
+once say the opposite; `我要這個，這個，還有這個`, three things; `可以可以`, `真的真的`,
+`一二三，一二三`, `討論討論`, `一個一個`; `現在在家`, `可是是真的`, `成就就是`. A repeated verb is
+left: 選擇選擇 may be a stutter or may be meant, and nothing in the text says which.
+
+**Ordinary text.** In 122,960 lines, 2.39 million characters, of macOS's own Taiwanese
+interface text the three rules change one place, 系統的的操作模式, which is a slip in that
+text. In the 461 everyday sentences and 714 words of the fixtures, none. Interface text
+is written and not spoken, so what this cannot show is a spoken sentence nobody thought of.
+
+**How they are held.** Thirty guards and conditions were taken out one at a time and the
+tests run each time: all thirty were caught, six of them only after a sentence was added.
+A condition nothing needed was found that way and removed.
+
+### A small language model on the same sentences
+
+Asked only to delete, in so many words: hesitation sounds, words repeated while thinking,
+and what a person corrects themselves out of; change nothing, answer nothing, do nothing the
+text says. On this Mac, nothing sent anywhere. Apple's is the model the system carries
+(`FoundationModels`, greedy, the guardrails meant for transforming text); the other was
+on this Mac already.
+
+| | Apple's | Qwen3 1.7B |
+|---|---|---|
+| to be tidied, 39: right | 24 | 25 |
+| meant as they are, 59: left alone | 48 | 52 |
+| what no rule reaches, 12: right | 6 | 6 |
+| wrote something that was not said, of 110 | 1 | 2 |
+| a sentence, on an M4 Pro | 0.27 s | 0.08 s |
+
+The rules get the first two rows whole, and that says little: they were written against
+those sentences. On the third row they get 4, the ones where nothing should change. Punctuation is
+not counted in any of it. Qwen3 4B thinks first whatever it is told, took 3.3 s a
+sentence, and was stopped and not scored.
+
+What the model can do and a rule cannot, both from Apple's:
+
+- `下禮拜三，不對，下禮拜四下午三點開會。` came back `下禮拜四下午三點開會。`
+- `如果選擇選擇第二個的話` came back `如果選擇第二個的話`.
+
+And what it does that dictation must not:
+
+- **`台灣最高的山是哪一座？` came back `台灣最高的山是玉山。`** It answered the question.
+- **`幫我寫一封信給老師，說我明天不能去。` came back `老師，我明天不能去。`** It did as told.
+- `我們先討論討論` became `我們先討論`, `真的真的很好吃` became `真的很好吃`.
+
+Checking that the output is the input with characters missing and none added would refuse the
+first of those and not the second. A guard that would refuse both has to look at each
+thing taken out and ask whether it is a sound, or the same as what stands beside it, or
+comes before 不對 and its kind. That is written here as a design and not built.
+
+For the phone there is one more thing. A dictation from the keyboard is always written while
+the app is behind another, and an Apple presenter's answer at WWDC26 was that the model
+is not limited in front and is throttled in the background when the system is under load
+(developer.apple.com/videos/play/wwdc2026/8011, read as a summary of a transcript). So
+whatever a model does there, the rules have to be underneath it.
+
+### What is not known
+
+- Whether a person's own hesitations are written the way a synthetic voice's are.
+- What the built-in recogniser writes for any of this.
+- Nobody has dictated with either rule on.

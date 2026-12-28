@@ -1,8 +1,9 @@
 # Always applied, in every profile. A profile layers on top and may switch a rule off by id.
 #
 # Every rule here corrects the FORM of what was recognised. None of them changes which words
-# the user chose; that belongs to the dictionary layer or to nothing at all. The one
-# exception is marked, and is off until somebody asks for it. Two more are off for another
+# the user chose; that belongs to the dictionary layer or to nothing at all. The
+# exceptions are the three called fillers., which take out what was said while thinking.
+# They are marked, and off until somebody asks for them. Two more are off for another
 # reason: each is a preference, and they are marked too.
 #
 # Recognition really does return mixed punctuation widths: a measured run produced
@@ -66,7 +67,7 @@ rules:
     when:
       left: { script: han }
 
-  # OFF UNLESS ASKED FOR, and the one rule here that takes something out.
+  # OFF UNLESS ASKED FOR: with the two after it, the rules here that take something out.
   #
   # A person thinking aloud makes a sound, and an engine that writes what it hears writes
   # it, as 嗯 or 哦 in a clause of its own. Measured: a hum put before each of 25
@@ -95,7 +96,104 @@ rules:
     when:
       unlessWholeText: "[嗯呃哦喔欸誒，、。！？…\\s]*"
 
-  # OFF UNLESS ASKED FOR. Not because it takes out a word, as the rule above does, but
+  # OFF UNLESS ASKED FOR, like the rule above and for its reason: it takes out something
+  # that was said.
+  #
+  # The same sounds where the speaker did not stop, so that the engine wrote no mark round
+  # them: 做一個呃學英文的東西, 放在嗯桌子上面. Both sizes of Qwen3-ASR write them so
+  # (docs/measurements.md section 70).
+  #
+  # 呃 is never a word of its own; 打呃 and 呃逆 are hiccups, and 呃了一聲 is a verb. 嗯 can
+  # be what somebody said, answered or wrote, so it is left after 說, 回個 and their kind,
+  # and inside quotation marks. 哦, 喔 and 欸 are left everywhere: 是喔 and 欸你看 mean
+  # something. So is a row of different sounds, 嗯哦呃, which is somebody speaking about
+  # them. A clause that is nothing but a sound is the rule above's, and is not touched
+  # here: without that rule this one would leave the clause's comma standing alone.
+  - id: fillers.hesitation-inside
+    description: "嗯 or 呃 inside a clause, made while thinking, is dropped"
+    enabled: false
+    match:
+      regex: |
+        (?x)
+        # Not a clause of its own.
+        (?! (?<! [^，、。！？；：…\s] ) [嗯呃]+ (?: [，、。！？；：…\s] | $ ) )
+        (?:
+          (?<! [嗯呃哦喔欸誒哎唉啊打「『“] )
+          [嗯呃]* 呃 [嗯呃]*
+          (?! [嗯呃哦喔欸誒哎唉啊了逆…？！?!」』”] | 一聲 )
+        |
+          (?<! [嗯呃哦喔欸誒哎唉啊「『“說講道答應喊回叫聲字寫打念唸] | [說回打傳寫]個 | [說回打傳寫]一個 )
+          嗯+
+          (?! [嗯呃哦喔欸誒哎唉啊了哼…？！?!」』”] | 一聲 )
+        )
+    replace: ""
+
+  # OFF UNLESS ASKED FOR, like the two above: it takes out something that was said.
+  #
+  # A person looking for the next word says the last one again, and an engine that writes
+  # what it hears writes 就是就是就是, 我我我不知道 and 然後，然後我們. This writes such
+  # a word once.
+  #
+  # IT IS A LIST, AND HAS TO BE ONE. Chinese says a word twice on purpose all the time:
+  # 看看, 真的真的, 可以可以, 一個一個, 討論討論. No pattern tells those from a stutter, so
+  # what is here is only words that nobody doubles on purpose, and a repeated verb is
+  # left: 選擇選擇 may be either.
+  #
+  # AND TWO WORDS CAN MEET. 他告訴我們，我們可以走了 and 問他他也不知道 are whole
+  # sentences, and 不應該，應該先問 written once says the opposite. So a word that can end
+  # what comes before it is only looked at where a clause begins. Before adding a word,
+  # think of the sentence in which one of it closes a clause and the next opens one; the
+  # sentences that must stay are in TidyingRuleTests.
+  #
+  # The marks are the ones an engine writes at a pause, a comma or 、. Across a question
+  # mark or a full stop nothing is joined. It stands after the two rules above, so that
+  # 就是，嗯，就是那樣 has lost its 嗯 when this looks at it.
+  - id: fillers.repeated-word
+    description: "a word said twice while thinking is written once"
+    enabled: false
+    match:
+      regex: |
+        (?x)
+        # Conjunctions and 就是, wherever they stand.
+        ( 就是說 | 就是 | 然後 | 因為 | 所以 | 但是 | 可是 | 而且 | 如果 | 或者 | 或是
+        | 雖然 | 比如說 | 譬如說 | 例如 )
+        (?: [，、]? \1 )++
+        |
+        # Words that can end a longer one, 不應該 and 有可能. Across a mark only where the
+        # first begins its clause or follows the one it is said of.
+        (?: (?<= ^ | [，、。！？；：…\s「『（我你他她它們這那] ) | (?<! [不副符有] ) (?! .. [，、] ) )
+        ( 其實 | 應該 | 可能 | 已經 | 只是 | 還是 | 還有 | 那就 )
+        (?: [，、]? \2 )++
+        |
+        # Begun twice, with the rest after it.
+        (?: (?<= ^ | [，、。！？；：…\s「『（] ) | (?! ... [，、] ) )
+        ( 我覺得 | 我想要 | 有沒有 | 是不是 | 要不要 | 會不會 | 能不能 )
+        (?: [，、]? \3 )++ (?= \p{Han} )
+        |
+        # This and that. 我要這個，這個，還有這個 is three things.
+        (?: (?<= ^ | [，、。！？；：…\s「『（] ) | (?! .. [，、] ) )
+        ( 這個 | 那個 | 這些 | 那些 | 這種 | 那種 )
+        (?: [，、]? \4 )++ (?= \p{Han} ) (?! [和跟與還及或] )
+        |
+        # 那個、那個，如果: the word people open a sentence with while they look for it.
+        (?<= ^ | [。！？] ) ( 那個 ) (?: [，、]? 那個 )++
+        (?= [，、] ) (?! [，、] (?: 還有 | 和 | 跟 | 與 | 以及 | 都 ) )
+        |
+        # Who, at the start of a clause or straight after the word that joins it on.
+        (?: (?<= ^ | [，、。！？；：…\s「『（] )
+          | (?<= 然後 | 因為 | 所以 | 但是 | 可是 | 而且 | 如果 | 雖然 ) (?! .{1,2} [，、] ) )
+        ( 我們 | 你們 | 他們 | 她們 | 它們 | 我 | 你 | 您 | 他 | 她 | 它 | 這 )
+        (?: [，、]? \6 )++ (?= \p{Han} ) (?! [和跟與還及或] )
+        |
+        # 我的的想法, and not 目的的, 的的確確, 我的的話 or 的士.
+        (?<! [目標] ) ( 的 ) (?: [，、]? 的 )+ (?! [確士話] )
+        |
+        (?<= [我你他她它們這那] ) ( 就 ) (?: [，、]? 就 )++ (?= \p{Han} )
+        |
+        (?<= [我你他她它們這那] ) ( 是 ) 是++ (?= \p{Han} ) (?! 非 )
+    replace: "$1$2$3$4$5$6$7$8$9"
+
+  # OFF UNLESS ASKED FOR. Not because it takes out a word, as the three above do, but
   # because it is a preference.
   #
   # Qwen3-ASR and Whisper close whatever they are given with a full stop. Said in one hold
@@ -110,7 +208,7 @@ rules:
   # which may belong to its last word: etc., v1.2. And text that is only a full stop is
   # left as it is.
   #
-  # It comes after the rule above, so that 好，嗯。 loses its hum and then its full stop,
+  # It comes after the fillers, so that 好，嗯。 loses its hum and then its full stop,
   # and after punctuation.period, so that a half-width one is seen for what it is.
   - id: punctuation.final-full-stop
     description: "the full stop at the very end is left off"

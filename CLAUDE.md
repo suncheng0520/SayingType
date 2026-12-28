@@ -24,11 +24,11 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-27)
+## Status (2026-12-28)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 442 core tests in
-49 suites, 116 platform tests in 9, 94 interface tests in 12, 78 Qwen3-ASR engine tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 454 core tests in
+51 suites, 116 platform tests in 9, 94 interface tests in 12, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Fifteen of the interface tests draw the screens, the menu-bar mark or the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -135,11 +135,29 @@ Built and covered by tests:
   newly left out is said in the indicator with the first sentence that goes in. Nobody
   has edited a file and then dictated: the log says `a personal file changed; reading
   them again` when it happens. Section 42
+- Two rules more that take something out (2026-12-28, at the user's word, for the phone,
+  where they are to be on with no switch). `fillers.hesitation-inside` drops 嗯 or 呃 from
+  inside a clause, where the speaker did not stop and the engine wrote no mark:
+  做一個呃學英文的東西. `fillers.repeated-word` writes once what was said twice while
+  looking for the next word: 就是就是就是, 我我我不知道, 然後，然後我們. **It is a list and
+  has to stay one**: 看看, 真的真的 and 一個一個 are Chinese, and a repeated verb is left
+  because 選擇選擇 may be either. **And two words can meet**: 他告訴我們，我們可以走了 is a
+  sentence, and 不應該，應該先問 written once says the opposite, so a word that can end a
+  longer one is looked at only where a clause begins. Before adding a word, think of that
+  sentence; the ones that must stay are in `TidyingRuleTests`. Both ship `enabled: false`,
+  and on the Mac nothing switches them on but `--enable-rule` or a file of one's own. In
+  2.4 million characters of macOS's Taiwanese text they change one place, a slip of
+  Apple's. **The user asked whether a small language model should do the tidying.** Apple's
+  own was tried on the same sentences: it mends 下禮拜三，不對，下禮拜四, which no rule here
+  can, changes one in five of those that were meant, and **answered a dictated question
+  instead of writing it**. That is Polish mode's work, behind a guard that looks at each
+  thing it takes out; not built and not decided. Nobody has dictated with either rule;
+  `docs/measurements.md` section 70
 - The hesitation rule, and a record of what a rule removes (2026-12-19, asked for by
   the user after section 39). Qwen3-ASR writes the sound a person makes while thinking
   as 嗯 or 哦 in a clause of its own. `fillers.hesitation-clause` drops such a clause:
   at the start, after a mark, or between a comma and a full stop, where the full stop
-  stays. **It is the one shipped rule that takes out something that was said, so it
+  stays. **It takes out something that was said, as the two above do, so it
   ships `enabled: false` and stays off until a person asks**: the setting
   去掉停頓時的「嗯」, `--enable-rule`, or `enable:` in a rule file of their own
   (`RuleSet.switchingOn`, `Pipeline.load(enabledRules:)`); their own `disable:` still

@@ -436,8 +436,10 @@ enable:                              # ids from earlier files to switch on
   - fillers.hesitation-clause
 ```
 
-**One shipped rule waits to be asked for.** Every rule corrects the form of what was
-said except `fillers.hesitation-clause`, which drops a clause that is nothing but 嗯 or
+**Three shipped rules take something out, and wait to be asked for.** Every rule corrects
+the form of what was said except those called `fillers.`: `hesitation-inside` and
+`repeated-word`, which section 70 of the measurements describes, and the first of them,
+`fillers.hesitation-clause`, which drops a clause that is nothing but 嗯 or
 哦: a sound made while thinking, which Qwen3-ASR writes down. It removes something that
 was said, so it ships with `enabled: false`. A setting in the app, `--enable-rule` on the
 command line and `enable:` in a rule file of one's own switch it on by its identifier

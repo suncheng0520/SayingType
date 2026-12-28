@@ -231,11 +231,17 @@ enable:
   - fillers.hesitation-clause     # a shipped rule that waits to be asked for
 ```
 
-That last rule is the only one that takes something out. A sound made while thinking is
+That last rule is one of three that take something out. A sound made while thinking is
 sometimes written down as `嗯，` or `哦。`; with the rule on, a clause that is nothing
 but such a sound is left out, and `嗯。` said alone is kept. It is off until you ask,
 here or with 去掉停頓時的「嗯」 in the settings, because `喔喔喔，我懂了` would lose its
 `喔喔喔` too. The history window shows each one it left out.
+
+The other two have no switch in the Mac app yet and are asked for by name, here or with
+`--enable-rule`. `fillers.hesitation-inside` takes 嗯 and 呃 out of the middle of a clause:
+`做一個呃學英文的東西`. `fillers.repeated-word` writes once what was said twice while
+looking for the next word: `就是就是就是`, `我我不知道`. It knows a list of words nobody
+doubles on purpose, so `真的真的` and `討論討論` stay.
 
 One more shipped rule waits to be asked for, `punctuation.final-full-stop`. Two of the
 engines end whatever they are given with a full stop, so a thought said in three holds of
