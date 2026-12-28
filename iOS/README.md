@@ -20,7 +20,8 @@ That evening the smaller model joined it: a build of `b8947cb`, the model's five
 over the cable, and new signing, which lasts until 2027-01-03. The user chose the model.
 It wrote a sentence as they had said it and, with the key in another app, a message of
 three more; section 69. The next afternoon the keyboard with the round button followed, a
-build of `5c5c8e6`, with new signing until 2027-01-04.
+build of `5c5c8e6`, with new signing until 2027-01-04, and two hours later the ring that
+moves with the voice and the filler rules, a build of `7ecea2b` with that same signing.
 
 ## What it is
 
@@ -43,7 +44,7 @@ One app, and a keyboard inside it.
   2026-12-27 and reached their phone the day after (`docs/backlog.md`, P21). **While
   the app listens, the ring round the button moves with the person's voice**, out
   when they speak and back when they do not, which they asked for on 2026-12-28 so as
-  to see that they are heard; seen in a simulator only (P22).
+  to see that they are heard; on their phone since that afternoon (P22).
 - **What is said while thinking is not written**: 嗯 and 呃, and a word said twice while
   looking for the next one, 就是就是就是. The Mac has a switch for it and the phone has
   none, by the user's word on 2026-12-28. The rules are the Mac's, three of

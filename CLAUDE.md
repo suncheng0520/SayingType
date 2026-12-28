@@ -647,7 +647,7 @@ opening when its profiles end, seven days after Apple made them: **the present t
 signed with the two that are on the Mac. New ones come from Apple
 (`-allowProvisioningUpdates`), before the old have ended if those are moved out of
 Xcode's folder first (done on 2026-12-27 and again the day after, section 69), and the
-user is asked each time. **On the phone since 2026-12-28, 14:52: Release from `5c5c8e6`**,
+user is asked each time. **On the phone since 2026-12-28, 16:24: Release from `7ecea2b`**,
 with the smaller model's files beside it, which stayed through the install.
 **The build of 2026-12-26, 21:42, made from this branch and not a trial, the user
 tried that evening**: by their account the orange dot came on and the words were
@@ -751,9 +751,9 @@ until the app is deleted; the user has not been told what to do with it.
   turns red is the keyboard's to make, because the system plays none for an app that is
   not in front; whether it is felt the user has not said.
   **The ring round the button moves with the voice and with nothing else** (2026-12-28,
-  backlog P22, at their word: 「讓那個外圈能夠去浮動，我才知道是不是有在講話」; filmed in a
-  simulator, not on a phone yet). It is there so that a person sees that they are heard:
-  never give it a motion of its own. The app says how loud the voice is, a number and
+  backlog P22, at their word: 「讓那個外圈能夠去浮動，我才知道是不是有在講話」; on their
+  phone since that afternoon, not yet spoken of). It is there so that a person sees
+  that they are heard: never give it a motion of its own. The app says how loud the voice is, a number and
   never sound, twenty times a second in eight bytes that both programs map
   (`LoudnessLine`), and only while a recording the key asked for is in hand; a number a
   quarter of a second old counts as silence. `VoiceRing` says how far out the ring
