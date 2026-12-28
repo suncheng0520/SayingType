@@ -27,10 +27,10 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-29)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 478 core tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 480 core tests in
 54 suites, 116 platform tests in 9, 94 interface tests in 12, 116 Qwen3-ASR engine tests in
-9, 13 built-in engine tests in 1 and 374 phone tests in 24 pass: 1,191 in 109 on the `ios`
-branch, which has all of `main` as of `c577b09`. Eight of the Qwen3-ASR tests run the real
+9, 13 built-in engine tests in 1 and 374 phone tests in 24 pass: 1,193 in 109 on the `ios`
+branch, which has all of `main` as of `f2a1360`. Eight of the Qwen3-ASR tests run the real
 model and are skipped on a machine that does not have it, CI included, and in a worktree
 that has not run `Scripts/make-fixture-audio.sh`, because the recording they read is not in
 git. Fifteen of the interface tests draw the screens, the menu-bar mark or the real windows, and
@@ -145,7 +145,9 @@ Built and covered by tests:
   做一個呃學英文的東西. `fillers.repeated-word` writes once what was said twice while
   looking for the next word: 就是就是就是, 我我我不知道, 然後，然後我們. **It is a list and
   has to stay one**: 看看, 真的真的 and 一個一個 are Chinese, and a repeated verb is left
-  because 選擇選擇 may be either. **And two words can meet**: 他告訴我們，我們可以走了 is a
+  because 選擇選擇 may be either. The one shape that can be told is a verb said three
+  times before 看: 試試試看 is 試試看 (2026-12-29), for 試 and twelve others, and never
+  想 or 說, since 我想想想看 is 我想 and 想想看. **And two words can meet**: 他告訴我們，我們可以走了 is a
   sentence, and 不應該，應該先問 written once says the opposite, so a word that can end a
   longer one is looked at only where a clause begins. Before adding a word, think of that
   sentence; the ones that must stay are in `TidyingRuleTests`. Both ship `enabled: false`.
