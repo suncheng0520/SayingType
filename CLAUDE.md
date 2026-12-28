@@ -752,7 +752,8 @@ until the app is deleted; the user has not been told what to do with it.
   not in front; whether it is felt the user has not said.
   **The ring round the button moves with the voice and with nothing else** (2026-12-28,
   backlog P22, at their word: 「讓那個外圈能夠去浮動，我才知道是不是有在講話」; on their
-  phone since that afternoon, not yet spoken of). It is there so that a person sees
+  phone since that afternoon, where it moves and they said it looks all right, with more
+  rounds to come). It is there so that a person sees
   that they are heard: never give it a motion of its own. The app says how loud the voice is, a number and
   never sound, twenty times a second in eight bytes that both programs map
   (`LoudnessLine`), and only while a recording the key asked for is in hand; a number a

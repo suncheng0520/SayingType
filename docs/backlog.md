@@ -811,8 +811,9 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
 - [ ] **P22. The ring round the keyboard's button moves with the voice.** The user's
   word on 2026-12-28, the day the round button reached their phone: 「我覺得中間在錄製
   的時候可以做一個動畫，就是讓那個外圈能夠去浮動，我才知道是不是有在講話。」 **Built
-  and filmed in a simulator, and on their phone since 16:24 that day; what it does there
-  nobody has said yet.** While the app listens for the keyboard
+  and filmed in a simulator, and on their phone since 16:24 that day, where it moves:
+  「動起來的樣子還可以啊」, after a first round, with more to come.** So the bytes do cross
+  between the two programs on a phone. While the app listens for the keyboard
   it says how loud the voice is, the loudest sample of each twentieth of a second and
   the moment it was read, a number and never sound, and only then. **It crosses in
   eight bytes of a file in the folder the two share, which both map into their
@@ -847,9 +848,8 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   can say**: the floor, 0.01, is somewhat over a quiet room as one Mac's display
   microphone heard it (section 45), and `full`, 0.25, is a guess at a voice at arm's
   length; a ring that moves when nobody speaks, or hardly moves for an ordinary voice,
-  means one of them is wrong for the phone. **Also only a phone**: that the bytes
-  cross between the two programs there at all, which on a Mac they did between two
-  programs run for the purpose; how long after a sound the ring moves, which is the
+  means one of them is wrong for the phone. **Also only a phone**:
+  how long after a sound the ring moves, which is the
   microphone's piece of sound, asked for as 85 ms, then at most 0.05 s of the app's
   clock, then a frame, so some 0.1 s as a rule and perhaps 0.18 s at the worst; and
   how the app's own bars look, which read the same 0 two times in five and have
