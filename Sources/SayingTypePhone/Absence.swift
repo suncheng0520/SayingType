@@ -43,10 +43,19 @@ public struct Absence: Equatable, Sendable {
 
     /// The app is no longer on the screen.
     ///
-    /// - Parameter sentenceInHand: whether one is being heard or recognised now.
-    public mutating func left(sentenceInHand: Bool) {
+    /// **A recording that goes on behind the app's window is not excused by the
+    /// leaving.** That is one that came by a trip and leaves with the window up: from
+    /// there it is a sentence like any the keyboard begins while the app stands by,
+    /// with the app kept running by its window, and a failure is said to the keyboard
+    /// that waits for it. Kept for the app's return, it would hold the keyboard's
+    /// button with nothing said until somebody opened the app.
+    ///
+    /// - Parameters:
+    ///   - sentenceInHand: whether one is being heard or recognised now.
+    ///   - goesOnBehindWindow: and it is a recording that leaves with the window.
+    public mutating func left(sentenceInHand: Bool, goesOnBehindWindow: Bool = false) {
         isOnScreen = false
-        if sentenceInHand { wasAwayDuringSentence = true }
+        if sentenceInHand, !goesOnBehindWindow { wasAwayDuringSentence = true }
     }
 
     /// The app is on the screen again.

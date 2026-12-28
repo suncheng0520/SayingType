@@ -23,6 +23,12 @@ three more; section 69. The next afternoon the keyboard with the round button fo
 build of `5c5c8e6`, with new signing until 2027-01-04, and two hours later the ring that
 moves with the voice and the filler rules, a build of `7ecea2b` with that same signing.
 
+**Not on the phone yet: the trip.** The user asked on 2026-12-28 for a press of the
+keyboard's button, with the app not standing by, to open the app, begin listening and
+come back to where they were by itself. It is built and has run in two simulators,
+where the one thing it turns on could not be tried: a simulator never says which app
+the keyboard is in. Section 71.
+
 ## What it is
 
 One app, and a keyboard inside it.
@@ -61,15 +67,34 @@ One app, and a keyboard inside it.
   picture-in-picture window that says SayingType and 待命中; while it is up the system
   keeps the app running. **The microphone is opened only between a press of the key
   and the next**, and the window says 聆聽中 while it is. The window goes when the
-  switch is turned off, when it is closed, or by itself five minutes after the last
-  sentence, or after it went up if there was none; that last did not work behind
-  another app until 2026-12-27, and has not been seen on a phone since
+  switch is turned off, when it is closed, or by itself ten minutes after the last
+  sentence, or after it went up if there was none. Ten is the user's figure of
+  2026-12-28, where it was five. That it goes by itself did not work behind another
+  app until 2026-12-27, and has not been seen on a phone since
   (`docs/measurements.md` sections 62 and 64). It can be pushed off the edge of the
   screen, and by the user's account the key still works with it there.
+- **With the app not standing by, a press of the keyboard's button is a trip**, asked
+  for by the user on 2026-12-28. The keyboard opens SayingType, which listens at once,
+  puts the window up and goes back by itself to the app the person was in, where the
+  keyboard that comes up shows red and the clock, and a press ends the sentence and
+  types it. After that the app is standing by, and the next sentence needs no trip.
+  **Going back is not something Apple offers an app**, so this rests on two things
+  Apple has not published: learning which app the keyboard is in, and opening that app
+  again. The user chose it knowing that it may stop working with an update of iOS and
+  that the App Store may refuse it. **When any of it fails the app stays in front,
+  still recording, and one line says to swipe right along the bottom edge**; the
+  recording is not broken off, and 取消 there keeps the sentence in the app. No trip is
+  made without Full Access, from a field of SayingType itself, or while a sentence is
+  still on its way. **A trip from a place that closes when it is left, such as a share
+  sheet, Spotlight or a notification's reply, closes it, and what was typed there is
+  lost**: nothing in the keyboard can tell such a place from any other. 測試資訊 says
+  how the last trip went and never which app. Not yet on a phone; section 71.
 
 Nothing is sent anywhere by this app. The recogniser is used only when it can work on the
 device, the keyboard has no network code in it, and the log has what happened and never
-a word. **One thing may leave the phone by the system's hand and the person's own act:
+a word. **For a trip the app learns which app the person was in**, uses that to go back
+and for nothing else, holds it in memory until the return is decided, and then drops
+it: it is in no file, no log, no address and nothing the screen shows. **One thing may leave the phone by the system's hand and the person's own act:
 what is copied.** 複製 puts the sentence on the system's pasteboard, and with Universal
 Clipboard on the system carries that to the person's other devices. Whether it should is
 not decided; `docs/backlog.md`, P10.
@@ -190,9 +215,21 @@ the press's own identifier and posts a notification that says only "look"; the a
 the request once and writes what it is doing. **A start is acted on only fresh, with the
 window up. A stop is obeyed whenever a recording is in hand.** While it listens for the
 key the app expects the keyboard to say twice a second that it is still on the screen,
-and ends the recording, keeping the sentence, when it has not for three seconds. Nothing
-in the app answers an address, and the keyboard has nothing that opens an app, no
-network code and no claim on the microphone.
+and ends the recording, keeping the sentence, when it has not for three seconds. The
+keyboard has no network code and no claim on the microphone.
+
+**A trip adds one thing to that: the keyboard opens the app, by its address, and the
+address means nothing.** Any program on the phone can open it, so it is one more "look":
+what is acted on is a request for a trip in the folder, removed first and no more than
+three seconds old, and what an address says after its name is not read. Opened with
+nothing in the folder, or with a request that is old or was made from a field of the
+app's own, the app shows its ordinary screen and opens no microphone. The request
+carries the process number of the app the keyboard is in, **a number and never a
+name**; the app believes the name the system gives only when it comes with that number
+(`HostPairing`). The recording a trip begins has no keyboard watching it at first: in
+front the app's own screen and limit hold it, and once the app is no longer in front a
+keyboard has eight seconds to say that it is there for it, once, and three after that
+as for any other. None in that time, and it ends with its sentence kept in the app.
 
 **One thing crosses another way: how loud the voice is, twenty times a second.** A file
 written whole is wrong for that, so the app makes a file of eight bytes for each
@@ -346,9 +383,12 @@ which 測試資訊 says; the keyboard's key cannot be tried in it.
 
 A simulator booted this way has no window, and nothing is pressed in anybody's session.
 A simulated iPhone has no picture in picture: the switch is disabled there and a line
-says so. A simulated iPad has it. **Never put the window up in a simulator and send it a
-request: the microphone a simulator opens is the Mac's**, and macOS asks the person at
-the Mac about it.
+says so. A simulated iPad has it. **A build for a simulator has no microphone in it**
+(`App/Microphone.swift`): the microphone a simulator opens is the Mac's, macOS asks the
+person at the Mac about it, and a trip begins a recording with nobody pressing anything
+in the app. So since 2026-12-28 such a build listens to nothing, always, with no switch
+that says otherwise; what it "hears" is silence, and with `-SayingTypeDemoText` a
+stand-in writes the sentence.
 To have the keyboard come up in it, with nobody to add it in the settings:
 
 ```bash
@@ -384,6 +424,30 @@ them where an app would, in a file of its own that it maps a second time to read
 that from there on what is filmed is what a phone does. `xcrun simctl io booted
 recordVideo` films it.
 
+**A trip can be run there, as far as "which app".** A simulator says Full Access is
+off, has no window on an iPhone, and its record never names the app the keyboard is in
+(section 71). Four settings stand in for those, in a simulator's debug build and no
+other, and everything else is then what a phone does: the request, the app opened by
+its address, the two ways back, the keyboard that takes the recording, the sentence
+typed.
+
+```bash
+xcrun simctl spawn booted defaults write -g SayingTypeDemoText "今天下午三點開會"
+xcrun simctl spawn booted defaults write -g SayingTypeDemoFullAccess -bool YES
+xcrun simctl spawn booted defaults write -g SayingTypeDemoWindow pretend    # an iPhone; an iPad has a real one
+xcrun simctl spawn booted defaults write -g SayingTypeDemoHost com.apple.Preferences
+#  SayingTypeDemoWay address       the first way back is said to be missing, so the second is tried
+#  SayingTypeDemoKey trip          for a photograph: opening, taken, noApp, busy
+```
+
+They are written for every program in the simulator, since the keyboard starts the app
+with no arguments. **The build has to carry its entitlements for this**, or the two
+share no folder: `CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO`.
+**Such a build holds the team's identifier in every program of it, taken from Xcode's
+own accounts, even when made from a copy with no `Local.xcconfig`**: delete it and the
+log of its build when done, and share neither. Nothing in the repository presses the
+keyboard's button; the presses of section 71 were made by a test kept outside it.
+
 **Look at the photographs after any change to a screen**, as on the Mac.
 
 ## What is where
@@ -399,6 +463,9 @@ App/                       the app
   KeyboardSteps.swift        how to switch the keyboard on, and a field to try it in
   PhoneRecorder.swift        the microphone, as 16 kHz mono, and the one kind of session
   Standby.swift              the small window, and the picture drawn into it
+  HostApp.swift              for a trip: which app the keyboard was in, and the ways back;
+                             the one file in the app that uses what Apple has not published
+  Microphone.swift           what the app asks of a microphone, and the nothing a simulator has
   Demo.swift                 launch arguments for photographs, debug builds only
   Assets.xcassets/           the icon, as the user's logo pack gave it
 Keyboard/                  the keyboard extension
@@ -408,6 +475,7 @@ Keyboard/                  the keyboard extension
   KeyboardDemo.swift             states to photograph and a voice to film, in a simulator's debug build only
 Shared/                    compiled into both programs
   RoundFace.swift            the round button that listens, as the app and the keyboard draw it
+  Runtime.swift              looks a method up by name and holds it to its shape before a call
 Config/                    build settings, Info.plists, entitlements
 SayingType.xcodeproj/      two targets and no code
 ```
@@ -434,7 +502,9 @@ crosses in (`Loudness`, `LoudnessLine`), how far out that puts the ring round th
 keyboard's button and how much room the ring has (`VoiceRing`, `KeyboardRoom`), whether
 a field holds a word still being
 chosen (`HalfTyped`), and what passes between the key and the app and what the app does
-about it (`KeySignal`, `KeyAnswer`, `KeyWatch`, `StandingBy`) are in the package, in
+about it (`KeySignal`, `KeyAnswer`, `KeyWatch`, `StandingBy`), and a trip, with whether
+a name is believed, the addresses of the second way back and its words (`Trip`,
+`HostPairing`, `ReturnAddress`, `TripWords`) are in the package, in
 `Sources/SayingTypePhone/`, so that they are tested on a Mac by `./Scripts/test.sh` with
 no phone. So are those for the second recogniser: what a person chose (`PhoneSettings`),
 who writes a sentence and when the model is held (`ModelUse`), and the carrying out of it
@@ -457,8 +527,8 @@ keyboard is given little memory, and holds no dictionary, no rules and no engine
   changing how a term itself is written, and no lesson taught on the phone going back
   to the Mac.
 - No letters on the keyboard. The person's own keyboard is one press of the globe away.
-- No dictating from the keyboard unless the app is standing by, and the window is put up
-  by hand each time: the system starts one only at a person's tap.
+- No refusing a trip from a place that closes when it is left: a share sheet, Spotlight,
+  a notification's reply. And no trip that is known to work on a phone, yet.
 - No way to carry a sentence to the keyboard afterwards. One that did not reach its
   field is in the app, to be copied.
 - The words that explain Full Access are a first draft.

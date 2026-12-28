@@ -11,6 +11,10 @@ public struct KeyRequest: Codable, Equatable, Sendable {
         case stop
         /// Close it and keep the sentence: the field is no longer in front of anybody.
         case cancel
+        /// Come to the front, open the microphone for one sentence, and go back to
+        /// where the keyboard is: a press with the app not standing by. The keyboard
+        /// opens the app as it leaves this; see `Trip`.
+        case trip
     }
 
     /// Which press of the key this is. A start and the stop or cancel that ends it carry
@@ -18,11 +22,18 @@ public struct KeyRequest: Codable, Equatable, Sendable {
     public var id: UUID
     public var date: Date
     public var what: What
+    /// For a trip: the process number of the app the keyboard is in, as the keyboard's
+    /// own controller says it, or nil when it does not say. **A number and never a
+    /// name**: it tells the app nothing of which app that is, only whether what the
+    /// system names is the same one, and whether the keyboard that comes up afterwards
+    /// is in it (`HostPairing`).
+    public var host: Int32?
 
-    public init(id: UUID, date: Date, what: What) {
+    public init(id: UUID, date: Date, what: What, host: Int32? = nil) {
         self.id = id
         self.date = date
         self.what = what
+        self.host = host
     }
 }
 
@@ -52,16 +63,41 @@ public struct StandbyState: Codable, Equatable, Sendable {
     /// was given from the start. A keyboard believes it only of its own press, and
     /// never past `KeyDictation.longestWait`.
     public var mayTake: TimeInterval?
+    /// The recording for `press` came by a trip and no keyboard has taken it yet: the
+    /// keyboard that pressed went off the screen when the app came to the front, and
+    /// may not be the one that comes up afterwards. Nil for every other recording, and
+    /// from the moment a keyboard has said that it is there for this press.
+    public var awaits: Awaited?
+    /// Whether the app is the one in front. A keyboard that is on the screen then is in
+    /// a field of the app's own, and makes no trip from it. Nil reads as not in front.
+    public var inFront: Bool?
+
+    /// What a keyboard is told of a recording that waits to be taken.
+    public struct Awaited: Codable, Equatable, Sendable {
+        /// The process number the keyboard that pressed gave for the app it was in, or
+        /// nil when it gave none. A keyboard in another app does not take the recording.
+        public var host: Int32?
+        /// When the app began to listen, for the clock under the button of the keyboard
+        /// that takes it. Nil while the microphone is still being opened.
+        public var since: Date?
+
+        public init(host: Int32? = nil, since: Date? = nil) {
+            self.host = host
+            self.since = since
+        }
+    }
 
     public init(
         date: Date, standing: Bool, doing: Doing, press: UUID? = nil,
-        mayTake: TimeInterval? = nil
+        mayTake: TimeInterval? = nil, awaits: Awaited? = nil, inFront: Bool? = nil
     ) {
         self.date = date
         self.standing = standing
         self.doing = doing
         self.press = press
         self.mayTake = mayTake
+        self.awaits = awaits
+        self.inFront = inFront
     }
 
     /// Whether this was said recently enough to be believed, `age` being how long ago.
@@ -75,11 +111,13 @@ public struct StandbyState: Codable, Equatable, Sendable {
 /// it is doing. Three small files in the folder the two share, and a notification that
 /// says only "look".
 ///
-/// **A notification carries no authority.** Any program on the phone can post one. What
-/// the app acts on is a request in the shared folder, which nobody else can write, and it
-/// is removed before it is acted on, so that it is good for once. One that cannot be
-/// removed is not acted on. How old a request may be is `KeyAnswer`'s to say: a request to
-/// begin has two seconds, and one to stop has as long as there is a recording to stop.
+/// **A notification carries no authority, and neither does the app's address.** Any
+/// program on the phone can post the one and open the other. What the app acts on is a
+/// request in the shared folder, which nobody else can write, and it is removed before
+/// it is acted on, so that it is good for once. One that cannot be removed is not acted
+/// on. How old a request may be is `KeyAnswer`'s to say: a request to begin has two
+/// seconds, one for a trip three, and one to stop has as long as there is a recording
+/// to stop.
 ///
 /// **A keyboard is not always told that it has gone**: the app it is in can be ended
 /// under it. So while the app listens for a keyboard, the keyboard says every second that
@@ -108,11 +146,13 @@ public struct KeySignal: Sendable {
     // MARK: - The keyboard asks
 
     /// Leaves a request, in place of whatever request was waiting.
+    ///
+    /// - Parameter host: for a trip, the process number of the app the keyboard is in.
     @discardableResult
-    public func ask(_ what: KeyRequest.What, id: UUID, at date: Date = Date()) throws
-        -> KeyRequest
-    {
-        let request = KeyRequest(id: id, date: date, what: what)
+    public func ask(
+        _ what: KeyRequest.What, id: UUID, host: Int32? = nil, at date: Date = Date()
+    ) throws -> KeyRequest {
+        let request = KeyRequest(id: id, date: date, what: what, host: host)
         try makeFolder()
         try Self.encoder.encode(request).write(to: requestFile, options: [.atomic])
         return request
@@ -143,20 +183,44 @@ public struct KeySignal: Sendable {
 
     // MARK: - The keyboard is still on the screen
 
+    /// What a keyboard last said of being on the screen.
+    public struct There: Equatable, Sendable {
+        /// How long ago it said so.
+        public var age: TimeInterval
+        /// The press it said it for, or nil when it named none.
+        public var press: UUID?
+
+        public init(age: TimeInterval, press: UUID? = nil) {
+            self.age = age
+            self.press = press
+        }
+    }
+
     /// The keyboard, every second while it asks, is listened for or waits for its
     /// sentence.
-    public func sayThere(at date: Date = Date()) {
+    ///
+    /// - Parameter press: the press it is there for. A recording that came by a trip is
+    ///   taken only by a word that names its press (`KeyWatch.takes`).
+    public func sayThere(for press: UUID? = nil, at date: Date = Date()) {
         try? makeFolder()
-        try? Data(String(date.timeIntervalSinceReferenceDate).utf8).write(
-            to: thereFile, options: [.atomic])
+        var words = String(date.timeIntervalSinceReferenceDate)
+        if let press { words += "\n" + press.uuidString }
+        try? Data(words.utf8).write(to: thereFile, options: [.atomic])
+    }
+
+    /// What the keyboard last said, or nil when it never did.
+    public func there(at date: Date = Date()) -> There? {
+        guard let data = try? Data(contentsOf: thereFile) else { return nil }
+        let lines = String(decoding: data, as: UTF8.self).split(
+            separator: "\n", omittingEmptySubsequences: false)
+        guard let first = lines.first, let stamp = TimeInterval(first) else { return nil }
+        let press = lines.count > 1 ? UUID(uuidString: String(lines[1])) : nil
+        return There(age: date.timeIntervalSinceReferenceDate - stamp, press: press)
     }
 
     /// How long ago the keyboard last said it, or nil when it never did.
     public func thereAge(at date: Date = Date()) -> TimeInterval? {
-        guard let data = try? Data(contentsOf: thereFile),
-            let stamp = TimeInterval(String(decoding: data, as: UTF8.self))
-        else { return nil }
-        return date.timeIntervalSinceReferenceDate - stamp
+        there(at: date)?.age
     }
 
     // MARK: - The app says
@@ -250,14 +314,31 @@ public struct KeySignal: Sendable {
 /// the keyboard waits for an answer; the app idle; the recogniser ready; and the window
 /// up, so that the app opens a microphone for a keyboard only while it can be seen to be
 /// standing by.
+///
+/// **A request for a trip is held to more still, and to something else**: the window is
+/// not asked of it, since a trip is how the app comes to stand by; the app has to be the
+/// one in front, where its own screen shows the recording, and the recogniser ready.
+/// While it is neither the request waits, in the app's memory and no longer in the
+/// folder, for as long as it is fresh and not a moment longer. A press made in a field
+/// of the app's own is refused: there is nowhere to go back to.
 public enum KeyAnswer {
 
     /// How old a request to begin may be.
     public static let longestStart: TimeInterval = 2
+    /// How old a request for a trip may be when the microphone is asked for. Longer
+    /// than a start's, because the app may have to be started first: on the phone that
+    /// took 0.7 s from the key to listening (`docs/measurements.md` section 52). Short
+    /// enough that an app opened by hand a while after a press does not begin to listen.
+    public static let longestTrip: TimeInterval = 3
 
     public enum Action: Equatable, Sendable {
         /// Open the microphone, for the press the request names.
         case begin
+        /// Open the microphone for that press, in front, and make the trip (`Trip`).
+        case beginTrip
+        /// A trip that cannot begin yet: the app is not in front, or the recogniser is
+        /// not ready. The request is kept and asked about again, while it is fresh.
+        case wait
         /// End the recording; its sentence goes back to the keyboard that asked.
         case finish
         /// End the recording; its sentence stays in the app.
@@ -277,11 +358,17 @@ public enum KeyAnswer {
         /// A sentence is already in hand.
         case busy
         case noRecording
+        /// The press was made in a field of the app's own.
+        case ownField
     }
 
+    /// - Parameters:
+    ///   - isInFront: the app is the one on the screen and in use. Asked of a trip only.
+    ///   - fromOwnField: the process number the request gives is this app's own.
     public static func action(
         for what: KeyRequest.What, age: TimeInterval, phase: PhoneDictation.Phase,
-        isStandingBy: Bool, engineIsReady: Bool
+        isStandingBy: Bool, engineIsReady: Bool, isInFront: Bool = false,
+        fromOwnField: Bool = false
     ) -> Action {
         let isRecording = phase == .opening || phase == .listening
         switch what {
@@ -297,6 +384,12 @@ public enum KeyAnswer {
             guard isStandingBy else { return .nothing(.notStandingBy) }
             guard engineIsReady else { return .nothing(.engineNotReady) }
             return .begin
+        case .trip:
+            guard age >= -1, age <= longestTrip else { return .nothing(.tooOld) }
+            guard !fromOwnField else { return .nothing(.ownField) }
+            guard phase == .idle else { return .nothing(.busy) }
+            guard isInFront, engineIsReady else { return .wait }
+            return .beginTrip
         }
     }
 }
@@ -334,15 +427,65 @@ public enum KeyWatch {
         guard let thereAge else { return false }
         return thereAge >= -1 && thereAge <= longestUnheld
     }
+
+    // MARK: - A recording that came by a trip
+
+    /// How long a recording that came by a trip waits, once the app has left the front,
+    /// for a keyboard to say for the first time that it is there for it. Longer than
+    /// `longestUnheld`, once: the keyboard that pressed went off the screen as the app
+    /// came up, the one that comes up afterwards may be a new program, and a browser is
+    /// reported to come back with its field not in use, so that a person has to touch
+    /// it again (`docs/measurements.md` section 71).
+    public static let longestUntaken: TimeInterval = 8
+
+    /// Where such a recording stands while no keyboard has taken it.
+    public enum Untaken: Equatable, Sendable {
+        /// The app is in front. Its own screen shows the recording, with its clock and
+        /// its limit, and no keyboard is asked for.
+        case inFront
+        /// The app left the front this long ago.
+        case left(TimeInterval)
+    }
+
+    /// Whether a recording that came by a trip, and that no keyboard has taken, goes
+    /// on. From the moment a keyboard has taken it, `verdict(isRecording:thereAge:)`
+    /// is asked instead, as of any other recording the key began.
+    public static func verdict(isRecording: Bool, untaken: Untaken) -> Verdict {
+        guard isRecording else { return .over }
+        switch untaken {
+        case .inFront:
+            return .goOn
+        case .left(let ago):
+            // A leaving dated ahead is a clock that was wrong, and buys no time.
+            return ago >= -1 && ago <= longestUntaken ? .goOn : .endForSilence
+        }
+    }
+
+    /// Whether what a keyboard last said takes a recording that came by a trip: said
+    /// for that press, a moment ago, and since the app left the front. What a keyboard
+    /// said before that it said from the field the app then covered.
+    ///
+    /// - Parameter leftAgo: how long ago the app left the front, or nil while it is
+    ///   in front, when nothing is taken.
+    public static func takes(_ there: KeySignal.There?, press: UUID, leftAgo: TimeInterval?)
+        -> Bool
+    {
+        guard let there, let leftAgo, there.press == press, isThere(there.age) else {
+            return false
+        }
+        return there.age <= leftAgo
+    }
 }
 
 /// When the app stops standing by, by itself.
 public enum StandingBy {
 
-    /// How long the window stays with no sentence said. A window nobody is using is a
-    /// program kept running for nothing, and a person who forgot it would find it there
-    /// the next morning.
-    public static let longestIdle: TimeInterval = 300
+    /// How long the window stays with no sentence said: ten minutes, the user's own
+    /// figure of 2026-12-28, where it was five. A window nobody is using is a program
+    /// kept running for nothing, and a person who forgot it would find it there the next
+    /// morning; and a model that was chosen is held, a gigabyte of it, for as long as
+    /// the window stands.
+    public static let longestIdle: TimeInterval = 600
 
     /// - Parameters:
     ///   - idle: how long since the last sentence ended, or since the window went up.

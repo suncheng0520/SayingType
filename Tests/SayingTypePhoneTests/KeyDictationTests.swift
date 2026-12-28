@@ -99,7 +99,7 @@ struct KeyDictationTests {
         #expect(key.remark == .notStandingBy)
     }
 
-    @Test("a press then asks nothing of anybody: the key opens no app and no microphone")
+    @Test("where no trip may be made a press asks nothing of anybody: no app, no microphone")
     func pressOpensNothing() {
         var key = KeyDictation()
         #expect(key.pressed(at: noon, press: press).isEmpty)

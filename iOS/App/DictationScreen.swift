@@ -10,6 +10,12 @@ import SwiftUI
 ///
 /// Above the test facts, a row says which recogniser writes the sentences and opens the
 /// sheet where that is chosen; `Recogniser.swift`.
+///
+/// **While a recording that came by a trip is in front, the list and the round button
+/// give way to `TripControls`**: the person is on their way back to the app they were
+/// typing in, and nothing here may look like the way to finish the sentence. The first
+/// trial of a trip had such a button, and what was said went to this app's list and
+/// not to the field (`docs/backlog.md`, P3).
 struct DictationScreen: View {
     let model: DictationModel
     @State private var showsKeyboardSteps = Demo.screen == "keyboard" || Demo.screen == "typing"
@@ -29,23 +35,29 @@ struct DictationScreen: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 12)
                     .padding(.bottom, 4)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        warnings
-                        if let newest = model.sentences.first {
-                            NewestSentence(sentence: newest, model: model) { teaching = newest }
-                            earlier
-                        } else {
-                            welcome
+                if let trip = model.tripOnScreen {
+                    TripControls(model: model, trip: trip)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            warnings
+                            if let newest = model.sentences.first {
+                                NewestSentence(sentence: newest, model: model) {
+                                    teaching = newest
+                                }
+                                earlier
+                            } else {
+                                welcome
+                            }
+                            RecogniserRow(model: model) { showsRecogniser = true }
+                            TestFacts(model: model)
                         }
-                        RecogniserRow(model: model) { showsRecogniser = true }
-                        TestFacts(model: model)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Divider()
+                    ListeningControls(model: model)
                 }
-                Divider()
-                ListeningControls(model: model)
             }
             .navigationTitle("SayingType")
             .navigationBarTitleDisplayMode(.inline)
@@ -66,6 +78,15 @@ struct DictationScreen: View {
             .sheet(isPresented: $showsTaughtWords) { TaughtWords(model: model) }
             .sheet(isPresented: $showsRecogniser) { RecogniserSheet(model: model) }
             .sheet(item: $teaching) { TeachSheet(sentence: $0, model: model) }
+            .onChange(of: model.tripOnScreen != nil) { _, isOnATrip in
+                // Whatever was open when the app was left is not what a trip comes to:
+                // the window grows out of the card on this screen.
+                guard isOnATrip else { return }
+                showsKeyboardSteps = false
+                showsTaughtWords = false
+                showsRecogniser = false
+                teaching = nil
+            }
             .onChange(of: model.sentences.first?.id, initial: true) {
                 // For a photograph of the form, which has to have a sentence to open on.
                 guard Demo.screen == "teach", !hasShownDemo, let newest = model.sentences.first
@@ -253,8 +274,8 @@ private struct StandingByControl: View {
 
     private static let minutes = Int(StandingBy.longestIdle / 60)
     private static let words =
-        "打開後，在別的 app 裡也能用鍵盤的麥克風鍵。畫面上會留一個小視窗，"
-        + "\(minutes) 分鐘沒說話就收起來。麥克風只在你說話時打開。"
+        "打開後，在別的 app 裡按鍵盤的麥克風鍵就直接錄，不用先跳到這裡。"
+        + "小視窗 \(minutes) 分鐘沒說話就收起來。麥克風只在你說話時打開。"
 }
 
 /// The button, with the level and the clock above it while it listens.
@@ -307,6 +328,50 @@ private struct ListeningControls: View {
         case .listening: "點一下結束"
         case .recognising: "辨識中…"
         }
+    }
+}
+
+/// What the screen shows while a recording that came by a trip is in front: that the
+/// app is listening, with the level and the clock, one line, and a small 取消.
+///
+/// **No button here is the way to finish.** The sentence is finished on the keyboard,
+/// in the app the person was typing in, which is where it is typed. 取消 ends the
+/// recording and keeps what was said on this app's list, as the keyboard's own cancel
+/// does; it is a word and not a button to look at, so that it is not pressed for done.
+private struct TripControls: View {
+    let model: DictationModel
+    let trip: Trip
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Spacer(minLength: 12)
+            Text(model.dictation.phase == .listening ? "聆聽中" : "麥克風啟動中…")
+                .font(.title2.weight(.semibold))
+            HStack(spacing: 12) {
+                LevelBars(level: model.level)
+                Text(PhoneDictation.clock(model.elapsed, of: model.limit))
+                    .font(.callout.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            .frame(height: 28)
+            .opacity(model.dictation.phase == .listening ? 1 : 0)
+            Text(TripWords.line(for: trip))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Spacer(minLength: 12)
+            Button(TripWords.cancel, action: model.cancelTrip)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .buttonStyle(.plain)
+                .padding(.vertical, 12)
+                .padding(.horizontal, 24)
+                .contentShape(Rectangle())
+                .accessibilityHint("結束錄音，句子留在 SayingType 裡")
+                .padding(.bottom, 8)
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -364,6 +429,16 @@ private struct TestFacts: View {
                 }
                 if model.recogniser == .model, let left = PhoneModel.memoryLeft {
                     fact("app 還能用的記憶體", "\(left) MB")
+                }
+                if let trip = model.trip {
+                    // How the last press that brought the app forward went. Never
+                    // which app it came from: a trip has no room for that.
+                    fact("上一次從鍵盤跳過來", TripWords.outcome(of: trip))
+                    fact("試過的方法", TripWords.tried(in: trip))
+                    fact("原本的 app", TripWords.host(in: trip))
+                    fact("小視窗", TripWords.window(in: trip))
+                    fact("按下後幾毫秒開始", TripWords.began(of: trip))
+                    fact("開始後幾毫秒", TripWords.times(of: trip))
                 }
             }
             .padding(.top, 6)

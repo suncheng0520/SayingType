@@ -8,7 +8,7 @@ struct KeyWordsTests {
 
     private static let remarks: [KeyDictation.Remark] = [
         .notStandingBy, .noAnswer, .refused, .appWentQuiet, .noSentence, .notInTime,
-        .cameTooLate, .couldNotType,
+        .cameTooLate, .couldNotType, .appDidNotOpen, .appIsBusy,
     ]
 
     /// Every line the keyboard can show under its button.
@@ -34,11 +34,11 @@ struct KeyWordsTests {
         for remark in Self.remarks {
             switch remark {
             case .notStandingBy, .noAnswer, .refused, .appWentQuiet, .noSentence, .notInTime,
-                .cameTooLate, .couldNotType:
+                .cameTooLate, .couldNotType, .appDidNotOpen, .appIsBusy:
                 break
             }
         }
-        #expect(Set(Self.remarks.map { "\($0)" }).count == 8)
+        #expect(Set(Self.remarks.map { "\($0)" }).count == 10)
     }
 
     @Test("nothing is longer than two lines", arguments: everything)
@@ -74,6 +74,8 @@ struct KeyWordsTests {
         #expect(!without.contains("鍵盤待命"))
         #expect(with.contains("鍵盤待命"))
         #expect(!with.contains("允許完整取用"))
+        // Said only in a field of the app's own: whoever reads it is already there.
+        #expect(!with.contains("SayingType"))
     }
 
     @Test("what else went wrong is said the same with Full Access and without")
@@ -119,5 +121,23 @@ struct KeyWordsTests {
         _ = key.looked(answers: nil, isOnScreen: true, at: noon.addingTimeInterval(12))
         #expect(key.phase == .gaveUp(press))
         #expect(KeyWords.button(key) == "開始說話")
+    }
+
+    @Test("where a press is a trip the button says so, to whoever cannot see the screen change")
+    func buttonNamesOfATrip() throws {
+        var key = KeyDictation()
+        key.field(allowsTrip: true)
+        #expect(KeyWords.button(key) == "開始說話，會先打開 SayingType 再回來")
+        _ = key.pressed(at: noon, press: press)
+        #expect(KeyWords.button(key) == "正在打開 SayingType")
+        _ = key.openingFailed()
+        #expect(KeyWords.line(for: try #require(key.remark), canReadApp: true).contains("再按一次"))
+    }
+
+    @Test("a trip that came to nothing says what to do, and never where to go")
+    func tripLines() {
+        // Not "go to SayingType": the press was the way there.
+        #expect(KeyWords.line(for: .appDidNotOpen, canReadApp: true) == "SayingType 沒有打開\n再按一次")
+        #expect(KeyWords.line(for: .appIsBusy, canReadApp: true) == "SayingType 正在忙\n等一下再按")
     }
 }

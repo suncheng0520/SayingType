@@ -65,6 +65,31 @@ struct AbsenceTests {
         #expect(absence.afterFailure(isSecondAttempt: false) == .believeIt)
     }
 
+    @Test("a recording that leaves with the window: a failure is said, as while standing by")
+    func behindTheWindow() {
+        // One that came by a trip: the app leaves the front with its window up and the
+        // recording goes on, as one the key begins while the app stands by does.
+        var absence = Absence()
+        absence.sentenceBegan()
+        absence.left(sentenceInHand: true, goesOnBehindWindow: true)
+        #expect(!absence.isOnScreen)
+        #expect(!absence.wasAwayDuringSentence)
+        // The keyboard is waiting for it: said, and not kept until somebody opens the app.
+        #expect(absence.afterFailure(isSecondAttempt: false) == .believeIt)
+
+        // Without the window the leaving ends the recording, and excuses a failure.
+        var ended = Absence()
+        ended.sentenceBegan()
+        ended.left(sentenceInHand: true, goesOnBehindWindow: false)
+        #expect(ended.afterFailure(isSecondAttempt: false) == .keepForReturn)
+
+        // And no sentence in hand excuses nothing, window or not.
+        var idle = Absence()
+        idle.left(sentenceInHand: false, goesOnBehindWindow: true)
+        idle.sentenceBegan()
+        #expect(idle.afterFailure(isSecondAttempt: false) == .believeIt)
+    }
+
     @Test("leaving a second time, while the kept sound waits, still keeps it")
     func awayTwice() {
         var absence = Absence()

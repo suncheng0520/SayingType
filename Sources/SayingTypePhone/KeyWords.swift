@@ -20,8 +20,11 @@ public enum KeyWords {
     ///   thing to send a person to mend.
     public static func line(for remark: KeyDictation.Remark, canReadApp: Bool) -> String {
         switch remark {
+        // With Full Access this is said in a field of SayingType's own and nowhere
+        // else, since anywhere else the press is a trip. So it does not send a person
+        // to the app they are in.
         case .notStandingBy:
-            canReadApp ? "先到 SayingType\n打開「鍵盤待命」" : "要先打開\n「允許完整取用」"
+            canReadApp ? "要先打開\n「鍵盤待命」" : "要先打開\n「允許完整取用」"
         // Not "press again": an app that is keeping a sentence until it is opened refuses
         // every press, and opening it is what mends that and the other causes too.
         case .noAnswer: "沒有回應\n到 SayingType 看看"
@@ -31,6 +34,8 @@ public enum KeyWords {
         case .notInTime: "沒有等到句子\n到 SayingType 看看"
         case .cameTooLate: "來不及打進去\n句子在 SayingType 裡"
         case .couldNotType: "沒有打進去\n句子在 SayingType 裡"
+        case .appDidNotOpen: "SayingType 沒有打開\n再按一次"
+        case .appIsBusy: "SayingType 正在忙\n等一下再按"
         }
     }
 
@@ -41,7 +46,16 @@ public enum KeyWords {
     /// way while a press does nothing new.
     public static func button(_ key: KeyDictation) -> String {
         switch key.phase {
-        case .idle, .gaveUp: key.appStandsBy ? "開始說話" : "開始說話，現在不能用"
+        case .idle, .gaveUp:
+            if key.appStandsBy {
+                "開始說話"
+            } else if key.wouldTrip {
+                // Said, because the screen is about to change under whoever cannot see it.
+                "開始說話，會先打開 SayingType 再回來"
+            } else {
+                "開始說話，現在不能用"
+            }
+        case .opening: "正在打開 SayingType"
         case .asking: "麥克風啟動中"
         case .listening: "結束說話"
         case .awaiting: "辨識中"

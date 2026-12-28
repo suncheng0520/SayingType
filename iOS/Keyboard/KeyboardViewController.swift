@@ -1,3 +1,4 @@
+import SayingTypePhone
 import SwiftUI
 import UIKit
 
@@ -18,6 +19,17 @@ import UIKit
 ///
 /// **The screen's clock is here too**, for the ring that follows the voice: it runs
 /// only while the model asks for it, which is while the app listens for this keyboard.
+///
+/// **And the two things a trip needs of a keyboard** (`Trip`), which only a controller
+/// can do. It opens the app the keyboard belongs to, by the call Apple publishes for
+/// opening an address, reached along the chain of responders because an extension is
+/// handed no application object: an Apple engineer gave this way for a keyboard opening
+/// its own app, and `docs/measurements.md` section 52 has it. And it reads which
+/// process the keyboard is shown in, `_hostProcessIdentifier`, which Apple has not
+/// published: **a number, read and never set, looked up by name and held to what it is
+/// expected to give before it is read** (`Runtime`). If it is not there the keyboard
+/// says nothing of where it is, and the trip ends with the app in front. Nothing is
+/// replaced and nothing runs when the keyboard's program is loaded.
 final class KeyboardViewController: UIInputViewController {
 
     private let model = KeyboardModel()
@@ -35,6 +47,14 @@ final class KeyboardViewController: UIInputViewController {
         model.readyTap = { [weak self] in self?.tapFeel.prepare() }
         model.tap = { [weak self] in self?.tapFeel.impactOccurred() }
         model.wantsFrames = { [weak self] wanted in self?.runFrames(wanted) }
+        model.openApp = { [weak self] done in
+            guard let self else { return done(false) }
+            self.openApp(done)
+        }
+        model.hostNumber = { [weak self] in
+            guard let self else { return nil }
+            return Runtime.number(of: self, NSSelectorFromString("_hostProcessIdentifier"))
+        }
 
         let host = UIHostingController(rootView: KeyboardView(model: model))
         host.view.backgroundColor = .clear
@@ -63,6 +83,11 @@ final class KeyboardViewController: UIInputViewController {
         watchTheHost()
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        model.cameOnScreen()
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         for watch in hostWatches { NotificationCenter.default.removeObserver(watch) }
@@ -73,6 +98,34 @@ final class KeyboardViewController: UIInputViewController {
     private func runFrames(_ wanted: Bool) {
         frames?.stop()
         frames = wanted ? Frames(for: model) : nil
+    }
+
+    /// Opens the app this keyboard belongs to, by its address, which says nothing: what
+    /// the app is to do is in the request the model left before this.
+    private func openApp(_ done: @escaping @MainActor @Sendable (Bool) -> Void) {
+        typealias Open =
+            @convention(c) (
+                AnyObject, Selector, NSURL, NSDictionary, (@convention(block) (Bool) -> Void)?
+            ) -> Void
+        let selector = NSSelectorFromString("openURL:options:completionHandler:")
+        guard let address = URL(string: Trip.appAddress) else { return done(false) }
+        var responder: UIResponder? = self
+        var steps = 0
+        while let current = responder, steps < 40 {
+            if current is UIApplication,
+                let method = class_getInstanceMethod(type(of: current), selector),
+                Runtime.gives(method, "v", arguments: 3)
+            {
+                let open = unsafeBitCast(method_getImplementation(method), to: Open.self)
+                open(current, selector, address as NSURL, NSDictionary()) { opened in
+                    Task { @MainActor in done(opened) }
+                }
+                return
+            }
+            responder = current.next
+            steps += 1
+        }
+        done(false)
     }
 
     /// The app being typed into leaving the front: a recording in hand is cancelled and

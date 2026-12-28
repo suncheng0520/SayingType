@@ -865,7 +865,7 @@ decisions are values in `SayingTypePhone`, tested on a Mac.
   still in memory and is given to the engine again. An app ended while away loses the
   sentence, because the sound is nowhere else.
 - **The keyboard holds nothing of the pipeline.** No dictionary, no rules, no engine. It
-  links `SayingTypePhone` and the system's frameworks, and is half a megabyte.
+  links `SayingTypePhone` and the system's frameworks, and is a megabyte.
 - **The keyboard reads nothing of what is typed around it** and has no network code,
   with Full Access or without. Full Access is asked for because without it a keyboard
   shares no folder with its app.
@@ -886,12 +886,12 @@ A keyboard may not listen: the phone refused it fourteen times of fourteen (sect
 is built is the third shape, at their word on 2026-12-26: **the app stays alive behind
 a picture-in-picture window, and the keyboard's key asks it for a sentence.**
 
-- **The window is what keeps the app running, and it is put up only by a person's
-  tap** (`Standby`). It is a layer the app draws its own frames into: its name and one
-  word, 待命中, 聆聽中 or 辨識中. The system starts such a window only for a tap and
-  nothing here asks it to start one otherwise. It ends at the switch, at the person's
-  hand, when the system takes it, and by itself after five minutes with no sentence
-  (`StandingBy`).
+- **The window is what keeps the app running, and it is put up by a person's tap, or
+  for a trip** (`Standby`). It is a layer the app draws its own frames into: its name
+  and one word, 待命中, 聆聽中 or 辨識中. Nothing here asks for one otherwise. It ends
+  at the switch, at the person's hand, when the system takes it, and by itself after
+  ten minutes with no sentence (`StandingBy`), which were five until the user said ten
+  on 2026-12-28.
 - **The audio session is one kind for the life of the app**: play-and-record, made
   active for a recording and inactive after it (`PhoneRecorder.settleSession`). A
   record-only session took the window down 0.7 to 0.8 s after it went active, four of
@@ -928,9 +928,28 @@ a picture-in-picture window, and the keyboard's key asks it for a sentence.**
   with before it can be chosen, and what was found is written down, not a verdict, so
   that a table that changes is believed at once. A load that ends the app leaves a file
   behind (`LoadMark`) and is not begun again by itself.
-- **Nothing in the app answers an address, and the keyboard has nothing that opens an
-  app.** The keyboard has no network code, nothing of the pipeline, and no claim on
-  the microphone.
+- **With the app not standing by, a press is a trip** (`Trip`, at the user's word on
+  2026-12-28): the keyboard leaves a request and opens the app, which listens at once,
+  puts its window up and goes back by itself to the app the person was in. Going back
+  is not something Apple offers, so it rests on two things Apple has not published,
+  and on nothing else of that kind: which app the keyboard is in, and opening that app
+  again (`HostApp`, the one file in the app that uses them; in the keyboard, one
+  number read). **Every step has one answer when something is missing, refused or
+  slow: the app stays in front, still recording, and says how to go back by hand.**
+  The microphone is asked for first and the app leaves only when it listens and the
+  window is up; the name of the other app is believed only when the system's record
+  and the keyboard give the same process number (`HostPairing`), and is held in one
+  field of memory until the return is decided. Nothing unpublished is looked up until
+  a trip first needs it, so the worst a release of iOS can do is end a trip. **Nothing
+  runs as the keyboard's program loads and no method is replaced**, which other
+  projects do to learn more; the price is that a trip from a place that closes when it
+  is left, a share sheet or Spotlight, cannot be refused. Not yet on a phone;
+  `docs/measurements.md` section 71.
+- **The app has an address, and the address means nothing.** It is how a keyboard
+  brings its app forward, and any program can open it; what is acted on is the request
+  in the folder, removed first and held to its age, three seconds for a trip. The
+  keyboard has no network code, nothing of the pipeline, and no claim on the
+  microphone.
 
 What none of this has is a test of the lines that join it to the microphone, the
 window and the text field: `DictationModel`, `Standby`, `KeyboardModel`.
@@ -1174,3 +1193,32 @@ and the window says what it is.
 
 The window and the key were built on 2026-12-26, in this project's own code, once the user
 had chosen that shape (backlog P3).
+
+On 2026-12-28 the user asked for the press that finds the app not standing by to open
+it, begin listening and come back by itself, and how the product they had named does
+that. **Six descriptions were read, of five pull requests and an issue, and no changed
+file of any**; `docs/measurements.md` section 71 has each with what was taken.
+
+- From dictus-ios, by a pull request and an issue: that the system's record of whose
+  keyboard was last up can name an app the person has left, and that the keyboard's
+  own process number does not lie, so a name is believed only by its number; and that
+  an app which leaves before its microphone is open is refused one from behind.
+  **Not taken: waking the record in the keyboard by replacing a method as its program
+  loads.**
+- From openwhispr, by a pull request: that the app itself can read that record, and
+  that every unpublished name should be looked up before it is used.
+- From pulpo, by a pull request tried in a simulator only: that the call which opens
+  an app by its identifier is passed over while the caller is still coming forward,
+  and that a browser comes back with its field not in use.
+- From typr, by a pull request its author had not compiled: the order of the ways
+  back, and which places close when they are left.
+- From blurt, by a pull request: one person's reading of the named product's log, that
+  it opens the other app again by identifier once its window is up. Nothing of that
+  product itself was looked at.
+
+What this project does that none of them describes: the other app's name is never in
+an address or a file, and is learnt in the app, where three of them pass it from the
+keyboard in the address; a name is believed only when both process numbers are known
+and equal; nothing unpublished is touched until a trip first needs it; and the
+recording a trip begins is ended, its sentence kept, when no keyboard says within eight
+seconds that it is there for it.

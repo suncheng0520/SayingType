@@ -15,9 +15,12 @@
     ///     xcrun simctl spawn booted defaults delete -g SayingTypeDemoKey
     ///
     /// `SayingTypeDemoKey` is `ready`, `asking`, `listening`, `awaiting`, `off` for an
-    /// app that is not standing by, `noaccess` for no Full Access, or one of the things
-    /// that can go wrong: `noAnswer`, `refused`, `quiet`, `noSentence`, `notInTime`,
-    /// `tooLate`, `couldNotType`, `failure`. `SayingTypeDemoKeySeconds` is how long it
+    /// app that is not standing by, seen from a field of its own, `noaccess` for no
+    /// Full Access, or one of the things that can go wrong: `noAnswer`, `refused`,
+    /// `quiet`, `noSentence`, `notInTime`, `tooLate`, `couldNotType`, `failure`. Of a
+    /// trip: `trip` for a button that would make one, `opening` for the moment after
+    /// the press, `taken` for a keyboard that took the recording, `noApp` for an app
+    /// that did not come and `busy` for one with a sentence in hand. `SayingTypeDemoKeySeconds` is how long it
     /// has been listening, and the clock stands still there so that a photograph taken
     /// a second later says the same. `SayingTypeDemoKeyGlobe YES` draws the globe on a
     /// phone where the system would.
@@ -36,6 +39,13 @@
     /// would say them, in a file of the keyboard's own that it maps a second time to
     /// read, and from there on nothing knows that it is a film (`Voice`).
     struct KeyboardDemo {
+        /// `SayingTypeDemoFullAccess YES`: a simulator says Full Access is off, opens
+        /// the app and shares the folder all the same, so that nothing of a trip could
+        /// be tried there otherwise.
+        static var pretendsFullAccess: Bool {
+            UserDefaults.standard.bool(forKey: "SayingTypeDemoFullAccess")
+        }
+
         var dictation: KeyDictation
         var canReadApp = true
         var failure: String?
@@ -85,6 +95,27 @@
             case "awaiting": stop()
             case "off": break
             case "noaccess": demo.canReadApp = false
+            case "trip":
+                key.field(allowsTrip: true)
+            case "opening":
+                key.field(allowsTrip: true)
+                _ = key.pressed(at: now, press: press)
+            case "taken":
+                key.field(allowsTrip: true)
+                let waits = StandbyState(
+                    date: now, standing: true, doing: .listening, press: press,
+                    awaits: StandbyState.Awaited(since: began), inFront: false)
+                _ = key.appSaid(waits, age: 0, at: now)
+                _ = key.lookedForTrip(isOnScreen: true, host: nil, at: now)
+            case "noApp":
+                key.field(allowsTrip: true)
+                _ = key.pressed(at: began, press: press)
+                _ = key.openingFailed()
+            case "busy":
+                key.field(allowsTrip: true)
+                let busy = StandbyState(
+                    date: now, standing: false, doing: .recognising, press: UUID())
+                _ = key.appSaid(busy, age: 0, at: now)
             case "noAnswer":
                 ask()
                 _ = key.tick(

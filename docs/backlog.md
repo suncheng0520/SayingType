@@ -706,10 +706,11 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   each one a thing nothing has shown: several sentences in a row; the watch by itself,
   with no cancel arriving, since whether the cancel or the watch ended that recording
   cannot be told without a record; the window closed by hand while a sentence is being
-  said; a recording to its limit; five minutes with nothing said; the phone locking
+  said; a recording to its limit; ten minutes with nothing said, which were five until
+  2026-12-28; the phone locking
   itself in the middle of a sentence; music playing in another app, and Bluetooth
   headphones; the battery over an evening; another field of the same app tapped while a
-  sentence is on its way, which nothing in the keyboard looks for. **Of the five minutes, one thing has been
+  sentence is on its way, which nothing in the keyboard looks for. **Of the five minutes, as they then were, one thing has been
   seen, and it is probably no fault**: on 2026-12-27 the window was still up eleven
   minutes after it went up, switched on once and not touched by the user's account. The
   same pictures show that a sentence had been dictated that morning, and the count is
@@ -723,10 +724,12 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
 - [ ] **P14. What was chosen for the user, each theirs to change.** The button carries
   no word, since the user said on 2026-12-26 that a microphone symbol is enough, and
   says what is happening by its colour, as the app's does (P21). One press begins and
-  one ends. Standing by ends after five minutes with no sentence. A recording the key
+  one ends. Standing by ends after ten minutes with no sentence, the user's own figure
+  of 2026-12-28 where five had been chosen for them. A recording the key
   began has the app's limit of two minutes, and the clock under the button is the
-  app's, with that limit. When the app is not standing by the button opens nothing, is
-  grey, and a line under it says where to switch it on. Chosen in P21 and theirs to
+  app's, with that limit. When the app is not standing by the button makes a trip to
+  the app and back (P23); where no trip can be made it is
+  grey, and a line under it says why. Chosen in P21 and theirs to
   change: the three marks ， 。 ？, a delete that repeats ten times a second and stops
   by itself after ten seconds, a light tap when the button turns red, and what each
   line under the button says.
@@ -738,7 +741,13 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
 - [ ] **P16. Before anybody else is given this: what Apple makes of the window.** It
   shows no film and is held up so that the app may be asked to listen. Nothing here
   has been before App Review, and of the products that do the same only what they say
-  of themselves was read. It decides nothing for a build on one's own phone.
+  of themselves was read. It decides nothing for a build on one's own phone. **And
+  since P23 the window is begun without a tap in the app**, for a press of the
+  keyboard's button, where Apple's page on a player of one's own says "Only begin PiP
+  playback in response to user interaction and never programmatically. The App Store
+  review team rejects apps that fail to follow this requirement." P23 also uses two
+  things Apple has not published, which the user chose knowing the store may refuse
+  them.
 - [ ] **P17. A stop that cannot be removed is not obeyed.** `KeySignal.take` answers
   `.stuck` without saying what the request was, so the app does nothing, and a stop
   waits for the watch: the keyboard stops saying it is there at most 6 s after its
@@ -856,6 +865,52 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   nothing that passes it over. The synthetic voice is evenly loud, so in the film the
   ring stands out through a phrase and comes back in the pauses; a person's voice
   varies more.
+- [ ] **P23. A press with the app not standing by: to the app, listening at once, and
+  back by itself.** The user's word on 2026-12-28: 「當沒有待命的時候，能不能自己切到
+  APP 上，然後再切回來到原本的畫面，並且開始可以錄製聲音。」 They were told it rests on
+  two things Apple has not published, that it may stop working with an update of iOS,
+  that the App Store may refuse it, and that the app learns which app they were in,
+  uses it only to go back and neither keeps nor sends it; and chose it: 「就照第一個做
+  吧」. **Built, tested as values and run in two simulators; never on a phone**
+  (section 71). The keyboard leaves a request and opens the app by its address, which
+  means nothing by itself; the app asks for the microphone first, the window once it
+  listens, and goes back when both are there and it knows where to: by the other
+  app's identifier, and if that is missing or not obeyed within 0.7 s, by an address
+  for the four apps that have one that only brings them forward. The keyboard that
+  comes up takes the recording, and a press ends it and types the sentence. After it
+  the app is standing by. **When anything is missing, refused or slow the app stays
+  in front, still recording**, with 從螢幕底部往右滑，回到原本的 app and a small 取消
+  that keeps the sentence: no button there looks like the way to finish, which is what
+  went wrong in P3's trial. All of it is over 4.4 s after it began at the most.
+  **What only the phone can say, and 測試資訊 was made to show in one screenshot**:
+  whether the window goes up with no tap in the app while the microphone is open;
+  whether the system names the other app on iOS 27.3 with a process number that is
+  the keyboard's, since a name is believed only by its number and in a simulator the
+  record named nobody; whether the call by identifier is obeyed; and how long each
+  step took. If the record gives no number there, every trip ends with the app in
+  front, and what to do about that is decided then. **Costs, the first told to the
+  user on 2026-12-28**:
+  - **A trip from a place that closes when it is left closes it**: Spotlight, a share
+    sheet, a notification's reply, and what was typed there is lost. Other projects
+    refuse the trip there by something that runs as the keyboard's program loads and
+    replaces a method of UIKit's; the reviewing session decided against that, since a
+    keyboard that crashes is worse than a trip that should not have been made.
+  - A browser is reported to come back with its field not in use, so the person
+    touches it again; the keyboard is given eight seconds to come up for that.
+  - The head of the sentence. The microphone listens about a quarter of a second
+    after the app is in front, and the app has to be started first when it was not
+    running: 1.9 s after the press in a simulator, 0.8 s when it was running.
+  - A first press whose app takes more than 3 s to start begins nothing, and the
+    ordinary screen shows; the second press finds the app running.
+  - On a simulated iPad the keyboard took the recording and half a second later lost
+    its view and cancelled, the sentence kept in the app. Not seen on a simulated
+    iPhone and not mended; taking a recording only at the second look would mend it.
+  - Notes' address is known by repute alone, and none of the four was tried on a
+    phone. Messages' is `ichat://` and not `sms:`, which opened a new message over
+    the list in a simulator.
+  - Apple's sentence about beginning such a window only at a person's action (P16).
+  Theirs to change: ten minutes; the line's words; whether a trip is made at all, for
+  which there is no switch.
 - [ ] **P4. Before the system's question about speech recognition, say what it will say.**
   Its own words are that the sound is sent to Apple, and ours, under them, say it is not.
 - [ ] **P10. Should what is copied stay on the phone?** A question for the user. 複製

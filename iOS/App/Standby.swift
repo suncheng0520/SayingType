@@ -18,9 +18,11 @@ import os
 /// is. **The other kind of window, the one for a video call, is not here**: the header
 /// keeps it for a call that is active.
 ///
-/// **It goes up only at a tap**, never by itself and never as the app is left. It comes
-/// down at the person's word, here or by the window's own close button, and by itself
-/// when no sentence has been said for `StandingBy.longestIdle`.
+/// **It goes up at a tap, or for a trip** (`Trip`): a press of the keyboard's button
+/// with the app not standing by, which brings the app to the front, and then only once
+/// the microphone is listening for that press. Never otherwise, and never as the app is
+/// left. It comes down at the person's word, here or by the window's own close button,
+/// and by itself when no sentence has been said for `StandingBy.longestIdle`.
 ///
 /// It opens no microphone and reads no request. Whether a request is acted on is
 /// `KeyAnswer`'s to say and `DictationModel`'s to carry out; this says only whether the
@@ -47,6 +49,14 @@ final class Standby: NSObject {
     /// `stands` changed: the window went up, was asked to go, was no longer asked to
     /// because a sentence began, or went.
     @ObservationIgnored var onStanding: () -> Void = {}
+
+    /// Whether the system says a window could be put up now.
+    var isPossible: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+            if Demo.pretendsWindow { return true }
+        #endif
+        return controller?.isPictureInPicturePossible ?? false
+    }
 
     /// The window is up and has not been asked to go. Asked is counted as gone by
     /// whatever holds something only for as long as the window stands: the phone took
@@ -87,6 +97,11 @@ final class Standby: NSObject {
     /// given its kind: the system judges whether a window is possible against that.
     func prepare() {
         guard controller == nil, problem == nil else { return }
+        #if DEBUG && targetEnvironment(simulator)
+            // A simulated iPhone has no such window. For a photograph of a trip one is
+            // said to go up, and nothing is put on the screen.
+            if Demo.pretendsWindow { return }
+        #endif
         guard isSupported else {
             problem = "這台裝置不支援子母畫面，沒辦法待命。"
             Self.log.notice("picture in picture is not supported on this device")
@@ -104,8 +119,19 @@ final class Standby: NSObject {
 
     // MARK: - Up and down
 
-    /// The person asked for it, with a tap. Not to be called for any other reason.
-    func start() {
+    /// The person asked for it, with a tap; or a trip did, with its microphone
+    /// listening. Not to be called for any other reason.
+    ///
+    /// - Parameter forATrip: for the log, which is the only thing that will say
+    ///   whether the system puts a window up that nobody tapped for.
+    func start(forATrip: Bool = false) {
+        #if DEBUG && targetEnvironment(simulator)
+            if Demo.pretendsWindow, !isUp {
+                saysWhatItDoes = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.wentUp() }
+                return
+            }
+        #endif
         guard let controller, !isUp else { return }
         problem = nil
         endingBecause = nil
@@ -116,14 +142,27 @@ final class Standby: NSObject {
             Self.log.error("asked to stand by, and the system says no window is possible")
             return
         }
+        if forATrip { Self.log.notice("asking for the window for a trip, with no tap in the app") }
         saysWhatItDoes = true
         draw()
         controller.startPictureInPicture()
     }
 
+    /// A trip begins: what an earlier try at the window said went wrong is not held
+    /// against this one. That the device has no such window stays said.
+    func forgetProblem() {
+        if isSupported { problem = nil }
+    }
+
     /// - Parameter byItself: nobody asked: the window ran out of time with nothing said.
     func end(_ why: String, byItself: Bool = false) {
         guard isUp else { return }
+        #if DEBUG && targetEnvironment(simulator)
+            if Demo.pretendsWindow {
+                cameDown()
+                return
+            }
+        #endif
         let wasStanding = stands
         // Said once for each reason, not at every tick. The window is asked again each
         // second until the system says it has gone, and that is the only other line: a log

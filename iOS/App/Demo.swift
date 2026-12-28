@@ -47,6 +47,22 @@ import Foundation
 /// with commas between. What was chosen
 /// is not one of these: it is the app's own saved setting, which a launch argument can
 /// state like any other, `-recogniser qwen3-asr-0.6b` and `-dropsFinalFullStop YES`.
+///
+/// For a trip (`Trip`), which a keyboard begins: `-SayingTypeDemoWindow pretend` says
+/// the small window goes up where a simulated iPhone has none, and puts nothing on the
+/// screen. A simulator build listens to nothing whatever is asked of it (`Microphone`),
+/// and with `-SayingTypeDemoText` its sentences are written by a stand-in. These two
+/// can be set for every program in the simulator, since the keyboard starts the app
+/// with no arguments: `xcrun simctl spawn booted defaults write -g SayingTypeDemoText …`.
+///
+/// **A simulator's record never names the app the keyboard is in**: it says nobody,
+/// and then this app, cold or warm (`docs/measurements.md` section 71). So nothing
+/// after "which app" could be tried there. `-SayingTypeDemoHost com.apple.Preferences`
+/// stands in for the record's answer, in a simulator's debug build and nowhere else,
+/// and only when the keyboard gave its number: the two ways back, the keyboard that
+/// takes the recording and the sentence it types are then the real ones.
+/// `-SayingTypeDemoWay address` says the call by identifier is missing, so that the
+/// second way, by the other app's address, is the one tried.
 enum Demo {
     static var text: String? { value("SayingTypeDemoText") }
     static var screen: String? { value("SayingTypeDemoScreen") }
@@ -57,6 +73,9 @@ enum Demo {
     static var model: String? { value("SayingTypeDemoModel") }
     static var memoryLeft: Int? { value("SayingTypeDemoMemory").flatMap { Int($0) } }
     static var note: String? { value("SayingTypeDemoNote") }
+    static var pretendsWindow: Bool { value("SayingTypeDemoWindow") == "pretend" }
+    static var host: String? { value("SayingTypeDemoHost") }
+    static var way: String? { value("SayingTypeDemoWay") }
     /// Seconds added to the reading of the model's files.
     static var checkSeconds: Double {
         min(max(value("SayingTypeDemoCheckSeconds").flatMap { Double($0) } ?? 0, 0), 120)

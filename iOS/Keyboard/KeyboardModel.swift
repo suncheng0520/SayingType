@@ -16,8 +16,14 @@ import os
 ///
 /// **It reads nothing of what is typed around it.** It asks the text field for no context
 /// before or after the cursor, and it sends nothing anywhere: there is no network code in
-/// it, with Full Access or without. **It has nothing that opens an app**: with the app
-/// not standing by the button does nothing and a line says where to switch that on.
+/// it, with Full Access or without.
+///
+/// **It opens one app, its own, and only at a press of the round button with the app
+/// not standing by**: a trip (`Trip`). The request is left in the shared folder first;
+/// the app, in front, listens at once and goes back by itself. For that, and for that
+/// alone, the keyboard says one thing of where it is: the process number of the app it
+/// is in, a number and never a name, which the controller reads. Without Full Access no
+/// trip is made, and a line says what to switch on.
 ///
 /// **A delete held down goes on deleting, and has to stop.** When the next character
 /// goes is `HeldDelete`'s to say, which also ends it by itself. Here it ends when the
@@ -69,6 +75,13 @@ final class KeyboardModel {
     /// Whether `frame` is to be called at every frame of the screen. The controller has
     /// the screen's clock.
     @ObservationIgnored var wantsFrames: (Bool) -> Void = { _ in }
+    /// Opens the app this keyboard belongs to, and says whether the call was taken.
+    @ObservationIgnored var openApp: (@escaping @MainActor @Sendable (Bool) -> Void) -> Void = {
+        $0(false)
+    }
+    /// The process number of the app the keyboard is in, or nil when its controller
+    /// does not say.
+    @ObservationIgnored var hostNumber: () -> Int32? = { nil }
 
     @ObservationIgnored private var folder = SharedContainer.directory()
     @ObservationIgnored private var clock: Timer?
@@ -127,6 +140,8 @@ final class KeyboardModel {
     private var canReadApp: Bool {
         #if DEBUG && targetEnvironment(simulator)
             if let demo { return demo.canReadApp }
+            // A simulator says Full Access is off and shares the folder all the same.
+            if KeyboardDemo.pretendsFullAccess { return folder != nil }
         #endif
         return hasFullAccess && folder != nil
     }
@@ -149,6 +164,8 @@ final class KeyboardModel {
             }
         #endif
         folder = SharedContainer.directory()
+        // No trip without Full Access: the app could not be opened, nor told what for.
+        dictation.field(allowsTrip: canReadApp)
         if !isWatching {
             isWatching = true
             KeySignal.watch(.state) { [weak self] in
@@ -164,6 +181,15 @@ final class KeyboardModel {
         }
         RunLoop.main.add(timer, forMode: .common)
         clock = timer
+    }
+
+    /// The keyboard is in its window: what the app says is read at once, so that a
+    /// recording that came by a trip is taken without waiting for the clock.
+    func cameOnScreen() {
+        #if DEBUG && targetEnvironment(simulator)
+            if demo != nil { return }
+        #endif
+        look()
     }
 
     /// The keyboard went away.
@@ -215,6 +241,15 @@ final class KeyboardModel {
         let wasListening = dictation.listeningSince != nil
         let said = signal?.state(at: now)
         apply(dictation.appSaid(said?.state, age: said?.age ?? 0, at: now))
+        // And whether a recording that came by a trip waits for a keyboard here.
+        let found = dictation.lookedForTrip(isOnScreen: isOnScreen(), host: hostNumber(), at: now)
+        if found == [.sayThere] {
+            Self.log.notice("a recording that came by a trip was taken by this keyboard")
+        } else if !found.isEmpty {
+            Self.log.notice(
+                "the app did not come within 2 s of being opened: the trip is taken back")
+        }
+        apply(found)
         // The button has just turned red: the microphone is open, and the hand is told.
         if !wasListening, dictation.listeningSince != nil { tap() }
     }
@@ -223,9 +258,20 @@ final class KeyboardModel {
         for effect in effects {
             switch effect {
             case .ask(let what, let press):
-                ask(what, press)
+                // A trip whose request could not be left opens no app.
+                if !ask(what, press), what == .trip {
+                    _ = dictation.openingFailed()
+                    return
+                }
             case .sayThere:
-                signal?.sayThere()
+                signal?.sayThere(for: dictation.press)
+            case .openApp:
+                Self.log.notice("the key asked for a trip: opening the app")
+                openApp { [weak self] opened in
+                    guard let self, !opened else { return }
+                    Self.log.error("the app could not be opened")
+                    self.apply(self.dictation.openingFailed())
+                }
             case .type(let press):
                 type(answering: press)
             case .remove:
@@ -237,23 +283,31 @@ final class KeyboardModel {
         }
     }
 
-    private func ask(_ what: KeyRequest.What, _ press: UUID) {
+    /// - Returns: whether the request was left.
+    @discardableResult
+    private func ask(_ what: KeyRequest.What, _ press: UUID) -> Bool {
+        let begins = what == .start || what == .trip
         guard let signal else {
-            if what == .start {
-                Self.log.error("a request to start had no shared folder to be left in")
+            if begins {
+                Self.log.error(
+                    "a request to \(what.rawValue, privacy: .public) had no shared folder to be left in"
+                )
                 failure = KeyWords.didNotBegin
             }
-            return
+            return false
         }
         do {
-            try signal.ask(what, id: press)
+            // Where the keyboard is, for a trip and for nothing else: a number.
+            try signal.ask(what, id: press, host: what == .trip ? hostNumber() : nil)
             KeySignal.post(.request)
+            return true
         } catch {
             let code = (error as NSError).code
             Self.log.error(
                 "a request to \(what.rawValue, privacy: .public) could not be written: \(code, privacy: .public)"
             )
-            if what == .start { failure = KeyWords.didNotBegin }
+            if begins { failure = KeyWords.didNotBegin }
+            return false
         }
     }
 

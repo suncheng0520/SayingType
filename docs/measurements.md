@@ -8260,3 +8260,328 @@ whatever a model does there, the rules have to be underneath it.
 - Whether a person's own hesitations are written the way a synthetic voice's are.
 - What the built-in recogniser writes for any of this.
 - Nobody has dictated with either rule on.
+
+## 71. A press with the app not standing by: to the app, listening at once, and back by itself
+
+2026-12-28 and 29. The user asked, in their own words: 「如果當沒有按，當沒有待命的時候，
+能不能自己切到 APP 上，然後再切回來到原本的畫面，並且開始可以錄製聲音。」 And, of the
+product they had named before: 「那 Typeless 是怎麼做到的呢？」 They were told what it
+would rest on and what that may cost, chose it, and said standing by should then last ten
+minutes and not longer: 「就照第一個做吧，然後不用延長那麼長，大概10分鐘應該就夠了。」
+
+**It is built, tested as values and run in two simulators. It has never run on a phone,
+and the part of it that matters most could not be tried off one**: a simulator's record
+never names the app the keyboard is in. What follows says which is which.
+
+### What it rests on, and what the user was told
+
+Going back to the app a person came from is not something Apple offers. A keyboard may
+open its own app (section 52), and nothing sends the person back but the system's own
+arrow. What is built here uses two things Apple has not published, and the user's yes is
+for these two and no other:
+
+- **Learning which app the keyboard is in.** The keyboard reads one number, the process
+  number of the app it is shown in (`_hostProcessIdentifier` on its own controller). The
+  app reads the system's record of whose keyboard was last up (`_UIRemoteKeyboards`,
+  `currentState`): a name and a process number.
+- **Opening that app again**, as it was left (`LSApplicationWorkspace`,
+  `openApplicationWithBundleID:`).
+
+The costs they were told, which are therefore promises: it may stop working with an
+update of iOS, and then the app stays in front, they swipe right along the bottom edge,
+and the recording is not broken off; the App Store may refuse it; and SayingType learns
+which app they were in, uses that only to go back, and neither keeps nor sends it.
+
+### What others wrote, and what was taken from each
+
+Six descriptions were read, of five pull requests and one issue in five projects.
+**Their prose and not their code**: no changed file of any of them was opened, and what
+is in this repository was written here.
+
+- **dictus-ios, pull request 538** (getdictus). That a keyboard cannot learn its host
+  from its own controller any more, and that the record can be behind: over 16
+  appearances of the keyboard on an iPhone 15 Pro Max with iOS 26.6.1 it named an app
+  the person had left on 7 lines of 190 and in 4 of those never caught up, while the
+  keyboard's own process number was right at once 16 times of 16. So a name is
+  believed only by its number, which turns a wrong answer into a missing one. Taken:
+  that rule (`HostPairing`), recording before leaving, and that nothing of it is kept,
+  since the system uses a process number again. **Not taken: the way they wake the
+  record in the keyboard**, which replaces a method of UIKit's as the keyboard's
+  program loads.
+- **dictus-ios, issue 853.** A return made 0.25 s after launch, an audio session that
+  took 2.8 s that day, and so a microphone asked for from behind another app and
+  refused. Taken: **the app leaves only when the microphone is listening and the
+  window is up**, however long that takes, and stays if it takes too long.
+- **openwhispr, pull request 2365** (OpenWhispr). That since iOS 26.4 the keyboard's own
+  properties name no host, and that the app itself can read the record, which named the
+  host some 0.65 s after a cold launch on an iPhone 16 Pro with iOS 26.6.2, the return
+  then coming with no question from the system. Taken: reading the record in the app,
+  each name looked up before it is used, and a screen that says the app is going back.
+- **pulpo, pull request 853** (IsaacThoman). That the call by identifier is passed over
+  when it is made while the app is still coming forward, and that half a second in
+  front mends it; that Safari comes back with its field not in use and Messages with
+  it in use; and that an app cannot press the system's own arrow. Tried by its author
+  in a simulator only. Taken: `Trip.settle`, 0.5 s, and the eight seconds a keyboard
+  is given to come up (below).
+- **typr, pull request 71** (hrudek). The order: by identifier, then by an address of
+  the other app's that only brings it forward, then a line that says how to go back;
+  no trip from a field of the app's own; and that a share sheet, a notification's reply
+  and Spotlight close when they are left, with what was typed in them. Its author had
+  neither compiled nor run it. Taken: the order, and the refusal in the app's own field.
+- **blurt, pull request 311** (AssemblyAI). **The only account read of how the product
+  the user named does it**: its author writes that with standing by off the press opens
+  the app, which puts up its picture-in-picture window and opens the other app again by
+  identifier, "what Typeless does, seen in its logs", on an iPhone 13 with iOS 18.7.8.
+  That is one person's reading of another product's log, and nothing of that product
+  was looked at here.
+
+Three of them put the other app's name in the address the keyboard opens its app by.
+**Here the name is never in an address**, since the system may log one: the keyboard
+gives a number, in the request, and the name is learnt in the app.
+
+### What was built
+
+1. **The press.** With the app not standing by, the keyboard leaves a request for a
+   trip in the shared folder, with the process number of the app it is in, and opens
+   SayingType by its address. **The address means nothing**: any program can open it,
+   what stands after its name is not read, and what is acted on is the request, taken
+   out of the folder first and held to its age. A request for a trip is good for 3 s
+   from the press (`KeyAnswer.longestTrip`). **So a launch that takes longer than that
+   ends in the ordinary screen, with no microphone**: the person presses again, and by
+   then the app is running.
+2. **In front.** The microphone is asked for first, then the window once it listens,
+   and the name meanwhile. The app goes back when all three are there and it has been
+   in front for half a second, by identifier. If that call is missing, or the app is
+   still in front 0.7 s after it, the second way: the other app's address, for the four
+   apps that have one here. `Trip` is that, as a value: facts in, what to do out.
+3. **Back in the field.** The keyboard that comes up, which may be a new program,
+   reads that the app listens for a press no keyboard has taken, takes it, and from
+   then on it is that keyboard's own: red, the clock, the ring, and a press that ends
+   it and types the sentence. It takes it only when it is in the app the press was
+   made in, where both numbers are known, and otherwise is the first to come up.
+4. **When any of it fails**: the name not known, a call missing, the window refused,
+   the return not obeyed. The app stays in front, still recording, with one line,
+   從螢幕底部往右滑，回到原本的 app, and a small 取消. Nothing on that screen looks like
+   the way to finish, which is what went wrong in the trial of section 52.
+5. **Afterwards the app is standing by**, and the next sentence needs no trip.
+
+What holds at every step:
+
+- **Every way the microphone closes still holds.** In front, the app's own screen
+  shows the recording and the two-minute limit applies. From the moment the app is no
+  longer the one in front, a keyboard has 8 s to say for the first time that it is
+  there for that press (`KeyWatch.longestUntaken`), once, and 3 s after that as for any
+  recording a key began. None in that time: the recording ends and the sentence stays
+  in the app. A recording that could not take a window with it ends when the app
+  leaves the front, like any other.
+- **A trip is not cancelled by the keyboard going away**, which is what a trip is. A
+  keyboard that is still on the screen 2 s after it opened the app, and has read that
+  the app has nothing for it, withdraws the request and says SayingType 沒有打開.
+- **No trip** without Full Access, from a field of SayingType itself, or while the app
+  has a sentence in hand; a line under the button says which.
+- **取消 keeps the sentence** in the app's list, as the key's own cancel does.
+- **The tap and the model are the app's own button's**: a trip begins its recording by
+  the same call, so the phone taps once when it listens, and a chosen model is loaded
+  as the app comes to the front, with the built-in recogniser writing whatever it is
+  not ready for (section 66).
+- **Nothing unpublished is touched until a trip first needs it.** Every name is looked
+  up and every method held to its shape before it is called: the class, the selector,
+  how many things it takes and what kind of thing it gives. **That does not catch a
+  method that is there, looks the same and raises**: the program would stop. So an
+  ordinary launch, and standing by at a tap, look up nothing; the worst a release of
+  iOS can then do is end a trip. In the keyboard, where a crash ends the person's
+  typing, one number is read and nothing else: at the press, and when a recording
+  waits that says which app it was asked from, and not twice a second.
+- **Which app it was is in one field of the app's memory** from the look that believed
+  it until the return is decided, and nowhere else: not in the request, the address, a
+  file, the log or 測試資訊.
+
+**What was left out on purpose.** Nothing runs as the keyboard's program loads and no
+method is replaced, so the keyboard cannot tell a field that closes when it is left
+from any other. **A trip from Spotlight, a share sheet or a notification's reply
+closes that place, and what was typed there is lost.** The reviewing session decided
+that, and told the user of the cost on 2026-12-28. Backlog P23.
+
+### The second way's four addresses
+
+By the app's own published call, `open`, for an app whose address only brings it
+forward. An address that begins a message or opens a page would change what the person
+had in front of them, so Safari has none here, and neither has any app whose every
+address acts.
+
+| app | address | where it comes from | tried |
+|---|---|---|---|
+| WhatsApp | `whatsapp://app` | its maker's help page on links | by nobody here |
+| Slack | `slack://open` | its maker's documentation, "Open Slack" | by nobody here |
+| Messages | `ichat://` | Apple publishes nothing; the app declares it | in a simulator, below |
+| Notes | `mobilenotes://` | repute alone; Apple publishes nothing and a simulator has no Notes | by nobody |
+
+Read and left out: LINE, whose maker has withdrawn `line://` and whose published forms
+all go somewhere; Telegram, whose every published link acts; Messenger, WeChat, Discord
+and Signal, which publish nothing that only opens them.
+
+**Messages, in the iPhone simulator on iOS 27.3.** `sms:`, which Apple's own page calls
+"Launch Messages App" when it has no number, opened a new-message sheet over the list:
+out. `ichat://` brought Messages forward as it had been left three times of three: the
+list, a conversation with its field in use and the keyboard up, and a new message with
+somebody already entered. A new-message sheet with nothing in it was closed by it, and
+is closed just the same by going to another app and back with no address at all. A trip
+whose first way was said to be missing went back to a conversation by `ichat://` and
+typed its sentence in the field there.
+
+### What the simulators showed
+
+An iPhone 18 Pro Max and an iPad mini, both simulated, iOS 27.3, debug builds, on
+2026-12-28 and 29. **No simulator build has a microphone in it** (`NoMicrophone`,
+always, with no switch): it answers 0.2 s after it is asked and hears silence, and a
+stand-in writes the sentence. A simulated iPhone has no picture in picture, so the
+window there is a stand-in too, up 0.4 s after it is asked for; the iPad's is real.
+So the times below say what the app's own steps add, and not what a phone's microphone
+and window take. The presses were made by a test that taps the keyboard's button, kept
+outside the repository.
+
+**The record never names the other app there.** Read every 50 ms from launch, cold and
+warm: nobody, and then SayingType itself, with a process number of zero, and no other
+name at any moment. So in a simulator every real trip ends at step 4, and what follows
+"which app" was run with a stand-in for the record's answer, in a simulator's debug
+build and nowhere else (`-SayingTypeDemoHost`), and only where the keyboard had given
+its number. **The keyboard's own number was given every time.** The two ways back, the
+keyboard that takes the recording and the sentence it types were then the real ones.
+
+A trip from the search field of Settings, in milliseconds. The first figure is from
+the press to the trip beginning; the rest are counted from there.
+
+| | began after the press | listening | window up | asked back | keyboard took it | behind |
+|---|---|---|---|---|---|---|
+| iPhone, app not running | 1652 | 242 | 741 | 741 | about 1020 | 1582 |
+| iPhone, app running, not standing by | 503 | 301 | 800 | 800 | about 1020 | 1620 |
+| iPad, real window, app not running | 1884 | 341 | 1040 | 1040 | see below | 1791 |
+| the same again | 1814 | 259 | 859 | 859 | see below | 1616 |
+
+- **From the press to a red button back in the field: about 2.7 s with the app not
+  running and about 1.5 s with it running**, of which the launch is 1.1 s. The call by
+  identifier said yes each time. Safari, once, cold: the same shape, back with its
+  field in use, and the sentence typed there.
+- **The window went up on the iPad with no tap in the app**, 0.6 and 0.7 s after it was
+  asked for, both times. That is the one thing a simulator could say about the question
+  the whole design hangs on, and it was said with no microphone open.
+- The sentence, eight characters, was typed in the field the press was made in, every
+  time a keyboard took the recording.
+- **A keyboard took the recording 0.7 s after the app stopped being in front, and 0.2 to
+  0.3 s once a fault was mended**: at the moment the app is told it is leaving, the
+  application object still says it is in use, the app wrote that to the keyboard, and
+  the keyboard waited for the next word. The app now says it is not in front from the
+  moment it is told.
+- **On the iPad the keyboard took the recording and lost it.** The app comes up there
+  as a window over the other app, whose keyboard stays in view. The keyboard took the
+  recording while the app was covered, half a second later its view had no window, with
+  no word from the system that it was going, and it did what a keyboard that leaves its
+  field does: it cancelled, and the sentence stayed in the app. Nothing of the kind was
+  seen on the simulated iPhone, where the keyboard goes when the app comes up and is
+  back before it takes anything. **Not mended**, since it may be the iPad's windows
+  alone; a keyboard that took a recording only at its second look would not have lost
+  this one.
+
+The address, opened from outside the keyboard, five ways, by a test:
+
+| what was there | what the app did |
+|---|---|
+| app not running, nothing in the folder | the ordinary screen; `the app's address was opened with no request waiting: nothing done` |
+| app running, the address followed by words that ask for a trip and name an app | the same: nothing after the name is read |
+| app not running, a request for a trip dated 5 s earlier | the ordinary screen; `a request to trip was not acted on: too old`; the request gone from the folder |
+| a fresh request that gives the app's own process number | the ordinary screen; `not acted on: asked from a field of the app's own` |
+| a fresh request with another number | a trip: listening 0.3 s after it began, and 3.0 s later staying in front, since nobody was named |
+
+The system asked 要在「SayingType」中打開嗎？ each time the address was opened from
+outside. **It did not ask when the keyboard opened it.**
+
+And the rest:
+
+- **From a field of SayingType's own**, with the app not standing by: the button is
+  grey, the line says where to switch standing by on, a press leaves no request, and
+  the trip's screen never shows.
+- **No keyboard for 8 s.** A trip that stayed in front, since nobody was named, was
+  left by hand for the home screen with its window. Eight seconds after the app
+  stopped being in front the log says `no keyboard came for the trip's recording within
+  8 s of the app leaving the front: ended and kept`, and the sentence was on the
+  app's list.
+- **Nobody named, no stand-in**: the app stays, still recording, the window up 0.75 to
+  0.9 s after the trip began, and at 3.0 s the line that says how to go back. 測試資訊
+  afterwards: 沒有回去：不知道是哪個 app, 不知道，系統沒有說；鍵盤有給號碼.
+
+### What Apple writes about beginning such a window
+
+Read on 2026-12-29, on Apple's page "Adopting Picture in Picture in a custom player",
+under "Handle user-initiated requests":
+
+> Only begin PiP playback in response to user interaction and never programmatically.
+> The App Store review team rejects apps that fail to follow this requirement.
+
+The page for `startPictureInPicture()` itself says only "Starts Picture in Picture, if
+possible." **A trip begins the window for a press of the keyboard's button and no tap in
+the app.** A person did press something, a moment before and in the keyboard; whether
+the review team counts that is theirs to say and nothing here can. It changes nothing
+for a build on one's own phone, and it is one more thing under backlog P16, beside what
+the user was already told: that the store may refuse the whole of this.
+
+### What it adds to the build
+
+Unsigned, for a phone, release, the branch's last commit against this work:
+
+| | before | with the trip |
+|---|---|---|
+| the app's program | 29,352,000 bytes | 29,655,112 |
+| the keyboard's program | 847,952 bytes | 1,001,096 |
+| the whole app | 36,388 KB | 36,832 KB |
+
+The keyboard still links nothing of the pipeline, no engine and no network code. Of
+the unpublished names its program holds one, `_hostProcessIdentifier`, and the app's
+holds the record's and the opening call's and not that one. The stand-ins a simulator's
+debug build has are in neither.
+
+### Ten minutes
+
+`StandingBy.longestIdle` is 600 s where it was 300, at the user's word. **A chosen model
+is held for as long as the app has its place, in front or behind its window**, so ten
+minutes hold it twice as long after the last sentence and no larger: on the phone the
+app held 1100 to 1225 MB with the 0.6B loaded and 1776 MB at the most, inside a 20 s
+sentence, of the 3375 MB that phone gives it (section 62). Nothing was measured at ten
+minutes. The longest the model has been seen held behind the window on a phone is four
+minutes, and whether the system ends an app that holds a gigabyte there sooner than one
+that holds little is as open as section 62 left it. With the built-in recogniser, which
+is what the app uses until a person chooses, nothing of the kind is held.
+
+### A simulator build that can press the key names the team
+
+The build for photographs, signed by nobody, has no entitlements and so no folder
+shared with the keyboard: the key cannot be tried in it. To press the key in a
+simulator the build has to carry them, which signing it for nobody in particular does
+(`CODE_SIGN_IDENTITY=-`). **Such a build holds the team's identifier**, as the head of
+`application-identifier` inside each of its programs, **even when it is made from a copy
+of the sources with no `Local.xcconfig` and with `DEVELOPMENT_TEAM` given as empty**:
+Xcode takes it from its own accounts. Seven files of the one made here held it. So that
+product, and the log of the build that made it, are deleted and never shared, like any
+product signed for the phone. The unsigned build for a phone made the same day held it
+in no file.
+
+### What is not known, and only a phone can say
+
+- **Whether the window goes up with no tap in the app when the microphone is really
+  open.** If it does not, every trip ends at step 4 and the next press needs another
+  trip. 測試資訊 says 小視窗：沒有，要求了沒上來.
+- **Whether the record names the other app on iOS 27.3, and gives a process number that
+  is the keyboard's.** In the simulator its number was zero even for the app itself.
+  If it gives none on a phone, no name is believed, every trip ends at step 4, and
+  測試資訊 says 不知道，號碼少一邊. That is decided then, and not by guessing now.
+- Whether the call by identifier is obeyed on a phone, and how long after it the app is
+  behind; whether the system asks a question when the keyboard opens the app.
+- What a launch takes there, and so how often a first press finds its request too old.
+- In which order a keyboard is told that its app is back and that it is on the screen,
+  and so how soon it takes the recording.
+- Whether Safari, or any app, comes back with its field in use; where each app lands
+  after an address; and Notes' address at all.
+- What a trip from Spotlight, a share sheet or a notification's reply does to them.
+- The head of a sentence: how much is said before the microphone listens. In the
+  simulator that was 1.9 s after the press when the app had to be started and 0.8 s
+  when it was running, 0.2 s of each the stand-in's.
+- Anything about App Review.

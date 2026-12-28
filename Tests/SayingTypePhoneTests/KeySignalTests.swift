@@ -170,6 +170,90 @@ struct KeySignalTests {
             Set(((state as? [String: Any]) ?? [:]).keys) == ["date", "standing", "doing", "press"])
     }
 
+    // MARK: - A trip
+
+    @Test("a request for a trip carries the number of the app the keyboard is in, and no name")
+    func tripRequest() throws {
+        let asked = try signal.ask(.trip, id: press, host: 4127, at: noon)
+        #expect(asked.host == 4127)
+        let written = try JSONSerialization.jsonObject(with: Data(contentsOf: signal.requestFile))
+        let fields = try #require(written as? [String: Any])
+        #expect(Set(fields.keys) == ["id", "date", "what", "host"])
+        #expect(fields["what"] as? String == "trip")
+        #expect(fields["host"] as? Int == 4127)
+        guard case .request(let taken, let age) = signal.take(at: noon.addingTimeInterval(0.3))
+        else {
+            Issue.record("the request was not handed over")
+            return
+        }
+        #expect(taken == asked)
+        #expect(abs(age - 0.3) < 0.001)
+    }
+
+    @Test("a keyboard that cannot say which app it is in leaves the number out")
+    func tripRequestWithoutHost() throws {
+        try signal.ask(.trip, id: press, at: noon)
+        let written = try JSONSerialization.jsonObject(with: Data(contentsOf: signal.requestFile))
+        #expect(Set(((written as? [String: Any]) ?? [:]).keys) == ["id", "date", "what"])
+        guard case .request(let taken, _) = signal.take(at: noon) else {
+            Issue.record("the request was not handed over")
+            return
+        }
+        #expect(taken.what == .trip)
+        #expect(taken.host == nil)
+    }
+
+    @Test("the keyboard says which press it is there for")
+    func thereForAPress() throws {
+        signal.sayThere(for: press, at: noon)
+        let read = try #require(signal.there(at: noon.addingTimeInterval(0.5)))
+        #expect(read.press == press)
+        #expect(abs(read.age - 0.5) < 0.001)
+        // How long ago is read as it was before a press was named.
+        #expect(abs((signal.thereAge(at: noon.addingTimeInterval(0.5)) ?? 99) - 0.5) < 0.001)
+
+        signal.sayThere(at: noon)
+        #expect(try #require(signal.there(at: noon)).press == nil)
+    }
+
+    @Test("a word that is not a time is no word, and a press that is not one is no press")
+    func thereMisread() throws {
+        try FileManager.default.createDirectory(
+            at: scratch.directory, withIntermediateDirectories: true)
+        try Data("soon".utf8).write(to: signal.thereFile)
+        #expect(signal.there(at: noon) == nil)
+        try Data("\(noon.timeIntervalSinceReferenceDate)\nnot-a-press".utf8).write(
+            to: signal.thereFile)
+        let read = try #require(signal.there(at: noon))
+        #expect(read.press == nil)
+        #expect(abs(read.age) < 0.001)
+    }
+
+    @Test("the app says that a recording waits to be taken, from which number, and since when")
+    func stateOfATrip() throws {
+        let said = StandbyState(
+            date: noon, standing: true, doing: .listening, press: press,
+            awaits: StandbyState.Awaited(host: 4127, since: noon.addingTimeInterval(-1.5)),
+            inFront: false)
+        signal.say(said)
+        #expect(try #require(signal.state(at: noon)).state == said)
+        let written = try JSONSerialization.jsonObject(with: Data(contentsOf: signal.stateFile))
+        let fields = try #require(written as? [String: Any])
+        #expect(
+            Set(fields.keys) == ["date", "standing", "doing", "press", "awaits", "inFront"])
+        #expect(Set(((fields["awaits"] as? [String: Any]) ?? [:]).keys) == ["host", "since"])
+    }
+
+    @Test("what an app without trips wrote is read as no recording waiting and not in front")
+    func stateFromBefore() throws {
+        signal.say(StandbyState(date: noon, standing: true, doing: .idle))
+        let read = try #require(signal.state(at: noon)).state
+        #expect(read.awaits == nil)
+        #expect(read.inFront == nil)
+        let written = try JSONSerialization.jsonObject(with: Data(contentsOf: signal.stateFile))
+        #expect(Set(((written as? [String: Any]) ?? [:]).keys) == ["date", "standing", "doing"])
+    }
+
     @Test("the folder is its owner's alone")
     func permissions() throws {
         try signal.ask(.start, id: press, at: noon)
@@ -261,6 +345,70 @@ struct KeyAnswerTests {
             #expect(action(.start, phase: phase) == .nothing(.busy))
         }
     }
+
+    // MARK: - A trip
+
+    private func trip(
+        age: TimeInterval = 0.3, phase: PhoneDictation.Phase = .idle, standing: Bool = false,
+        ready: Bool = true, inFront: Bool = true, ownField: Bool = false
+    ) -> KeyAnswer.Action {
+        KeyAnswer.action(
+            for: .trip, age: age, phase: phase, isStandingBy: standing, engineIsReady: ready,
+            isInFront: inFront, fromOwnField: ownField)
+    }
+
+    @Test("a trip begins with the app in front, idle and ready: the window is not asked of it")
+    func tripBegins() {
+        #expect(trip() == .beginTrip)
+        #expect(trip(standing: true) == .beginTrip)
+        #expect(trip(age: KeyAnswer.longestTrip) == .beginTrip)
+    }
+
+    @Test("not in front yet, or the recogniser not ready: it waits, and opens no microphone")
+    func tripWaits() {
+        #expect(trip(inFront: false) == .wait)
+        #expect(trip(ready: false) == .wait)
+        #expect(trip(ready: false, inFront: false) == .wait)
+    }
+
+    @Test("three seconds is as old as a trip may be: a slow launch ends in the ordinary screen")
+    func tripGoesStale() {
+        #expect(KeyAnswer.longestTrip == 3)
+        #expect(trip(age: 3.1) == .nothing(.tooOld))
+        #expect(trip(age: 900) == .nothing(.tooOld))
+        #expect(trip(age: -5) == .nothing(.tooOld))
+        // Waiting does not keep it young.
+        #expect(trip(age: 3.1, inFront: false) == .nothing(.tooOld))
+        #expect(trip(age: 3.1, ready: false) == .nothing(.tooOld))
+    }
+
+    @Test("a press made in a field of the app's own is refused: there is nowhere to go back to")
+    func tripFromOwnField() {
+        #expect(trip(ownField: true) == .nothing(.ownField))
+        #expect(trip(inFront: false, ownField: true) == .nothing(.ownField))
+    }
+
+    @Test("a trip while a sentence is in hand does not begin another")
+    func tripWhileBusy() {
+        for phase in [PhoneDictation.Phase.opening, .listening, .recognising] {
+            #expect(trip(phase: phase) == .nothing(.busy))
+            #expect(trip(phase: phase, inFront: false) == .nothing(.busy))
+        }
+    }
+
+    @Test("what a start and a stop are asked is not changed by where the app is")
+    func theRestIsAsItWas() {
+        for inFront in [true, false] {
+            #expect(
+                KeyAnswer.action(
+                    for: .start, age: 0.1, phase: .idle, isStandingBy: false,
+                    engineIsReady: true, isInFront: inFront) == .nothing(.notStandingBy))
+            #expect(
+                KeyAnswer.action(
+                    for: .stop, age: 0.1, phase: .listening, isStandingBy: false,
+                    engineIsReady: true, isInFront: inFront) == .finish)
+        }
+    }
 }
 
 @Suite("Whether a recording the keyboard's key began goes on")
@@ -286,16 +434,66 @@ struct KeyWatchTests {
         #expect(KeyWatch.verdict(isRecording: false, thereAge: 0.1) == .over)
         #expect(KeyWatch.verdict(isRecording: false, thereAge: nil) == .over)
     }
+
+    // MARK: - A recording that came by a trip
+
+    private let press = UUID()
+
+    @Test("in front it goes on with no keyboard: the app's own screen shows it")
+    func untakenInFront() {
+        #expect(KeyWatch.verdict(isRecording: true, untaken: .inFront) == .goOn)
+        #expect(KeyWatch.verdict(isRecording: false, untaken: .inFront) == .over)
+    }
+
+    @Test("once the app has left the front a keyboard has eight seconds to say it is there, once")
+    func untakenAfterLeaving() {
+        #expect(KeyWatch.longestUntaken == 8)
+        #expect(KeyWatch.verdict(isRecording: true, untaken: .left(0.2)) == .goOn)
+        #expect(KeyWatch.verdict(isRecording: true, untaken: .left(8)) == .goOn)
+        #expect(KeyWatch.verdict(isRecording: true, untaken: .left(8.1)) == .endForSilence)
+        #expect(KeyWatch.verdict(isRecording: true, untaken: .left(600)) == .endForSilence)
+        // A leaving dated ahead buys no time.
+        #expect(KeyWatch.verdict(isRecording: true, untaken: .left(-5)) == .endForSilence)
+        #expect(KeyWatch.verdict(isRecording: false, untaken: .left(1)) == .over)
+    }
+
+    @Test("it is taken by a word for its press, said a moment ago and since the app left the front")
+    func taken() {
+        #expect(KeyWatch.takes(KeySignal.There(age: 0.2, press: press), press: press, leftAgo: 1))
+        #expect(KeyWatch.takes(KeySignal.There(age: 1, press: press), press: press, leftAgo: 1))
+        #expect(KeyWatch.takes(KeySignal.There(age: 2.9, press: press), press: press, leftAgo: 7))
+    }
+
+    @Test("not by a word for another press or for none, nor by an old one, nor by none")
+    func notTaken() {
+        func takes(_ age: TimeInterval, for said: UUID?, leftAgo: TimeInterval) -> Bool {
+            KeyWatch.takes(KeySignal.There(age: age, press: said), press: press, leftAgo: leftAgo)
+        }
+        #expect(!takes(0.2, for: UUID(), leftAgo: 1))
+        #expect(!takes(0.2, for: nil, leftAgo: 1))
+        #expect(!takes(3.1, for: press, leftAgo: 7))
+        #expect(!takes(-5, for: press, leftAgo: 7))
+        #expect(!KeyWatch.takes(nil, press: press, leftAgo: 1))
+    }
+
+    @Test("what a keyboard said before the app left the front, it said from the field it covered")
+    func saidBeforeLeaving() {
+        let before = KeySignal.There(age: 1.5, press: press)
+        #expect(!KeyWatch.takes(before, press: press, leftAgo: 1))
+        // And while the app is in front nothing is taken.
+        let now = KeySignal.There(age: 0.1, press: press)
+        #expect(!KeyWatch.takes(now, press: press, leftAgo: nil))
+    }
 }
 
 @Suite("When the app stops standing by, by itself")
 struct StandingByTests {
 
-    @Test("five minutes with no sentence, and the window goes")
+    @Test("ten minutes with no sentence, and the window goes")
     func endsItself() {
-        #expect(StandingBy.longestIdle == 300)
-        #expect(!StandingBy.endsItself(idle: 299, sentenceInHand: false))
-        #expect(StandingBy.endsItself(idle: 300, sentenceInHand: false))
+        #expect(StandingBy.longestIdle == 600)
+        #expect(!StandingBy.endsItself(idle: 599, sentenceInHand: false))
+        #expect(StandingBy.endsItself(idle: 600, sentenceInHand: false))
         #expect(StandingBy.endsItself(idle: 4000, sentenceInHand: false))
     }
 
