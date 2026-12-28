@@ -4500,8 +4500,10 @@ reach it. And the last two rows look like a stutter and are sentences.
 
 ### The two rules
 
-Both ship `enabled: false`. Nothing on the Mac switches them on but `--enable-rule` or a
-file of one's own.
+Both ship `enabled: false`. The user was asked whether the Mac should have them too and
+said yes the same day: the switch for section 40's rule asks for the three together
+(`Rule.fillers`) and is called 去掉「嗯、呃」和重複的詞. It is off until a person asks, and
+what it saves did not change, so whoever had it on has the new rules with the new build.
 
 `fillers.hesitation-inside` drops 呃 inside a clause, except in 打呃, 呃逆 and 呃了一聲, and
 嗯 except after 說, 回個 and their kind, in 嗯了 and 嗯哼, and inside quotation marks. 哦, 喔

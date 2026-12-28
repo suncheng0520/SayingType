@@ -437,8 +437,8 @@ asked for like the other; `docs/measurements.md` section 70.
 `fillers.repeated-word` writes such a word once (2026-12-28, asked for by the user for
 the phone, where it is to be on with no switch). It is a list of words nobody doubles
 on purpose, with the places where two words only meet left alone. A repeated verb,
-選擇選擇, is not reached. Whether the Mac gets a switch for this and for
-`fillers.hesitation-inside` is the user's to say. Section 70.
+選擇選擇, is not reached. On the Mac the switch that was there for 嗯 asks for all three
+since the same day, at the user's word, and is called 去掉「嗯、呃」和重複的詞. Section 70.
 **26. Accept or reject suggestions** `area:app` **partly done**
 The result panel counts them. The history window shows each one, with a button that
 makes it a taught word from then on (2026-12-19). It does not change the sentence

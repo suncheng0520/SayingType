@@ -180,6 +180,16 @@ struct RepeatedWordRuleTests {
         #expect(try Self.all.get().run(heard).rendered == heard)
     }
 
+    @Test("the three are asked for together, and each waits to be asked for")
+    func together() throws {
+        #expect(Rule.fillers == [Rule.hesitationClause, Rule.hesitationInside, Rule.repeatedWord])
+        let shipped = try pipeline(asking: []).ruleEngine.ruleSet
+        #expect(shipped.rules.map(\.id).filter { $0.hasPrefix("fillers.") } == Rule.fillers)
+        #expect(shipped.active.allSatisfy { !Rule.fillers.contains($0.id) })
+        // What the settings give as their example.
+        #expect(try pipeline(asking: Rule.fillers).run("嗯，就是就是這樣").rendered == "就是這樣")
+    }
+
     @Test("a sound between the two goes first")
     func withAHesitationBetween() throws {
         let all = try Self.all.get()

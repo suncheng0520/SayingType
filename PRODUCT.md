@@ -166,9 +166,9 @@ Apache-2.0.
 - Improve your writing. Correct mode has no model in it, by design.
 - Add context you did not supply, including authors, dates and definitions.
 - Remove a word you chose, including fillers, unless you ask. One setting, off until you
-  switch it on, leaves out a clause that is nothing but 嗯 or 哦, the sound of thinking
-  that a recogniser writes down. It touches nothing inside a clause, keeps 嗯 said alone,
-  and the history window shows each one it left out.
+  switch it on, leaves out 嗯 and 呃, the sounds of thinking that a recogniser writes down,
+  and writes once a word said again while looking for the next. It keeps 嗯 said alone and
+  the words Chinese doubles on purpose, and the history window shows each one it left out.
 - Silently apply a match it is not sure about.
 - Send your audio or your text anywhere.
 - Ship on the Mac App Store. Inserting text into other applications needs Accessibility,

@@ -27,7 +27,7 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 ## Status (2026-12-28)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 454 core tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 455 core tests in
 51 suites, 116 platform tests in 9, 94 interface tests in 12, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Fifteen of the interface tests draw the screens, the menu-bar mark or the real windows, and
@@ -144,10 +144,11 @@ Built and covered by tests:
   because 選擇選擇 may be either. **And two words can meet**: 他告訴我們，我們可以走了 is a
   sentence, and 不應該，應該先問 written once says the opposite, so a word that can end a
   longer one is looked at only where a clause begins. Before adding a word, think of that
-  sentence; the ones that must stay are in `TidyingRuleTests`. Both ship `enabled: false`,
-  and on the Mac nothing switches them on but `--enable-rule` or a file of one's own. In
-  2.4 million characters of macOS's Taiwanese text they change one place, a slip of
-  Apple's. **The user asked whether a small language model should do the tidying.** Apple's
+  sentence; the ones that must stay are in `TidyingRuleTests`. Both ship `enabled: false`.
+  **On the Mac the switch that was there for 嗯 asks for all three** (`Rule.fillers`), at
+  the user's word the same day: 去掉「嗯、呃」和重複的詞, off until a person asks, saved
+  under the key it always had. In 2.4 million characters of macOS's Taiwanese text they
+  change one place, a slip of Apple's. **The user asked whether a small language model should do the tidying.** Apple's
   own was tried on the same sentences: it mends 下禮拜三，不對，下禮拜四, which no rule here
   can, changes one in five of those that were meant, and **answered a dictated question
   instead of writing it**. That is Polish mode's work, behind a guard that looks at each
@@ -159,7 +160,7 @@ Built and covered by tests:
   at the start, after a mark, or between a comma and a full stop, where the full stop
   stays. **It takes out something that was said, as the two above do, so it
   ships `enabled: false` and stays off until a person asks**: the setting
-  去掉停頓時的「嗯」, `--enable-rule`, or `enable:` in a rule file of their own
+  去掉「嗯、呃」和重複的詞, `--enable-rule`, or `enable:` in a rule file of their own
   (`RuleSet.switchingOn`, `Pipeline.load(enabledRules:)`); their own `disable:` still
   has the last word. It never looks inside a clause (他說哦，原來如此), leaves 嗯？
   alone, and leaves an utterance that is only such sounds as it is, by

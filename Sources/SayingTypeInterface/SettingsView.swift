@@ -402,11 +402,10 @@ struct SettingsView: View {
     /// that takes out something that was said.
     static func hesitationNote(on: Bool, mode: Mode) -> String {
         guard mode.usesDictionary else { return "「原樣」不套用規則，這個選項不會作用。" }
+        let example = "「嗯，就是就是這樣」會打成「就是這樣」。"
         return on
-            ? "自成一小句的「嗯、呃、哦、喔、欸」不會打出來，例如「嗯，我覺得可以」會打成「我覺得可以」。"
-                + "句子裡面的不動，整句只有「嗯」時照樣打出來。去掉了什麼，歷史記錄視窗看得到。"
-            : "想事情時發出的聲音，有時會被聽成「嗯，」或「哦。」打出來。"
-                + "打開後，自成一小句的這類字不會打出來。"
+            ? example + "單獨一句「嗯」，還有「真的真的」這種說法，不會動。去掉了什麼，歷史記錄視窗看得到。"
+            : "打開後，" + example
     }
 
     /// What the preview switch offers while it is off. Nothing when it is on.

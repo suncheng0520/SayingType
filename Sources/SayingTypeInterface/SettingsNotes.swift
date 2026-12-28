@@ -32,7 +32,7 @@ package final class SettingsNotes {
             case .preview: "說話時顯示文字"
             case .results: "輸入完成時顯示提示"
             case .indicatorPlace: "指示器位置"
-            case .hesitation: "去掉停頓時的「嗯」"
+            case .hesitation: "去掉「嗯、呃」和重複的詞"
             case .fullStop: "句尾加句號"
             case .digits: "一串數字寫成阿拉伯數字"
             case .keeping: "在這台 Mac 上保留聽寫的句子"

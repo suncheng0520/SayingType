@@ -185,6 +185,10 @@ extension Rule {
     /// reason.
     public static let repeatedWord = "fillers.repeated-word"
 
+    /// The three above, in the order they run: what is said while thinking and is not part
+    /// of the sentence. The Mac's switch asks for them together, and so does the phone.
+    public static let fillers = [hesitationClause, hesitationInside, repeatedWord]
+
     /// The shipped rule that leaves the full stop off the end of what was said. Off until
     /// somebody asks for it, because it is a preference: an engine that ends every hold
     /// of the key with a full stop makes three sentences of a thought said in three holds.
