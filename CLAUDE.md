@@ -621,12 +621,12 @@ with their free account from the command line and installed, and by their accoun
 `zh-TW` is recognised on the device, roughly right, and the keyboard is refused the
 microphone. Its screens were photographed in a simulator. A free account's build stops
 opening when its profiles end, seven days after Apple made them: **the present two on
-2027-01-03 at 13:11 UTC**. Installing it again does not add to that, because a build is
+2027-01-04 at 06:51 UTC**. Installing it again does not add to that, because a build is
 signed with the two that are on the Mac. New ones come from Apple
 (`-allowProvisioningUpdates`), before the old have ended if those are moved out of
-Xcode's folder first (done once, on 2026-12-27, section 69), and the user is asked each
-time. **On the phone since 2026-12-27, 21:11: Release from `b8947cb`**, with the smaller
-model's files beside it.
+Xcode's folder first (done on 2026-12-27 and again the day after, section 69), and the
+user is asked each time. **On the phone since 2026-12-28, 14:52: Release from `5c5c8e6`**,
+with the smaller model's files beside it, which stayed through the install.
 **The build of 2026-12-26, 21:42, made from this branch and not a trial, the user
 tried that evening**: by their account the orange dot came on and the words were
 typed where they were, with some of them wrong; **with the window pushed off the
@@ -650,9 +650,9 @@ until the app is deleted; the user has not been told what to do with it.
   tap means, which opening of the microphone is the live one, the sentence left for the
   keyboard, what is done with a request from the keyboard's key (`KeySignal`,
   `KeyAnswer`, `KeyWatch`, `StandingBy`), what that key does (`KeyDictation`), which face
-  the round button shows (`ButtonFace`), when a held delete takes the next character
-  (`HeldDelete`) and the keyboard's words (`KeyWords`) are values in `SayingTypePhone`,
-  tested on the Mac. **`DictationModel`, `Standby`,
+  the round button shows (`ButtonFace`), how far out its ring stands (`VoiceRing`), when
+  a held delete takes the next character (`HeldDelete`) and the keyboard's words
+  (`KeyWords`) are values in `SayingTypePhone`, tested on the Mac. **`DictationModel`, `Standby`,
   `KeyboardModel` and `KeyboardViewController`, which join those values to the
   microphone, the window and the text field, have no tests**: they are read, by the
   builder and then by the reviewer, and tried on a phone.
@@ -710,7 +710,8 @@ until the app is deleted; the user has not been told what to do with it.
   device. What that costs a launch on a phone is not measured. Section 66
 - **The keyboard is a round button in the middle with a column of keys either side**
   (2026-12-27, backlog P21; the user's choice of two drawings, 「選中間大圓鈕那個，做好
-  給我看 可以的話，可以跟 UI 的顏色一樣。」; seen in a simulator only). ， 。 ？ stand on
+  給我看 可以的話，可以跟 UI 的顏色一樣。」; on their phone since the day after, where they
+  dictated with it and spoke of nothing amiss). ， 。 ？ stand on
   its left, a delete, a space and a return on its right. No letters, and no word on the
   button: the user said on 2026-12-26 that a microphone symbol is enough. **The button is
   the app's own.** `ButtonFace` says which of four faces either of them shows and
@@ -726,7 +727,15 @@ until the app is deleted; the user has not been told what to do with it.
   when the keyboard goes, when the app it is in leaves the front, and by itself after ten
   seconds (`HeldDelete`). Keep every one of those ends. The light tap when the button
   turns red is the keyboard's to make, because the system plays none for an app that is
-  not in front; whether it is felt only a phone can say.
+  not in front; whether it is felt the user has not said.
+  **The ring round the button moves with the voice and with nothing else** (2026-12-28,
+  backlog P22, at their word: 「讓那個外圈能夠去浮動，我才知道是不是有在講話」; filmed in a
+  simulator, not on a phone yet). It is there so that a person sees that they are heard:
+  never give it a motion of its own. The app says how loud the voice is, a number and
+  never sound, twenty times a second in eight bytes that both programs map
+  (`LoudnessLine`), and only while a recording the key asked for is in hand; a number a
+  quarter of a second old counts as silence. `VoiceRing` says how far out the ring
+  stands, and its `floor` and `full` are guesses that a phone has to settle.
   **The keyboard holds nothing of the pipeline, reads nothing of what is typed around it,
   has no network code and nothing that opens an app; keep it so.** It cannot listen and
   no longer says it wants to: the microphone's description is gone from its plist with

@@ -19,11 +19,12 @@ import os
 /// **Nothing here leaves the phone, and nothing is written to disk unasked.** The sound is
 /// held in memory and dropped when it has been recognised; the sentences are a list in
 /// memory, gone when the app is; the log has counts, kinds and codes and never a word.
-/// Two things are written. One is the sentence that answers a press of the keyboard's
+/// Three things are written. One is the sentence that answers a press of the keyboard's
 /// microphone key, for the keyboard that pressed it and for a few seconds; see
-/// `HandoffStore`. The other is a word the person teaches, at their press of 加入字典,
+/// `HandoffStore`. Another is a word the person teaches, at their press of 加入字典,
 /// in the one file of their dictionary folder that is the app's to write; see
-/// `TaughtTerms`.
+/// `TaughtTerms`. The third holds no word: how loud the voice is, a number in a file of
+/// eight bytes, while the app listens for the keyboard and no longer; see below.
 ///
 /// **A person's own dictionary and rules are looked at before every sentence** and read
 /// again when they have changed, as on the Mac, so a file put there over the cable and a
@@ -36,6 +37,13 @@ import os
 /// request to stop is obeyed whenever a recording is in hand, window or no window. A
 /// trial build that asked for the window first left the microphone open for two minutes;
 /// `docs/measurements.md` section 56.
+///
+/// **While it listens for the keyboard it says how loud the voice is, and only then**:
+/// a number, twenty times a second, where the keyboard reads it and nobody else can, so
+/// that the ring round the keyboard's button moves with the voice (`LoudnessLine`,
+/// `VoiceRing`). No sound crosses. The number is never logged and none is kept: each
+/// takes the last one's place in eight bytes of a file the two programs map, which
+/// says nothing and is removed at every way a recording ends.
 ///
 /// **Which recogniser writes a sentence is `ModelUse`'s to say, and `ModelRunner` carries
 /// it out.** The built-in one, unless a person chose the model and its files are on the
@@ -181,6 +189,9 @@ final class DictationModel {
     /// The sentence left in the shared folder and not yet removed from it by this app.
     @ObservationIgnored private var left: (id: UUID, answers: UUID)?
     @ObservationIgnored private var handoverTime = UIBackgroundTaskIdentifier.invalid
+    /// Where the keyboard reads how loud the voice is. There only while a recording its
+    /// key asked for is in hand.
+    @ObservationIgnored private var loudness: LoudnessLine?
 
     private var signal: KeySignal? { sharedFolder.map { KeySignal(directory: $0) } }
     private var isRecording: Bool {
@@ -380,6 +391,14 @@ final class DictationModel {
         let phaseChanged = next.phase != dictation.phase
         dictation = next
         if phaseChanged {
+            // Before the keyboard is told anything: what it reads the loudness in is
+            // there by the time it hears that the app is listening, and says nothing
+            // again by the time it hears that the app is not.
+            switch next.phase {
+            case .opening: beginLoudness()
+            case .listening: break
+            case .idle, .recognising: endLoudness()
+            }
             // Nothing in hand answers a press. A sentence for the keyboard was left
             // before this, so that idle with nothing waiting means none is coming.
             if next.phase == .idle { keyPress = nil }
@@ -504,7 +523,11 @@ final class DictationModel {
             MainActor.assumeIsolated {
                 guard let self, self.dictation.phase == .listening else { return }
                 self.level = self.recorder.recentPeak()
-                self.elapsed = ProcessInfo.processInfo.systemUptime - self.listeningSince
+                let now = ProcessInfo.processInfo.systemUptime
+                // For the ring round the keyboard's button, and only for a recording
+                // its key asked for.
+                if self.keyPress != nil { self.loudness?.say(Loudness(self.level, at: now)) }
+                self.elapsed = now - self.listeningSince
                 if self.elapsed >= self.limit {
                     Self.log.notice("the recording reached its limit")
                     self.change { $0.limitReached() }
@@ -520,6 +543,24 @@ final class DictationModel {
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
+    /// A recording begins. If the keyboard's key asked for it, the few bytes its ring
+    /// reads the loudness in are made, saying nothing yet.
+    private func beginLoudness() {
+        endLoudness()
+        guard keyPress != nil, let sharedFolder else { return }
+        loudness = LoudnessLine.speaker(in: sharedFolder)
+        if loudness == nil {
+            Self.log.error("the loudness could not be said to the keyboard: its ring will not move")
+        }
+    }
+
+    /// A recording is over, however it ended: nothing is said of the loudness any more,
+    /// and what it was said in is gone.
+    private func endLoudness() {
+        loudness?.end()
+        loudness = nil
+    }
+
     // MARK: - Standing by for the keyboard
 
     /// Once, at launch. Nothing here puts the window up: that is the person's tap.
@@ -528,6 +569,7 @@ final class DictationModel {
         // that is, and no sentence left by the app that ran before waits for anybody.
         signal?.clear()
         removeLeftSentence()
+        if let sharedFolder { LoudnessLine.clear(in: sharedFolder) }
         if let code = PhoneRecorder.settleSession() {
             Self.log.error("the audio session would not take its kind: \(code, privacy: .public)")
         }

@@ -646,8 +646,8 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
 - [ ] **P2. On a phone.** The user chose a bundle identifier and gave their word for the
   certificate and the phone on 2026-12-25, and the build was signed with their free
   account from the command line and installed that day. A build opens for the seven days
-  its two profiles last: the present ones until 2027-01-03, renewed on 2026-12-27 with
-  five days left (section 69). They tried the first build the day it was installed, by
+  its two profiles last: the present ones until 2027-01-04, renewed on 2026-12-28, the
+  second time that was done with days left (section 69). They tried the first build the day it was installed, by
   their account: `zh-TW` is recognised on the device, roughly right, for one sentence; a
   recording from the keyboard is refused when the audio engine starts, with the audio
   session's unspecified error, fourteen times of fourteen.
@@ -762,8 +762,9 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   first.
 - [ ] **P21. The keyboard's new look: a round button in the middle.** The user's word
   on 2026-12-27, 「我覺得鍵盤的這個 UI 也可以改進一下。」, and of two drawings 「選中間
-  大圓鈕那個，做好給我看 可以的話，可以跟 UI 的顏色一樣。」 **Built and photographed in
-  a simulator; not on a phone, and no finger has pressed it.** Three columns in the same
+  大圓鈕那個，做好給我看 可以的話，可以跟 UI 的顏色一樣。」 **Built, and on
+  their phone since 2026-12-28, where they dictated with it.** Of the tap when it turns
+  red and of the held delete they have said nothing. Three columns in the same
   216 points: ， 。 ？ on the left, the button, and a delete, a space and a return on
   the right; the globe goes under the three marks on a phone where the system draws
   none. **The button is the app's own**: which of four faces it shows is `ButtonFace`,
@@ -791,6 +792,53 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   stop, where a delete with no bound would have taken them all. It read every key's
   name, and the button's name and value in each of its states, as a screen reader is
   told them. It never pressed the round button.
+- [ ] **P22. The ring round the keyboard's button moves with the voice.** The user's
+  word on 2026-12-28, the day the round button reached their phone: 「我覺得中間在錄製
+  的時候可以做一個動畫，就是讓那個外圈能夠去浮動，我才知道是不是有在講話。」 **Built
+  and filmed in a simulator; not on a phone.** While the app listens for the keyboard
+  it says how loud the voice is, the loudest sample of each twentieth of a second and
+  the moment it was read, a number and never sound, and only then. **It crosses in
+  eight bytes of a file in the folder the two share, which both map into their
+  memory** (`LoudnessLine`): what the app is doing crosses in a file written whole,
+  which is wrong for twenty times a second. The state of a Darwin notification would
+  carry sixty-four bits with no file, and was not used because any program on the
+  phone could read it, and so learn when and how loudly somebody speaks, or write it
+  and move the ring with nobody speaking. The file is made anew for every recording,
+  never cut short under a program that has it mapped, says nothing and is removed at
+  every way a recording ends, and is not locked with the phone, since a locked file
+  would be taken from under a program that maps it. **How far out the ring stands is
+  `VoiceRing`'s to say**, a value with tests: nothing under a floor, all the way at
+  `full`, decibels between; out in 0.04 s and back in 0.15 s; **a number the app has
+  not renewed for a quarter of a second counts as silence**, so a ring never stands
+  wide because the app was stopped; and a reading of exactly nothing straight after
+  one with sound is passed over for 0.12 s, because the recorder answers 0 when it is
+  asked twice within one piece of sound, which is about two readings in five. The
+  ring is 122 points across at rest and 146 at its widest, round a button of 112, and
+  the narrowest phone has 152 between its columns of keys (`KeyboardRoom`). **One
+  ring**: a second, fainter one following the first was drawn and not kept, since in
+  twelve points of room it read as a smeared edge and was still out when the voice
+  had stopped. With Reduce Motion on it keeps one size, 138, and has more colour when
+  the person is heard. On a dark keyboard it has more colour throughout, which makes
+  the ring that P21 photographed dark a little stronger. The keyboard maps the bytes
+  and runs the screen's clock only while the app says it is listening for it: in a
+  simulator its program used no processor time with nobody recording, about 1% of
+  one core listening to a quiet room and about 6% with a voice, a debug build on a
+  Mac. A film of a simulator, fed the loudness of `Tests/Fixtures/audio`'s first
+  sentence as the phone's recorder and the app's clock would say it, was measured
+  frame by frame against what `VoiceRing` says for the same numbers: a fifth of a
+  point apart, and at rest exactly where it says rest. **Guesses, and only a phone
+  can say**: the floor, 0.01, is somewhat over a quiet room as one Mac's display
+  microphone heard it (section 45), and `full`, 0.25, is a guess at a voice at arm's
+  length; a ring that moves when nobody speaks, or hardly moves for an ordinary voice,
+  means one of them is wrong for the phone. **Also only a phone**: that the bytes
+  cross between the two programs there at all, which on a Mac they did between two
+  programs run for the purpose; how long after a sound the ring moves, which is the
+  microphone's piece of sound, asked for as 85 ms, then at most 0.05 s of the app's
+  clock, then a frame, so some 0.1 s as a rule and perhaps 0.18 s at the worst; and
+  how the app's own bars look, which read the same 0 two times in five and have
+  nothing that passes it over. The synthetic voice is evenly loud, so in the film the
+  ring stands out through a phrase and comes back in the pauses; a person's voice
+  varies more.
 - [ ] **P4. Before the system's question about speech recognition, say what it will say.**
   Its own words are that the sound is sent to Apple, and ours, under them, say it is not.
 - [ ] **P10. Should what is copied stay on the phone?** A question for the user. 複製

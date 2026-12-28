@@ -15,9 +15,13 @@ import UIKit
 /// records (`PhoneRecorder`), which Apple's pages describe for the program that
 /// records and say nothing of for another; whether this one is felt, only a phone can
 /// say.
+///
+/// **The screen's clock is here too**, for the ring that follows the voice: it runs
+/// only while the model asks for it, which is while the app listens for this keyboard.
 final class KeyboardViewController: UIInputViewController {
 
     private let model = KeyboardModel()
+    private var frames: Frames?
     private let tapFeel = UIImpactFeedbackGenerator(style: .light)
     private static let height: CGFloat = 216
     private var hostWatches: [any NSObjectProtocol] = []
@@ -30,6 +34,7 @@ final class KeyboardViewController: UIInputViewController {
         model.isOnScreen = { [weak self] in self?.viewIfLoaded?.window != nil }
         model.readyTap = { [weak self] in self?.tapFeel.prepare() }
         model.tap = { [weak self] in self?.tapFeel.impactOccurred() }
+        model.wantsFrames = { [weak self] wanted in self?.runFrames(wanted) }
 
         let host = UIHostingController(rootView: KeyboardView(model: model))
         host.view.backgroundColor = .clear
@@ -65,6 +70,11 @@ final class KeyboardViewController: UIInputViewController {
         model.disappeared()
     }
 
+    private func runFrames(_ wanted: Bool) {
+        frames?.stop()
+        frames = wanted ? Frames(for: model) : nil
+    }
+
     /// The app being typed into leaving the front: a recording in hand is cancelled and
     /// a sentence on its way is no longer this keyboard's to type. Watched only while the
     /// keyboard is up.
@@ -79,5 +89,40 @@ final class KeyboardViewController: UIInputViewController {
                 MainActor.assumeIsolated { self?.model.leftTheField() }
             }
         }
+    }
+}
+
+/// The screen's clock: calls the model once for every frame the screen draws, sixty a
+/// second at the most, until it is stopped.
+///
+/// A thing of its own because the system's clock holds on to whatever it calls: this
+/// holds the model weakly, and stops itself at the first frame after the model has gone.
+@MainActor
+private final class Frames: NSObject {
+
+    private weak var model: KeyboardModel?
+    private var link: CADisplayLink?
+
+    init(for model: KeyboardModel) {
+        self.model = model
+        super.init()
+        let link = CADisplayLink(target: self, selector: #selector(frame))
+        // A ring that swells and sinks needs no more, on a screen that can draw 120.
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func frame() {
+        guard let model else {
+            stop()
+            return
+        }
+        model.frame()
     }
 }

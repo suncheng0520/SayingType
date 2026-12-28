@@ -22,10 +22,19 @@
     /// a second later says the same. `SayingTypeDemoKeyGlobe YES` draws the globe on a
     /// phone where the system would.
     ///
+    /// **For a film of the ring that follows the voice**, `SayingTypeDemoKeyLevels` is
+    /// what the app would say of the loudness, one number for every twentieth of a
+    /// second, with commas between: `0.12,0,0.2,…`. It is played round and round, and
+    /// the clock under the button runs. No microphone is asked for: the numbers are
+    /// made beforehand from a recording, by whoever makes the film.
+    ///
     /// **Each state is reached by the calls that reach it on a phone**: a press, what
     /// the app would say, a look in the folder. Nothing here sets a phase by hand, so
     /// what is photographed is what `KeyDictation` shows for it. Shown this way the
-    /// keyboard watches nothing, asks nothing and runs no clock.
+    /// keyboard watches nothing, asks nothing and runs no clock. **The ring is moved by
+    /// the calls that move it on a phone as well**: the numbers are said where an app
+    /// would say them, in a file of the keyboard's own that it maps a second time to
+    /// read, and from there on nothing knows that it is a film (`Voice`).
     struct KeyboardDemo {
         var dictation: KeyDictation
         var canReadApp = true
@@ -33,6 +42,9 @@
         /// The moment the clock under the button is read at.
         var now: Date
         var showsGlobe = false
+        /// What the app would say of the loudness, every twentieth of a second. Empty
+        /// for a photograph, where the ring is at rest.
+        var levels: [Float] = []
 
         static func asked() -> KeyboardDemo? {
             let defaults = UserDefaults.standard
@@ -48,6 +60,8 @@
             var key = KeyDictation()
             var demo = KeyboardDemo(dictation: key, now: now)
             demo.showsGlobe = defaults.bool(forKey: "SayingTypeDemoKeyGlobe")
+            demo.levels = (defaults.string(forKey: "SayingTypeDemoKeyLevels") ?? "")
+                .split(separator: ",").compactMap { Float($0) }
             let late = now.addingTimeInterval(KeyDictation.longestSentence + 1)
 
             func stand() { _ = key.appSaid(app(.idle), age: 0, at: began) }
@@ -101,6 +115,38 @@
             }
             demo.dictation = key
             return demo
+        }
+
+        /// The app's part in a film: says a loudness every twentieth of a second, as
+        /// the app's clock does while it listens, into a folder of the keyboard's own.
+        @MainActor
+        final class Voice {
+            let folder = FileManager.default.temporaryDirectory
+                .appendingPathComponent("demo-voice", isDirectory: true)
+            private var line: LoudnessLine?
+            private var clock: Timer?
+            private var next = 0
+
+            init(levels: [Float]) {
+                line = LoudnessLine.speaker(in: folder)
+                let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        guard let self, !levels.isEmpty else { return }
+                        let level = levels[self.next % levels.count]
+                        self.next += 1
+                        self.line?.say(Loudness(level, at: ProcessInfo.processInfo.systemUptime))
+                    }
+                }
+                RunLoop.main.add(timer, forMode: .common)
+                clock = timer
+            }
+
+            func stop() {
+                clock?.invalidate()
+                clock = nil
+                line?.end()
+                line = nil
+            }
         }
     }
 #endif

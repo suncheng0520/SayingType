@@ -19,7 +19,8 @@ onto the phone the same morning, from `25bb44a`, and the user taught it a word t
 That evening the smaller model joined it: a build of `b8947cb`, the model's five files
 over the cable, and new signing, which lasts until 2027-01-03. The user chose the model.
 It wrote a sentence as they had said it and, with the key in another app, a message of
-three more; section 69.
+three more; section 69. The next afternoon the keyboard with the round button followed, a
+build of `5c5c8e6`, with new signing until 2027-01-04.
 
 ## What it is
 
@@ -39,7 +40,10 @@ One app, and a keyboard inside it.
   listens, and otherwise, in two short lines at the most, what a person has to do. A
   delete held down goes on deleting, a character at a time, and stops by itself after
   ten seconds if nothing stopped it sooner. This look is the user's choice of
-  2026-12-27 and has been seen in a simulator only (`docs/backlog.md`, P21).
+  2026-12-27 and reached their phone the day after (`docs/backlog.md`, P21). **While
+  the app listens, the ring round the button moves with the person's voice**, out
+  when they speak and back when they do not, which they asked for on 2026-12-28 so as
+  to see that they are heard; seen in a simulator only (P22).
 - **Who writes the sentences can be chosen**, in the sheet behind 辨識 on the main
   screen: the phone's own recogniser, which it is until a person chooses, or Qwen3-ASR's
   0.6B, a gigabyte that also runs on the phone. That one cannot be chosen while its
@@ -72,6 +76,12 @@ the app seven seconds later if it was not taken, and asked to be kept locked whi
 phone is. A sentence said with the app's own button is never written anywhere. **A word
 a person teaches is kept**, at their press of 加入字典 and not before: the word that was
 written and the word that was meant, in one file of their own dictionary.
+
+**How loud the voice is, and nothing of what it says, is told to the keyboard while the
+app listens for it**: one number and the moment it was read, in eight bytes of a file in
+the folder the two share, for the ring round the keyboard's button. No sound crosses and
+none can be made from it. It is there only for as long as a recording the keyboard asked
+for, says nothing and is removed when that ends, and is never logged.
 
 ## A person's own dictionary and rules
 
@@ -178,6 +188,16 @@ key the app expects the keyboard to say twice a second that it is still on the s
 and ends the recording, keeping the sentence, when it has not for three seconds. Nothing
 in the app answers an address, and the keyboard has nothing that opens an app, no
 network code and no claim on the microphone.
+
+**One thing crosses another way: how loud the voice is, twenty times a second.** A file
+written whole is wrong for that, so the app makes a file of eight bytes for each
+recording the key asked for, and both programs map it into their memory
+(`LoudnessLine`): the app stores a word there and the keyboard loads it at every frame
+of the screen, and neither asks the system for anything to do so. **Not the state of a
+Darwin notification**, which would need no file: any program on the phone could read
+that, and write it. The keyboard believes a number for a quarter of a second, so that
+an app that was stopped leaves the ring at rest, and has the bytes mapped and the
+screen's clock running only while the app says it is listening for it (`VoiceRing`).
 
 ## What a phone has answered
 
@@ -352,6 +372,13 @@ xcrun simctl spawn booted defaults delete -g SayingTypeDemoKey     # the real ke
 
 With no such setting the keyboard there is the real one without Full Access.
 
+**For a film of the ring that follows the voice**, `SayingTypeDemoKeyLevels` is what the
+app would say of the loudness, one number for each twentieth of a second with commas
+between, made beforehand from a recording; no microphone is asked for. The keyboard says
+them where an app would, in a file of its own that it maps a second time to read, so
+that from there on what is filmed is what a phone does. `xcrun simctl io booted
+recordVideo` films it.
+
 **Look at the photographs after any change to a screen**, as on the Mac.
 
 ## What is where
@@ -370,10 +397,10 @@ App/                       the app
   Demo.swift                 launch arguments for photographs, debug builds only
   Assets.xcassets/           the icon, as the user's logo pack gave it
 Keyboard/                  the keyboard extension
-  KeyboardViewController.swift   the one thing that reaches the text field
+  KeyboardViewController.swift   the one thing that reaches the text field, and the screen's clock
   KeyboardModel.swift            joins the key to the shared folder and the field
   KeyboardView.swift             how it is drawn
-  KeyboardDemo.swift             states to photograph, in a simulator's debug build only
+  KeyboardDemo.swift             states to photograph and a voice to film, in a simulator's debug build only
 Shared/                    compiled into both programs
   RoundFace.swift            the round button that listens, as the app and the keyboard draw it
 Config/                    build settings, Info.plists, entitlements
@@ -397,7 +424,10 @@ What a tap means (`PhoneDictation`), which opening of the microphone is the live
 (`Absence`), the sentence left for the keyboard (`HandoffStore`), what the keyboard's
 key does (`KeyDictation`), which face the round button shows in either program
 (`ButtonFace`), when a held delete lets the next character go (`HeldDelete`), what the
-keyboard says under its button (`KeyWords`), whether a field holds a word still being
+keyboard says under its button (`KeyWords`), how loud the voice is and the bytes it
+crosses in (`Loudness`, `LoudnessLine`), how far out that puts the ring round the
+keyboard's button and how much room the ring has (`VoiceRing`, `KeyboardRoom`), whether
+a field holds a word still being
 chosen (`HalfTyped`), and what passes between the key and the app and what the app does
 about it (`KeySignal`, `KeyAnswer`, `KeyWatch`, `StandingBy`) are in the package, in
 `Sources/SayingTypePhone/`, so that they are tested on a Mac by `./Scripts/test.sh` with

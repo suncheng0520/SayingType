@@ -12,8 +12,14 @@ import SwiftUI
 ///
 /// **The button is `RoundFace`, the view the app's button is**, at 112 points where the
 /// app's is 84, and which face it shows is `KeyDictation.face`. It is red only while the
-/// app says the microphone is open, and then a pale ring stands round it, which does not
-/// move. It carries no word.
+/// app says the microphone is open, and then a pale ring stands round it. It carries no
+/// word.
+///
+/// **The ring moves with the person's voice**, which they asked for on 2026-12-28 so as
+/// to see that they are heard: out when they speak and back when they do not. How far
+/// is `VoiceRing`'s to say, from the loudness the app says, and this draws it. The
+/// button's place keeps its size whatever the ring does, so nothing else moves, and the
+/// ring at its widest reaches neither the keys nor the clock.
 ///
 /// **Under the button is one place for two things**: while the app listens, how long it
 /// has, in the app's own form; otherwise what a person must be told, in two short lines
@@ -25,15 +31,17 @@ import SwiftUI
 struct KeyboardView: View {
     let model: KeyboardModel
 
-    private static let gap: CGFloat = 8
-    private static let button: CGFloat = 112
-    private static let ring: CGFloat = 138
+    private static let gap = CGFloat(KeyboardRoom.gap)
+    private static let button = CGFloat(VoiceRing.button)
+    /// The button's place, which is also what takes the press. The ring is drawn in it
+    /// and, at its widest, a little over its edge.
+    private static let place: CGFloat = 138
 
     var body: some View {
         GeometryReader { space in
             // Narrower columns on a display 320 points across, where the ring would
             // otherwise have no room between them.
-            let column: CGFloat = space.size.width < 360 ? 70 : 82
+            let column = CGFloat(KeyboardRoom.column(width: space.size.width))
             HStack(spacing: Self.gap) {
                 VStack(spacing: Self.gap) {
                     mark("，", called: "逗號")
@@ -58,7 +66,7 @@ struct KeyboardView: View {
                 }
                 .frame(width: column)
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, CGFloat(KeyboardRoom.edge))
             .padding(.top, 16)
             .padding(.bottom, 8)
         }
@@ -78,12 +86,10 @@ struct KeyboardView: View {
         return VStack(spacing: 2) {
             Button(action: model.pressMicrophone) {
                 ZStack {
-                    if face == .listening {
-                        Circle().fill(Color.red.opacity(0.16))
-                    }
+                    if face == .listening { Halo(model: model) }
                     RoundFace(face: face, diameter: Self.button)
                 }
-                .frame(width: Self.ring, height: Self.ring)
+                .frame(width: Self.place, height: Self.place)
                 .contentShape(Circle())
             }
             // Never disabled: with the app not standing by, a press makes the line
@@ -128,6 +134,34 @@ struct KeyboardView: View {
         case .clock(let since): model.clock(at: Date(), since: since)
         case .words(let words): words.replacingOccurrences(of: "\n", with: "，")
         }
+    }
+}
+
+/// The ring round the button while the app listens: a pale disc behind it, as wide as
+/// the voice is loud.
+///
+/// A view of its own so that the one thing that changes with every frame of the screen
+/// is the one thing drawn again. It has no animation of its own: every size it shows is
+/// one `VoiceRing` said, so that it cannot move when the voice does not.
+///
+/// **One ring.** A second, fainter one that followed the first a moment later was drawn
+/// beside it and not kept: in the dozen points the ring has to move in, it was told from
+/// the first by a few points for a few frames, which read as a smeared edge and not as a
+/// second ring, and it was still out when the voice had stopped.
+///
+/// For somebody who asked the phone for less motion it keeps one size and is paler or
+/// stronger instead. On a dark keyboard it has more colour.
+private struct Halo: View {
+    let model: KeyboardModel
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shown = VoiceRing.shown(
+            reach: model.reach, reducesMotion: reducesMotion, isDark: scheme == .dark)
+        Circle()
+            .fill(Color.red.opacity(shown.opacity))
+            .frame(width: shown.diameter, height: shown.diameter)
     }
 }
 

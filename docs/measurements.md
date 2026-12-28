@@ -8138,3 +8138,10 @@ this app too, and not in a trial build alone.
 Not known yet: what reading the files, the load and a sentence took, which 測試資訊 and
 the log say and nobody has read out; how it does over some days and many sentences; and
 whether a mark opens under a finger.
+
+**The next day, the same way.** 2026-12-28, 14:51 to 14:52, on the user's word for new
+signing and the install: Release from `5c5c8e6`, the keyboard with the round button. The
+two profiles of the evening before were moved aside, the signed build took 17 s and
+brought two new ones, ending 2027-01-04, 06:51 UTC. The model was not copied again and was
+there: the first sentence they dictated with the new keyboard ends in the full stop that
+only the model writes. So its files stay through an install over the app.
