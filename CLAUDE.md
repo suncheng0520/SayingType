@@ -24,10 +24,10 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-28)
+## Status (2026-12-29)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 455 core tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 457 core tests in
 51 suites, 116 platform tests in 9, 94 interface tests in 12, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Fifteen of the interface tests draw the screens, the menu-bar mark or the real windows, and
@@ -141,7 +141,9 @@ Built and covered by tests:
   做一個呃學英文的東西. `fillers.repeated-word` writes once what was said twice while
   looking for the next word: 就是就是就是, 我我我不知道, 然後，然後我們. **It is a list and
   has to stay one**: 看看, 真的真的 and 一個一個 are Chinese, and a repeated verb is left
-  because 選擇選擇 may be either. **And two words can meet**: 他告訴我們，我們可以走了 is a
+  because 選擇選擇 may be either. The one shape that can be told is a verb said three
+  times before 看: 試試試看 is 試試看 (2026-12-29), for 試 and twelve others, and never
+  想 or 說, since 我想想想看 is 我想 and 想想看. **And two words can meet**: 他告訴我們，我們可以走了 is a
   sentence, and 不應該，應該先問 written once says the opposite, so a word that can end a
   longer one is looked at only where a clause begins. Before adding a word, think of that
   sentence; the ones that must stay are in `TidyingRuleTests`. Both ship `enabled: false`.

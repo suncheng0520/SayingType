@@ -139,6 +139,15 @@ struct RepeatedWordRuleTests {
         ("這是我的的想法", "這是我的想法"),
         ("我就就不去了", "我就不去了"),
         ("他是是我同學", "他是我同學"),
+        // A verb said once too often before 看, which wants it twice.
+        ("我想試試試看", "我想試試看"),
+        ("試試試看能不能用", "試試看能不能用"),
+        ("那就試試試試看吧", "那就試試看吧"),
+        ("我應該會試試試看", "我應該會試試看"),
+        ("你猜猜猜看", "你猜猜看"),
+        ("我再找找找看", "我再找找看"),
+        ("先用用用看再說", "先用用看再說"),
+        ("好，聽聽聽看", "好，聽聽看"),
     ]
 
     @Test("is written once", arguments: said)
@@ -168,6 +177,15 @@ struct RepeatedWordRuleTests {
         // How Chinese says a little, each, or something or other.
         "看看就好", "試試看", "慢慢來", "討論討論再說", "一個一個來", "一步一步走",
         "叫什麼什麼的", "我想我想要一杯咖啡",
+        // A word that ends in the verb, and then the verb twice.
+        "我想嘗試試試看", "下次考試試試看新的方法", "你去面試試試看", "先測試試試看", "再重試試試看",
+        "這首歌很好聽聽聽看", "我打算算算看", "就算算算看也好", "這個很好用用用看", "這個能用用用看",
+        "我去訪問問問看",
+        // 我想, and then 想想看; 你說, and then 說說看.
+        "我想想想看", "你說說說看",
+        // Twice is how it is said, three times with no 看 is somebody at a microphone, and
+        // across a mark nothing is joined.
+        "猜猜看", "找找看", "試試試", "你試試，試試看就知道",
         // Two words that happen to meet.
         "他現在在家", "的的確確是這樣", "這是我的，的確是我的", "達成目的的方法", "如果是我的的話",
         "那是是非題", "可是是真的", "這份成就就是他的", "不過不過如此而已", "投資標的的價格",
@@ -178,6 +196,34 @@ struct RepeatedWordRuleTests {
     func kept(heard: String) throws {
         #expect(try Self.alone.get().run(heard).rendered == heard)
         #expect(try Self.all.get().run(heard).rendered == heard)
+    }
+
+    @Test(
+        "a word that ends in 試 keeps it when 試試看 follows",
+        arguments: [
+            "嘗試", "嚐試", "考試", "面試", "測試", "口試", "筆試", "應試", "調試", "比試",
+            "初試", "複試", "重試", "免試", "甄試", "路試",
+        ])
+    func wordsEndingInTheVerb(word: String) throws {
+        for heard in ["我想\(word)試試看", "\(word)試試試看"] {
+            #expect(try Self.alone.get().run(heard).rendered == heard)
+        }
+    }
+
+    @Test(
+        "every verb on the list, only before 看, and only where no word can end in it",
+        arguments: ["聽", "問", "找", "做", "算", "猜", "用", "玩", "吃", "喝", "穿", "寫"])
+    func everyVerb(verb: String) throws {
+        let rule = try Self.alone.get()
+        let thrice = String(repeating: verb, count: 3)
+        let twice = String(repeating: verb, count: 2)
+        for before in ["", "好，", "我", "你們", "我去", "再", "先"] {
+            #expect(try rule.run("\(before)\(thrice)看").rendered == "\(before)\(twice)看")
+            #expect(try rule.run("\(before)\(thrice)").rendered == "\(before)\(thrice)")
+        }
+        for before in ["很好", "這個能", "可以", "他會", "就", "不"] {
+            #expect(try rule.run("\(before)\(thrice)看").rendered == "\(before)\(thrice)看")
+        }
     }
 
     @Test("the three are asked for together, and each waits to be asked for")

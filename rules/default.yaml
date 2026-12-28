@@ -139,6 +139,12 @@ rules:
   # what is here is only words that nobody doubles on purpose, and a repeated verb is
   # left: 選擇選擇 may be either.
   #
+  # One shape of repeated verb can be told. 試試看 has its verb twice, and three times
+  # before 看 is once too many: 我想試試試看. Even so a word can end in the verb and meet
+  # it, 嘗試 and 試試看, 好聽 and 聽聽看. For 試 the words that do are few and are named.
+  # For the others it is the other way round, and what may stand before them is named.
+  # 想 and 說 are not there: 我想想想看 is 我想 and 想想看, and 你說說說看 the same.
+  #
   # AND TWO WORDS CAN MEET. 他告訴我們，我們可以走了 and 問他他也不知道 are whole
   # sentences, and 不應該，應該先問 written once says the opposite. So a word that can end
   # what comes before it is only looked at where a clause begins. Before adding a word,
@@ -191,6 +197,12 @@ rules:
         (?<= [我你他她它們這那] ) ( 就 ) (?: [，、]? 就 )++ (?= \p{Han} )
         |
         (?<= [我你他她它們這那] ) ( 是 ) 是++ (?= \p{Han} ) (?! 非 )
+        |
+        # 試試試看. These two match only what is over, so nothing is written in its place.
+        (?<! [嘗嚐考面測口筆應調比初複重免甄路試] ) 試+ (?= 試試看 )
+        |
+        (?<= ^ | [，、。！？；：…\s「『（我你您他她們來去先再要想] )
+        (?= ( [聽問找做算猜用玩吃喝穿寫] ) ) \10+ (?= \10 \10 看 )
     replace: "$1$2$3$4$5$6$7$8$9"
 
   # OFF UNLESS ASKED FOR. Not because it takes out a word, as the three above do, but

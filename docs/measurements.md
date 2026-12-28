@@ -4522,11 +4522,24 @@ doubles are in it, and where they may stand depends on the word:
 | 這個 那個 這些 那些 | the same, and not before 和, 跟, 還 |
 | 我 你 他 我們 他們 這 | where a clause begins, or straight after 然後, 因為 |
 | 的 | not in 目的的, 標的的, 的的確確, 我的的話 |
+| 試, three times or more before 看 | not after a word that ends in it: 嘗試, 考試, 面試 |
+| 聽 問 找 做 算 猜 用 玩 吃 喝 穿 寫, the same | where a clause begins, or straight after 我, 你, 去, 再, 先 and their kind |
 
 What it must leave, each a test: `不應該，應該先問` and `不可能，可能是他`, which written
 once say the opposite; `我要這個，這個，還有這個`, three things; `可以可以`, `真的真的`,
 `一二三，一二三`, `討論討論`, `一個一個`; `現在在家`, `可是是真的`, `成就就是`. A repeated verb is
 left: 選擇選擇 may be a stutter or may be meant, and nothing in the text says which.
+
+**One shape of repeated verb can be told**, and was added on 2026-12-29 after it was seen
+in use. 試試看 has its verb twice, so 試試試看 has it once too often. Two words can still
+meet there, 嘗試 and 試試看, 好聽 and 聽聽看, 就算 and 算算看, and so the last two rows
+of the table. 想 and 說 are not in them: 我想想想看 is 我想 and 想想看, and written with
+one 想 fewer it has lost its 我想. In a synthetic voice the larger Qwen3-ASR wrote
+你猜猜猜看 and 先用用用看, which come out right. Into both sentences with 試 it put a
+mark, 試試，試看 and 試試，試試看, and those are left, because across a mark either may
+be meant. In 3.81 million characters of macOS's Taiwanese text no verb stands three
+times before 看. The two shapes were loosened in twelve ways, one at a time, and the
+tests caught all twelve.
 
 **Ordinary text.** In 122,960 lines, 2.39 million characters, of macOS's own Taiwanese
 interface text the three rules change one place, 系統的的操作模式, which is a slip in that
