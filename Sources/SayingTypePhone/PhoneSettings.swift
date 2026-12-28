@@ -26,6 +26,20 @@ public struct PhoneSettings {
     static let fullStopKey = "dropsFinalFullStop"
     /// The shipped rule that leaves the full stop off the end; `rules/default.yaml`.
     public static let fullStopRule = "punctuation.final-full-stop"
+    /// The shipped rules that take out what is said while thinking and is no part of the
+    /// sentence: 嗯 and 呃, and a word said twice while looking for the next one.
+    ///
+    /// **Always asked for on the phone, with no switch**, at the user's word on
+    /// 2026-12-28: what is said to a phone is short, and they want it as it would have
+    /// been written. The Mac has a switch for the same three. A person's own rule file
+    /// still has the last word: a `disable:` there switches one off.
+    ///
+    /// They are the core's `Rule.fillers`, written out again because the keyboard links
+    /// this target and must link nothing else of the package. A test holds the two to
+    /// each other.
+    public static let fillerRules = [
+        "fillers.hesitation-clause", "fillers.hesitation-inside", "fillers.repeated-word",
+    ]
     static let takenBackKey = "modelTakenBack"
 
     private let defaults: UserDefaults
@@ -98,8 +112,9 @@ public struct PhoneSettings {
         }
     }
 
-    /// The shipped rules these settings ask for, for `Pipeline.load(enabledRules:)`.
+    /// The shipped rules the phone asks for, for `Pipeline.load(enabledRules:)`: the
+    /// three it always does, and the one a person chose.
     public var enabledRules: [String] {
-        endsWithFullStop ? [] : [Self.fullStopRule]
+        Self.fillerRules + (endsWithFullStop ? [] : [Self.fullStopRule])
     }
 }

@@ -435,7 +435,8 @@ asked for like the other; `docs/measurements.md` section 70.
 **25d. A word said twice while thinking** `area:rules` **done as a rule to ask for, not yet dictated with**
 就是就是就是, 我我我不知道, 然後，然後我們: both sizes of Qwen3-ASR write them as said.
 `fillers.repeated-word` writes such a word once (2026-12-28, asked for by the user for
-the phone, where it is to be on with no switch). It is a list of words nobody doubles
+the phone, where it and the two for 嗯 are always on, with no switch; built, not on
+their phone yet). It is a list of words nobody doubles
 on purpose, with the places where two words only meet left alone. A repeated verb,
 選擇選擇, is not reached. On the Mac the switch that was there for 嗯 asks for all three
 since the same day, at the user's word, and is called 去掉「嗯、呃」和重複的詞. Section 70.

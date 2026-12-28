@@ -1,4 +1,5 @@
 import Foundation
+import SayingTypeCore
 import Testing
 
 @testable import SayingTypePhone
@@ -22,7 +23,7 @@ struct PhoneSettingsTests {
     func neverChose() {
         #expect(settings.recogniser == .builtIn)
         #expect(settings.endsWithFullStop)
-        #expect(settings.enabledRules.isEmpty)
+        #expect(settings.enabledRules == PhoneSettings.fillerRules)
         #expect(store.saved.isEmpty)
     }
 
@@ -60,14 +61,16 @@ struct PhoneSettingsTests {
         #expect(settings.recogniser == .builtIn)
     }
 
-    @Test("the full stop switched off asks for the rule that leaves it off, and on asks for none")
+    @Test(
+        "the full stop switched off asks for the rule that leaves it off as well, and on does not")
     func fullStop() {
         settings.endsWithFullStop = false
         #expect(!PhoneSettings(defaults: store.defaults).endsWithFullStop)
-        #expect(settings.enabledRules == ["punctuation.final-full-stop"])
+        #expect(
+            settings.enabledRules == PhoneSettings.fillerRules + ["punctuation.final-full-stop"])
         #expect(store.saved.keys.sorted() == ["dropsFinalFullStop"])
         settings.endsWithFullStop = true
-        #expect(settings.enabledRules.isEmpty)
+        #expect(settings.enabledRules == PhoneSettings.fillerRules)
     }
 
     @Test("the two do not touch each other")
@@ -80,17 +83,64 @@ struct PhoneSettingsTests {
         #expect(settings.recogniser == .model)
     }
 
-    @Test("the rule it asks for is one the shipped rules have, and one that waits to be asked")
-    func ruleExists() throws {
-        let rules = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()  // SayingTypePhoneTests
-            .deletingLastPathComponent()  // Tests
-            .deletingLastPathComponent()
-            .appendingPathComponent("rules/default.yaml")
+    private static let repository = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()  // SayingTypePhoneTests
+        .deletingLastPathComponent()  // Tests
+        .deletingLastPathComponent()
+
+    @Test("the names written out here are the core's own")
+    func theCoresNames() {
+        #expect(PhoneSettings.fillerRules == Rule.fillers)
+        #expect(PhoneSettings.fullStopRule == Rule.finalFullStop)
+    }
+
+    /// The pipeline as the app loads it, from the shipped files, with what these settings
+    /// ask for and no file of a person's own.
+    private func written(_ said: String) throws -> String {
+        let pipeline = try Pipeline.load(
+            mode: .correct, profile: "writing", dictionaries: [],
+            dictionaryDirectory: Self.repository.appendingPathComponent("dictionary"),
+            ruleDirectory: Self.repository.appendingPathComponent("rules"),
+            enabledRules: settings.enabledRules)
+        return try pipeline.run(said).rendered
+    }
+
+    @Test(
+        "on a phone where nobody chose anything, what is said while thinking is not written",
+        arguments: [
+            ("嗯，我明天會到。", "我明天會到。"),
+            ("我想做一個呃學英文的東西。", "我想做一個學英文的東西。"),
+            ("就是就是就是這樣。", "就是這樣。"),
+            ("我我我不知道。", "我不知道。"),
+        ])
+    func fillers(said: String, expected: String) throws {
+        #expect(try written(said) == expected)
+    }
+
+    @Test(
+        "and what only looks like it is",
+        arguments: [
+            "嗯。", "你看看這個。", "真的真的很好。", "他告訴我們，我們可以走了。",
+            "一個一個來。",
+        ])
+    func notFillers(said: String) throws {
+        #expect(try written(said) == said)
+    }
+
+    @Test("with the full stop off as well, both are done")
+    func both() throws {
+        settings.endsWithFullStop = false
+        #expect(try written("嗯，就是就是這樣。") == "就是這樣")
+    }
+
+    @Test(
+        "every rule it may ask for is one the shipped rules have, and one that waits to be asked",
+        arguments: PhoneSettings.fillerRules + [PhoneSettings.fullStopRule])
+    func ruleExists(identifier: String) throws {
+        let rules = Self.repository.appendingPathComponent("rules/default.yaml")
         let lines = try String(contentsOf: rules, encoding: .utf8)
             .split(separator: "\n", omittingEmptySubsequences: false)
-        let start = try #require(
-            lines.firstIndex { $0.contains("- id: \(PhoneSettings.fullStopRule)") })
+        let start = try #require(lines.firstIndex { $0.contains("- id: \(identifier)") })
         // The rule's own lines: up to the next rule.
         let own = lines[(start + 1)...].prefix { !$0.contains("- id:") }
         #expect(own.contains { $0.contains("enabled: false") })

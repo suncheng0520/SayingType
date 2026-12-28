@@ -44,6 +44,10 @@ One app, and a keyboard inside it.
   the app listens, the ring round the button moves with the person's voice**, out
   when they speak and back when they do not, which they asked for on 2026-12-28 so as
   to see that they are heard; seen in a simulator only (P22).
+- **What is said while thinking is not written**: 嗯 and 呃, and a word said twice while
+  looking for the next one, 就是就是就是. The Mac has a switch for it and the phone has
+  none, by the user's word on 2026-12-28. The rules are the Mac's, three of
+  `rules/default.yaml`, and a `disable:` in a rule file of one's own switches one off.
 - **Who writes the sentences can be chosen**, in the sheet behind 辨識 on the main
   screen: the phone's own recogniser, which it is until a person chooses, or Qwen3-ASR's
   0.6B, a gigabyte that also runs on the phone. That one cannot be chosen while its

@@ -155,7 +155,9 @@ let package = Package(
         ),
         .testTarget(
             name: "SayingTypePhoneTests",
-            dependencies: ["SayingTypePhone"]
+            // The core is here to try the rules the phone asks for on a sentence. The
+            // target itself has none of it: the keyboard links that.
+            dependencies: ["SayingTypePhone", "SayingTypeCore"]
         ),
         .testTarget(
             name: "SayingTypeCoreTests",
