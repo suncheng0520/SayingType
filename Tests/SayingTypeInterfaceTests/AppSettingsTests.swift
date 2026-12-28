@@ -102,7 +102,7 @@ struct AppSettingsTests {
         #expect(after.writesDigitsAsFigures)
         #expect(
             after.enabledRules
-                == [Rule.hesitationClause, Rule.finalFullStop, Rule.spokenDigits])
+                == Rule.fillers + [Rule.finalFullStop, Rule.spokenDigits])
         #expect(after.indicatorTransparency == 0.55)
         #expect(after.recordingMinutes == 5)
         #expect(after.startsByMouse)
@@ -290,14 +290,14 @@ struct AppSettingsTests {
         #expect(heard == [.rules])
 
         changing.dropsHesitations = true
-        #expect(changing.enabledRules == [Rule.hesitationClause, Rule.finalFullStop])
+        #expect(changing.enabledRules == Rule.fillers + [Rule.finalFullStop])
         changing.dropsFinalFullStop = false
-        #expect(changing.enabledRules == [Rule.hesitationClause])
+        #expect(changing.enabledRules == Rule.fillers)
         #expect(heard == [.rules, .rules, .rules])
 
         changing.writesDigitsAsFigures = true
         changing.writesDigitsAsFigures = true
-        #expect(changing.enabledRules == [Rule.hesitationClause, Rule.spokenDigits])
+        #expect(changing.enabledRules == Rule.fillers + [Rule.spokenDigits])
         #expect(heard == [.rules, .rules, .rules, .rules])
     }
 
@@ -479,6 +479,10 @@ struct AppSettingsTests {
         let on = SettingsView.hesitationNote(on: true, mode: .correct)
         #expect(off != on)
         #expect(on.contains("歷史記錄"))
+        // Both give the example the core's tests hold to be true.
+        for note in [off, on] {
+            #expect(note.contains("「嗯，就是就是這樣」會打成「就是這樣」"))
+        }
         #expect(SettingsView.hesitationNote(on: true, mode: .raw).contains("原樣"))
         #expect(
             SettingsView.hesitationNote(on: true, mode: .raw)

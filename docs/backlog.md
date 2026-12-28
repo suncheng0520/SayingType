@@ -430,6 +430,15 @@ for, in the settings, with `--enable-rule` or by `enable:` in a rule file of one
 (2026-12-19, section 40). Measured on a synthetic hum only. What it does not reach: a
 sound the engine joins to a clause, 那個 and 就是 as fillers, English "um", and another
 voice in the room, for which the only measured help was a microphone nearer the mouth.
+The first of those is reached since 2026-12-28 by `fillers.hesitation-inside`, off until
+asked for like the other; `docs/measurements.md` section 70.
+**25d. A word said twice while thinking** `area:rules` **done as a rule to ask for, not yet dictated with**
+就是就是就是, 我我我不知道, 然後，然後我們: both sizes of Qwen3-ASR write them as said.
+`fillers.repeated-word` writes such a word once (2026-12-28, asked for by the user for
+the phone, where it is to be on with no switch). It is a list of words nobody doubles
+on purpose, with the places where two words only meet left alone. A repeated verb,
+選擇選擇, is not reached. On the Mac the switch that was there for 嗯 asks for all three
+since the same day, at the user's word, and is called 去掉「嗯、呃」和重複的詞. Section 70.
 **26. Accept or reject suggestions** `area:app` **partly done**
 The result panel counts them. The history window shows each one, with a button that
 makes it a taught word from then on (2026-12-19). It does not change the sentence
@@ -569,6 +578,12 @@ screen before it is worth its cost to a Whisper decoder.
 **29. Guarded prompt and output validation** `area:core`
 Dictionary spans must survive verbatim, length must stay within bounds, and any violation
 discards the model output and returns the Correct-mode result.
+**29a. The system's own model in place of Ollama** `area:core` **tried, not decided**
+Asked by the user on 2026-12-28: a very small model to tidy what was said. Apple's own
+(`FoundationModels`) needs no download and no package, is on the phone as well, and took
+0.27 s a sentence on this Mac. It mends 下禮拜三，不對，下禮拜四, which no rule can, and it
+answered a dictated question instead of writing it. Length and dictionary spans are not
+guard enough for that: what it takes out has to be looked at piece by piece. Section 70.
 
 ---
 

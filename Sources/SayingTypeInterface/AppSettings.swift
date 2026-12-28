@@ -222,9 +222,12 @@ package final class AppSettings {
         }
     }
 
-    /// Whether a clause that is nothing but a hesitation sound is left out of what is
-    /// typed. Off until somebody asks: it is the one correction that removes something
-    /// that was said.
+    /// Whether what is said while thinking is left out of what is typed: 嗯 and 呃, and a
+    /// word said again while looking for the next. Off until somebody asks: it is the one
+    /// choice here that removes something that was said.
+    ///
+    /// Named for the first of the three rules it asks for, which was the only one until
+    /// 2026-12-28; the key it is saved under is the same, so whoever had it on has it on.
     package var dropsHesitations: Bool {
         didSet {
             guard dropsHesitations != oldValue else { return }
@@ -269,7 +272,7 @@ package final class AppSettings {
 
     /// The shipped rules that are off until asked for, and have been asked for here.
     package var enabledRules: [String] {
-        (dropsHesitations ? [Rule.hesitationClause] : [])
+        (dropsHesitations ? Rule.fillers : [])
             + (dropsFinalFullStop ? [Rule.finalFullStop] : [])
             + (writesDigitsAsFigures ? [Rule.spokenDigits] : [])
     }
