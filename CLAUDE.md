@@ -649,8 +649,9 @@ opening when its profiles end, seven days after Apple made them: **the present t
 signed with the two that are on the Mac. New ones come from Apple
 (`-allowProvisioningUpdates`), before the old have ended if those are moved out of
 Xcode's folder first (done on 2026-12-27 and again the day after, section 69), and the
-user is asked each time. **On the phone since 2026-12-28, 16:24: Release from `7ecea2b`**,
-with the smaller model's files beside it, which stayed through the install.
+user is asked each time. **On the phone since 2026-12-29, 08:00: Release from `7fdb2db`**,
+over the build before it, with the same signing. The smaller model's files are beside it;
+they stayed through every install before this one.
 **The build of 2026-12-26, 21:42, made from this branch and not a trial, the user
 tried that evening**: by their account the orange dot came on and the words were
 typed where they were, with some of them wrong; **with the window pushed off the
@@ -806,9 +807,10 @@ until the app is deleted; the user has not been told what to do with it.
   built in another session and reviewed in this one). The keyboard leaves a request in
   the shared folder and opens SayingType by its address; the app listens at once, puts
   the window up and goes back by itself to the app they were in, where the keyboard that
-  comes up takes the recording. **It has never run on a phone, and a simulator cannot
-  say whether the return works there**, because its record names no other app. Tell
-  nobody that it works until the phone has said so.
+  comes up takes the recording. **It is on the user's phone since 2026-12-29, and no
+  press of it there has been reported. A simulator cannot say whether the return
+  works**, because its record names no other app. Tell nobody that it works until the
+  phone has said so.
   **It uses two things Apple has not published, and may use no third without the user's
   word for exactly that**: which app the keyboard is in (one process number read in the
   keyboard, one record read in the app), and opening that app again. `HostApp` is the

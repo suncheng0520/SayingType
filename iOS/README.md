@@ -23,11 +23,12 @@ three more; section 69. The next afternoon the keyboard with the round button fo
 build of `5c5c8e6`, with new signing until 2027-01-04, and two hours later the ring that
 moves with the voice and the filler rules, a build of `7ecea2b` with that same signing.
 
-**Not on the phone yet: the trip.** The user asked on 2026-12-28 for a press of the
-keyboard's button, with the app not standing by, to open the app, begin listening and
-come back to where they were by itself. It is built and has run in two simulators,
-where the one thing it turns on could not be tried: a simulator never says which app
-the keyboard is in. Section 71.
+**On the phone since the morning of 2026-12-29, and not reported on yet: the trip**, a
+build of `7fdb2db` with that same signing. The user asked on 2026-12-28 for a press of
+the keyboard's button, with the app not standing by, to open the app, begin listening
+and come back to where they were by itself. It had run in two simulators, where the one
+thing it turns on could not be tried: a simulator never says which app the keyboard is
+in. Section 71.
 
 ## What it is
 

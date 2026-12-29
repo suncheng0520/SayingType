@@ -871,8 +871,9 @@ On the `ios` branch, in `iOS/`. The user asked for it on 2026-12-18 and said its
   two things Apple has not published, that it may stop working with an update of iOS,
   that the App Store may refuse it, and that the app learns which app they were in,
   uses it only to go back and neither keeps nor sends it; and chose it: 「就照第一個做
-  吧」. **Built, tested as values and run in two simulators; never on a phone**
-  (section 71). The keyboard leaves a request and opens the app by its address, which
+  吧」. **Built, tested as values and run in two simulators; on the user's phone since
+  2026-12-29, where no press has been reported yet** (section 71). The keyboard
+  leaves a request and opens the app by its address, which
   means nothing by itself; the app asks for the microphone first, the window once it
   listens, and goes back when both are there and it knows where to: by the other
   app's identifier, and if that is missing or not obeyed within 0.7 s, by an address

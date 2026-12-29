@@ -8282,9 +8282,11 @@ product they had named before: 「那 Typeless 是怎麼做到的呢？」 They 
 would rest on and what that may cost, chose it, and said standing by should then last ten
 minutes and not longer: 「就照第一個做吧，然後不用延長那麼長，大概10分鐘應該就夠了。」
 
-**It is built, tested as values and run in two simulators. It has never run on a phone,
-and the part of it that matters most could not be tried off one**: a simulator's record
-never names the app the keyboard is in. What follows says which is which.
+**It is built, tested as values and run in two simulators. It went onto the user's phone
+on 2026-12-29, a build of `7fdb2db` with the signing that was there, and no press of it
+there has been reported yet. The part of it that matters most could not be tried off a
+phone**: a simulator's record never names the app the keyboard is in. What follows says
+which is which.
 
 ### What it rests on, and what the user was told
 
