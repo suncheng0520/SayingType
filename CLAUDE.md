@@ -9,6 +9,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `SayingType.app` with the placeholder identifier `dev.sayingtype.SayingType`, which needs
 settling before anyone else builds it because TCC grants are keyed to it.
 
+**Slogan: Speak as you think.** The user's choice on 2026-12-31, with 照著你思考的方式說話
+beside it in Chinese. It stands under the title of both READMEs. `README.md` and
+`README.zh-TW.md` say the same things in the same order: **change both or neither**. The
+Chinese one has a paragraph to a line, because a line break between two Chinese characters
+can be drawn as a space.
+
 **Interface: SwiftUI, inside AppKit windows.** Done on 2026-12-18. What is drawn is SwiftUI
 and lives in `SayingTypeInterface`: the recording indicator, the result panel and the
 settings window. The windows, the menu and the app delegate are AppKit, because a panel that

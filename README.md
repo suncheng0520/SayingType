@@ -1,5 +1,9 @@
 # SayingType
 
+**Speak as you think.**
+
+English | [繁體中文](README.zh-TW.md)
+
 Local-first dictation for Traditional Chinese on Apple Silicon.
 
 Hold a key, speak, release: your speech is transcribed on your own Apple Silicon Mac and
@@ -75,8 +79,9 @@ Built and working today:
   you move: a move with the button down is a drag, which may select text that the
   dictation then replaces. Click the middle button twice, or click the indicator, to type
   it; Escape throws it away. A press that moves before the ring fills is never taken for
-  one, so dragging and selecting are left alone. Beginning without the release has not
-  been tried by hand yet; section 49.
+  one, so dragging and selecting are left alone. The person who asked for it has used it
+  and says it works; what a drag after the start does in each application has not been
+  reported. Section 49.
 - The words can show in the indicator while you are still speaking, about a quarter of a
   second behind with Qwen3-ASR and a second behind with Whisper. It is a preview: what is
   typed is recognised once, from the whole recording, after you let go. `sayingtype live
@@ -87,16 +92,17 @@ Built and working today:
 - A sentence that went in gets one word, 輸入成功 or 已貼上, which rises and is gone
   inside a second. One that did not reach the cursor says so and why, and is on the
   clipboard. A key held with nothing said gets 沒有聽到內容 and is not called a failure.
-  Every sentence is kept under History in the menu, where choosing one copies
-  it. The history is in memory and ends when the app quits, unless you switch on keeping
-  it in the settings: then the sentences are kept on this Mac as text, the newest 20,000
-  or 50 MB, and are there after a relaunch. Sections 41, 45 and 50.
+  The last hundred sentences are kept: the newest twenty are under History in the menu,
+  where choosing one copies it, and all of them are in the history window. They are in
+  memory and end when the app quits, unless you switch on keeping them in the settings:
+  then the sentences are kept on this Mac as text, the newest 20,000 or 50 MB, and are
+  there after a relaunch. Sections 41, 45 and 50.
 - `sayingtype words` counts what you have kept: the words you use most, names that come
   back, words that sound the same and are written differently (程式 and 城市), and what
   sounds like a dictionary term and is written otherwise, each with pieces of the
   sentences it was in. It proposes and writes nothing; you say which to add. Section 50.
-- A history window lists every sentence since the app was opened with what the dictionary
-  and the rules changed in it. When a word came out wrong you say there what it should
+- The history window lists those sentences with what the dictionary and the rules changed
+  in each. When a word came out wrong you say there what it should
   have been, see what the sentence would become, and it is right from the next sentence
   on. `sayingtype teach` does the same from a terminal. Section 38.
 - A settings window: which key, which microphone, which model, how much is corrected, the
@@ -105,8 +111,8 @@ Built and working today:
   them and does not drop them into call quality. A setting's explanation is closed until
   you press the ⓘ beside its name, and then opens under it; what is wrong and wants
   doing is always in view. Section 55.
-- 721 tests in 76 suites pass. Five run only where the Qwen3-ASR model is installed,
-  fifteen that draw or show the interface, or ask the open applications where their
+- 775 tests in 81 suites pass. Six run only where the Qwen3-ASR model is installed,
+  sixteen that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked, and five that read the settings window as a
   screen reader is told it are skipped on a system that does not hand that over.
   Acceptance cases 001 and 002 both pass.
@@ -140,10 +146,13 @@ Then run the pipeline on text:
 swift run sayingtype correct --profile writing "我昨天讀奧德賽跟鼠疫，我覺得卡繆對荒謬的處理跟異鄉人有點不同。"
 ```
 
-Or from an audio file. The first use downloads the model, 2.5 GB, into
-`~/Library/Application Support/SayingType/models`; after that nothing touches the network.
+Or from an audio file. The sample recordings are not in the repository; the first line
+makes them with the system's Mandarin voice. The first use downloads the model, 2.5 GB,
+into `~/Library/Application Support/SayingType/models`; after that nothing touches the
+network.
 
 ```bash
+./Scripts/make-fixture-audio.sh   # once; writes the sample recordings
 swift run -c release sayingtype transcribe Tests/Fixtures/audio/acceptance-001.wav
 ```
 
@@ -231,10 +240,12 @@ enable:
   - fillers.hesitation-clause     # a shipped rule that waits to be asked for
 ```
 
-That last rule is one of three that take something out. A sound made while thinking is
-sometimes written down as `嗯，` or `哦。`; with the rule on, a clause that is nothing
-but such a sound is left out, and `嗯。` said alone is kept. It is off until you ask,
-here or with 去掉「嗯、呃」和重複的詞 in the settings, because `喔喔喔，我懂了` would lose its
+Only 在 is edited, so the first rule works even where 明天 is a dictionary term.
+
+The rule under `enable` is one of three that take something out. A sound made while
+thinking is sometimes written down as `嗯，` or `哦。`; with the rule on, a clause that is
+nothing but such a sound is left out, and `嗯。` said alone is kept. It is off until you
+ask, here or with 去掉「嗯、呃」和重複的詞 in the settings, because `喔喔喔，我懂了` would lose its
 `喔喔喔` too. The history window shows each one it left out.
 
 The same switch asks for the other two; here and with `--enable-rule` each goes by its own
@@ -269,8 +280,6 @@ rules:
     translate: { "０": "0", "１": "1", "２": "2" }   # and so on; a character not listed stays
 ```
 
-Only 在 is edited, so the rule works even where 明天 is a dictionary term.
-
 A file you save in either folder is in force in the next sentence; the app does not
 need to be opened again. One that cannot be used is left out and named, in the app's
 menu and on the command line, and dictation goes on without it. That includes a
@@ -288,8 +297,7 @@ metric was prototyped and scored against real confusions: the worst pair we must
 奧拉馬 against 歐拉馬, scored 0.783, while the worst pair we must not match, 異鄉人 against
 一箱人, scored 0.967. The classes do not separate by any threshold, because Mandarin is
 dense in homophones. So each entry declares its own policy, exact matches apply silently,
-and anything less certain will be surfaced as a suggestion rather than written into your
-text.
+and anything less certain is shown as a suggestion rather than written into your text.
 
 ## Tests
 
@@ -298,10 +306,11 @@ text.
 ./Scripts/test.sh --filter DictionaryResolutionTests   # one suite
 ```
 
-Use the script rather than bare `swift test`. On this toolchain an incremental `swift test`
-intermittently plans the compile without the Swift Testing macro plugin and fails with
-`plugin for module 'TestingMacros' not found` even when nothing changed. The script passes
-`-plugin-path` explicitly so every run behaves like a clean one.
+Use the script; it is what CI runs. Under Xcode it is plain `swift test`. It is there for
+a Mac with only the Command Line Tools, where an incremental `swift test` intermittently
+plans the compile without the Swift Testing macro plugin and fails with
+`plugin for module 'TestingMacros' not found` even when nothing changed. There the script
+passes `-plugin-path` explicitly, so every run behaves like a clean one.
 
 Acceptance cases live in `Tests/Fixtures/acceptance/` as YAML data, not as strings inside a
 test file, so adding a case does not mean writing a test. Every case that runs is also
