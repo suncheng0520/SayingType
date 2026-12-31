@@ -85,14 +85,15 @@ public struct LivePreview: Sendable {
         if Double(tail.count) > pace.longestTail * rate {
             let cut = Self.settlingPoint(in: tail, pace: pace)
             let text = try await Self.text(of: Array(tail[..<cut]), engine, context)
-            settledText = Self.joined(
-                settledText, Self.settled(text, within: lastHeard), separator)
+            settledText = PieceEnding.joined(
+                settledText, Self.settled(text, within: lastHeard), separator: separator)
             settledCount += cut
             tail = Array(tail[cut...])
         }
         lastHeard = try await Self.text(of: tail, engine, context)
         attemptedCount = total
-        return Self.joined(settledText, Self.unfinished(lastHeard), separator)
+        return PieceEnding.joined(
+            settledText, Self.unfinished(lastHeard), separator: separator)
     }
 
     // MARK: - Where two pieces meet
@@ -100,80 +101,26 @@ public struct LivePreview: Sendable {
     /// A piece about to be settled, ending the way the engine ended it when it could hear
     /// what came next.
     ///
-    /// The piece stops at a quiet moment, and the engine, given it alone, closes it with a
-    /// full stop, as it closes everything. But a quiet moment is also where a person
-    /// stops to think, halfway through a sentence, and that full stop then stays in the
-    /// preview for good: 我昨天讀這本書的時候。想到一件事. So the full stop is not taken from the
-    /// piece. It is taken from the attempt before, which heard past this point and wrote
-    /// there whatever it judged: a comma, a full stop, or nothing.
-    ///
-    /// The two attempts need not agree word for word, and often do not. Only the last few
-    /// characters of the piece are looked for, near where they are expected. When they
-    /// cannot be found there is nothing to go by, and a pause is written as a comma: a
-    /// comma where a sentence ended is a small thing, and a full stop in the middle of
-    /// one is not.
+    /// The piece stops at a quiet moment and the engine, given it alone, closes it with a
+    /// full stop, which would then stay in the preview for good. The mark is taken from
+    /// the attempt before, which heard past this point; see `PieceEnding`. Both began at
+    /// the same moment, so the place is about as many characters in as the piece has: one
+    /// attempt hears a word the other does not.
     static func settled(_ piece: String, within earlier: String) -> String {
-        let trimmed = piece.trimmingCharacters(in: .whitespacesAndNewlines)
-        let stem = unfinished(trimmed)
-        // A question mark says something about what was heard, and stays.
-        guard stem != trimmed, let closing = trimmed.last else { return trimmed }
-        if let mark = mark(after: stem, in: earlier) { return stem + mark }
-        return stem + (closing == "。" ? "，" : ",")
-    }
-
-    /// The mark `whole` has where `stem` ends in it: empty when it runs straight on, nil
-    /// when the place cannot be found.
-    static func mark(after stem: String, in whole: String) -> String? {
-        let said = stem.filter(isSpoken)
-        let all = Array(whole)
-        let spoken = all.indices.filter { isSpoken(all[$0]) }
-        guard !said.isEmpty, !spoken.isEmpty else { return nil }
-
-        // How far off the place may be, counted in characters said: one attempt hears a
-        // word the other does not.
-        let slack = 6
-        for length in [6, 4, 3, 2] where length <= said.count {
-            let ending = Array(said.suffix(length))
-            var found: Int?
-            for end in length...max(length, spoken.count) where end <= spoken.count {
-                guard abs(end - said.count) <= slack,
-                    (0..<length).allSatisfy({ all[spoken[end - length + $0]] == ending[$0] })
-                else { continue }
-                if found.map({ abs(end - said.count) < abs($0 - said.count) }) ?? true {
-                    found = end
-                }
-            }
-            guard let end = found else { continue }
-            let next = spoken[end - 1] + 1
-            guard next < all.count, closingMarks.contains(all[next]) else { return "" }
-            return String(all[next])
+        PieceEnding.mended(piece) { words in
+            PieceEnding.mark(
+                after: words, in: earlier, near: PieceEnding.spokenCount(words), within: 6,
+                lengths: [6, 4, 3, 2])
         }
-        return nil
-    }
-
-    /// The marks that can end a clause. An opening bracket belongs to what follows.
-    private static let closingMarks: Set<Character> = [
-        "，", "。", "？", "！", "、", "；", "：", ",", ".", "?", "!", ";", ":",
-    ]
-
-    private static func isSpoken(_ character: Character) -> Bool {
-        character.isLetter || character.isNumber
     }
 
     /// The text without the full stop an engine put at its end.
     ///
-    /// An engine that punctuates closes whatever it is given, since for all it knows the
-    /// recording is over. Halfway through a sentence that is simply wrong, and it is wrong
-    /// in the last character, which is where the person is looking: every attempt would
-    /// show a full stop that the next attempt takes away. Only a full stop goes. A question
-    /// mark says something about what was heard, and an ellipsis was written on purpose.
+    /// Halfway through a sentence it is wrong in the last character, which is where the
+    /// person is looking: every attempt would show a full stop that the next attempt takes
+    /// away.
     static func unfinished(_ text: String) -> String {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let last = trimmed.last, last == "。" || last == "." else { return trimmed }
-        let rest = trimmed.dropLast()
-        // "..." is three of them, and not a sentence ending.
-        if last == ".", rest.last == "." { return trimmed }
-        return String(rest)
+        PieceEnding.unfinished(text)
     }
 
     /// Where to stop decoding the beginning again: the quietest moment that leaves at
@@ -196,12 +143,6 @@ public struct LivePreview: Sendable {
         } catch TranscriptionError.emptyResult {
             return ""
         }
-    }
-
-    private static func joined(_ first: String, _ second: String, _ separator: String) -> String {
-        if first.isEmpty { return second }
-        if second.isEmpty { return first }
-        return first + separator + second
     }
 }
 
@@ -278,17 +219,13 @@ extension LivePreview {
         // A cut inside a Latin word leaves the tail of it, which reads as some other word.
         // The whole word goes, unless it is all there is.
         let lost = flat.dropLast(kept.count)
-        if let before = lost.last, isLatinWordCharacter(before),
-            let first = ending.first, isLatinWordCharacter(first)
+        if let before = lost.last, PieceEnding.isLatinWordCharacter(before),
+            let first = ending.first, PieceEnding.isLatinWordCharacter(first)
         {
-            let rest = ending.drop(while: isLatinWordCharacter)
+            let rest = ending.drop(while: PieceEnding.isLatinWordCharacter)
             if !rest.isEmpty { ending = rest }
         }
         return "…" + ending.drop { $0 == " " }
-    }
-
-    private static func isLatinWordCharacter(_ character: Character) -> Bool {
-        character.isASCII && (character.isLetter || character.isNumber)
     }
 
     static func columns(of character: Character) -> Int {

@@ -2195,7 +2195,7 @@ repeated, is not silence, and those results were thrown away.
 
 - A recording over a minute is cut at quiet moments for the *final* text too, by
   `AudioSplitting`, and each piece's full stop is kept. The same fault, in what is
-  typed, for a dictation longer than any yet made. Backlog 18f.
+  typed, for a dictation longer than any yet made. Backlog 18f; mended in section 72.
 - Not seen by the person: this was measured from recordings with pauses put in.
 
 ---
@@ -3420,8 +3420,8 @@ as it was by the other two.
 
 So five minutes costs a wait of about eleven seconds with the default engine. The memory does
 not grow, because a recording is recognised in stretches of at most a minute (section 25).
-Those stretches are also joined with full stops (backlog 18f), which a recording of five
-minutes has at least four of.
+Those stretches are also joined with full stops (backlog 18f, mended in section 72), which
+a recording of five minutes has at least four of.
 
 ### The warning is in the recording
 
@@ -4598,3 +4598,68 @@ whatever a model does there, the rules have to be underneath it.
 - Whether a person's own hesitations are written the way a synthetic voice's are.
 - What the built-in recogniser writes for any of this.
 - Nobody has dictated with either rule on.
+
+## 72. The full stop where a long recording is cut
+
+2026-12-31, backlog 18f, numbered past the section the `ios` branch holds. Under a minute
+the default engine punctuates a long sentence well. Over a minute, every recording tried
+had a sentence broken in two.
+
+### How it was measured
+
+Twelve invented sentences in the system's Taiwanese voice, each with a pause to think of
+1.2 to 2 s in the middle of it and a room's quiet underneath. Twelve recordings of 124 s
+each hold all twelve and begin with a different one, so that the two cuts in each fall
+somewhere else every time. Qwen3-ASR 1.7B, script conversion only, no personal files.
+
+### What was wrong
+
+A recording over a minute is read in pieces, cut at quiet moments. The model closes every
+piece with a full stop, and a quiet moment is also where a person stops to think. The
+preview had this fault and lost it in section 34, by taking the mark from an attempt that
+had heard past the cut. The final text had no such attempt to ask.
+
+### What is done now
+
+It makes one. For every cut whose piece ends in a full stop, the model reads the 8 s before
+it and the 6 s after it once more. The last eight characters of the piece are looked for in
+that text, then six, four and three, nearest to where the cut should be, and the mark
+that follows them there takes the full stop's place. The words of that second reading are
+thrown away. Where the characters are not found a comma is written, as in the preview.
+
+| twelve recordings, 24 cuts | before | now |
+|---|---|---|
+| full stops | 165 | 152 |
+| between two sentences | 144 | 144 |
+| inside a sentence, at a cut | 13 | 0 |
+| inside a sentence, elsewhere | 8 | 8 |
+
+The eight are one sentence, `…都沒有壞過。可是…`, where the model writes a full stop
+before 可是 with no cut near it. Tried from outside first, 20 s before the cut and 12 s
+after gave the same marks as 8 and 6.
+
+A stretch of 14 s takes 0.42 to 0.47 s to read, which is what a cut costs. A recording of
+124 s takes 4.5 s in all and one of 300 s takes 11.2 s. A recording within the minute is
+read once, as before.
+
+### Found on the way
+
+- The model writes 《》 round titles of its own accord, so the comma after a title stands
+  behind a bracket. The preview's search stopped at the bracket and lost the comma. Both
+  pass over it now.
+- Where nothing is marked at a cut, two English words on either side of it were written as
+  one. They get a space, in the preview too.
+- A recording that says one sentence over and over is no test of this. Given the
+  fixture's sentence seven times and then the first half of it, the model wrote the second
+  half as well, which nobody had said. The test with the real model puts another sentence
+  first.
+- Four of the conditions were broken in turn. Three were caught, and choosing the last
+  place in place of the nearest was not: the examples were too short for it to matter.
+  They are longer now, and choosing the first or the last both fail.
+
+### What is not known
+
+- It is a synthetic voice. Nobody's own dictation of over a minute has been looked at.
+- Whisper divides a long recording by itself and loses text at pauses (18e); the built-in
+  recogniser's pieces are joined with commas (section 43). Neither is changed.
+- On the phone nothing has been timed; backlog 18f says why it has to be.

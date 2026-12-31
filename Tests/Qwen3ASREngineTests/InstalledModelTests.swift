@@ -1,8 +1,8 @@
 import Foundation
-import SayingTypeCore
 import Testing
 
 @testable import Qwen3ASREngine
+@testable import SayingTypeCore
 
 /// What the real model does, on a machine that has it.
 ///
@@ -86,6 +86,43 @@ struct InstalledModelTests {
         let score = CharacterErrorRate.score(reference: reference, hypothesis: heard)
         #expect(score.rate < 0.1, "heard: \(heard)")
     }
+
+    /// The recording is cut where a person stopped to think, halfway through a sentence.
+    /// The model, given what comes before the cut alone, closes it with a full stop.
+    ///
+    /// Another sentence comes first and not this one again: a model that has just written
+    /// a sentence several times over finishes it when only half of it has been said.
+    @Test("a long recording cut inside a sentence has no full stop there")
+    func cutInsideASentence() async throws {
+        let engine = try await InstalledModel.engine()
+        let other = try AudioFile.samples(at: InstalledModel.otherRecording)
+        let sentence = try AudioFile.samples(at: InstalledModel.recording)
+        // Its comma, which is the longest quiet anywhere in the middle of it.
+        let comma = AudioSplitting.quietestPoint(
+            in: sentence, from: sentence.count / 4, to: sentence.count * 3 / 4, window: 1_600)
+
+        // A room's quiet between the sentences, and none at all at the comma, so that the
+        // quietest moment in the five seconds before the limit is there.
+        var state: UInt32 = 1
+        func room(_ count: Int) -> [Float] {
+            (0..<count).map { _ in
+                state = state &* 1_664_525 &+ 1_013_904_223
+                return (Float(state >> 16) / 65_536 - 0.5) * 0.004
+            }
+        }
+        let second = 16_000
+        let samples =
+            other + room(57 * second - other.count - comma)
+            + sentence[..<comma] + [Float](repeating: 0, count: second) + sentence[comma...]
+            + room(second) + other
+        let first = AudioSplitting.pieces(of: samples, atMost: Qwen3ASREngine.maximumSeconds)[0]
+        #expect((57 * second..<58 * second).contains(first.upperBound))
+
+        let transcript = try await engine.transcribe(audio: samples, context: RecognitionContext())
+        // The model puts titles in brackets of its own accord, and not every time.
+        let heard = ScriptNormalizer().convert(transcript.text).filter { !"《》".contains($0) }
+        #expect(heard.contains("鼠疫，我覺得"), "heard: \(heard)")
+    }
 }
 
 enum InstalledModel {
@@ -97,9 +134,15 @@ enum InstalledModel {
         .deletingLastPathComponent()  // Tests
         .appendingPathComponent("Fixtures/audio/acceptance-001.wav")
 
+    /// Another of the script's sentences, for where the same one twice would mislead.
+    static let otherRecording = recording.deletingLastPathComponent()
+        .appendingPathComponent("tech-vocabulary.wav")
+
     static var isAvailable: Bool {
         Qwen3ASREngine.isInstalled(in: ModelStore())
-            && FileManager.default.fileExists(atPath: recording.path)
+            && [recording, otherRecording].allSatisfy {
+                FileManager.default.fileExists(atPath: $0.path)
+            }
     }
 
     /// One engine for the whole suite, so the model is loaded once.

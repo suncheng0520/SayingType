@@ -127,16 +127,6 @@ struct Qwen3ASREngineTests {
         #expect(Qwen3ASREngine.tokenLimit(forSeconds: seconds) == limit)
     }
 
-    @Test(
-        "stretches of a long recording are joined with a space only where the language uses them",
-        arguments: [
-            ("zh", ""), ("zh-TW", ""), ("ja", ""), ("yue", ""), ("th", ""), ("en", " "),
-            ("fr-CA", " "),
-        ])
-    func separators(language: String, separator: String) {
-        #expect(Qwen3ASREngine.separator(for: language) == separator)
-    }
-
     /// Lengths the reference implementation reports for the same numbers of frames.
     @Test(
         "the encoder gives thirteen vectors a second, and a remainder halved three times",

@@ -138,7 +138,7 @@ public actor Qwen3ASREngine: TranscriptionEngine {
 
     /// The longest stretch decoded in one go, in seconds.
     ///
-    /// A minute, which no dictated sentence approaches; this is for files. The limit is
+    /// A minute, which files pass and few dictations do. The limit is
     /// there because the thing writing the transcript is a language model, and the longer
     /// it writes the more it goes by what it has written and the less by what it hears.
     /// Given two alternating sentences repeated for two and a half minutes, decoded two
@@ -148,8 +148,9 @@ public actor Qwen3ASREngine: TranscriptionEngine {
     /// file took 8.6 s and 7.7 s. Nothing is lost acoustically, since the encoder never
     /// looks further than eight seconds in either direction anyway.
     ///
-    /// A longer recording is cut at the quietest moment before the limit; see
-    /// `AudioSplitting`.
+    /// A longer recording is cut at the quietest moment before the limit, and what is
+    /// written at the cut is decided by hearing both sides of it; see `AudioSplitting` and
+    /// `LongRecording`.
     static let maximumSeconds = 60.0
 
     /// How much freed GPU memory MLX may hold on to for reuse, in bytes.
@@ -169,8 +170,10 @@ public actor Qwen3ASREngine: TranscriptionEngine {
         let hints = ContextEngine.promptText(for: context.vocabulary)
         let language = Qwen3Prompt.languageName(for: context.language)
 
-        var segments: [TranscriptSegment] = []
-        for range in AudioSplitting.pieces(of: audio, atMost: Self.maximumSeconds) {
+        let segments = try LongRecording.segments(
+            of: AudioSplitting.pieces(of: audio, atMost: Self.maximumSeconds),
+            sampleRate: AudioFile.sampleRate
+        ) { range in
             try Task.checkCancellation()
             let seconds = Double(range.count) / AudioFile.sampleRate
             let answer = model.transcribe(
@@ -182,20 +185,15 @@ public actor Qwen3ASREngine: TranscriptionEngine {
             }
             // Nothing is typed for a stretch the model says nobody spoke in, nor for one
             // where it read its own prompt back.
-            guard !answer.heardNothing else { continue }
+            guard !answer.heardNothing else { return nil }
             let text = model.prompt.transcript(from: answer.tokens)
-            guard !text.isEmpty, !ContextEngine.isRecital(of: context, text) else { continue }
-            segments.append(
-                TranscriptSegment(
-                    text: text,
-                    start: Double(range.lowerBound) / AudioFile.sampleRate,
-                    end: Double(range.upperBound) / AudioFile.sampleRate))
+            return ContextEngine.isRecital(of: context, text) ? nil : text
         }
         // What the decode allocated is of no use to the next one, and this process may sit
         // idle in the menu bar for hours.
         Memory.clearCache()
 
-        let text = segments.map(\.text).joined(separator: Self.separator(for: context.language))
+        let text = LongRecording.text(of: segments, language: context.language)
         guard !text.isEmpty else { throw TranscriptionError.emptyResult }
         return Transcript(
             text: text,
@@ -224,12 +222,6 @@ public actor Qwen3ASREngine: TranscriptionEngine {
     /// room to spare, with a floor for the very short.
     static func tokenLimit(forSeconds seconds: Double) -> Int {
         max(48, Int((seconds * 24).rounded(.up)))
-    }
-
-    /// What goes between the transcripts of two stretches of a long recording: nothing in
-    /// languages written without spaces, a space otherwise.
-    static func separator(for language: String) -> String {
-        Transcript.separator(for: language)
     }
 
     // MARK: - Loading

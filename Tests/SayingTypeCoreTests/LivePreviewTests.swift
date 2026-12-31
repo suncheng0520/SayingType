@@ -246,6 +246,9 @@ struct LivePreviewTests {
             ("嗯我覺得這本書。", "我覺得這本書。明天再讀。", "嗯我覺得這本書。"),
             // Nothing said since: the earlier attempt closed it too.
             ("明天再讀一次。", "明天再讀一次。", "明天再讀一次。"),
+            // The mark stands after the bracket a title closes with.
+            ("我昨天讀《奧德賽》。", "我昨天讀《奧德賽》，今天讀。", "我昨天讀《奧德賽》，"),
+            ("我昨天讀奧德賽。", "我昨天讀《奧德賽》。今天讀。", "我昨天讀奧德賽。"),
             // An opening bracket belongs to what follows.
             ("我昨天讀。", "我昨天讀《奧德賽》。", "我昨天讀"),
             // Not the same words at all, so nothing to go by.
@@ -260,6 +263,14 @@ struct LivePreviewTests {
         ])
     func joins(piece: String, earlier: String, settled: String) {
         #expect(LivePreview.settled(piece, within: earlier) == settled)
+    }
+
+    @Test("two English words that meet at the join are not shown as one")
+    func latinWordsAtTheJoin() async throws {
+        #expect(
+            try await settling(
+                whole: "我想先裝 Visual Studio 再說。", piece: "我想先裝 Visual。", rest: "Studio 再說。")
+                == "我想先裝 Visual Studio 再說")
     }
 
     @Test("a repeated phrase is matched where the piece ends, not where it first occurs")

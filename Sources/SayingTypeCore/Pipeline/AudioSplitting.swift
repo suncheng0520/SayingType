@@ -8,8 +8,9 @@ import Foundation
 /// seconds of speech is far more likely to be a pause than a syllable. Nothing here knows
 /// what speech is; it only measures loudness.
 ///
-/// This exists for files. A sentence dictated into the app is seconds long and comes back
-/// from here as one piece, untouched.
+/// This exists for files, and for the few dictations that go on for minutes. A sentence is
+/// seconds long and comes back from here as one piece, untouched. What is written where two
+/// pieces meet is `LongRecording`'s to say.
 public enum AudioSplitting {
 
     /// The ranges of `samples` to decode in turn. Together they cover every sample once.

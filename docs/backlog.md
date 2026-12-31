@@ -274,13 +274,17 @@ Qwen3-ASR did none of this in 100 recordings. Not looked into: whether it is the
 engine when this was found and stopped being it the same day (13e), so this is now a
 fault of the second engine. Section 34.
 
-**18f. A long recording is joined with full stops** `area:core`
+**18f. A long recording is joined with full stops** `area:core` **done 2026-12-31 for the Mac, not yet dictated with**
 A recording over a minute is cut at quiet moments and each piece recognised alone, and
-each piece ends in a full stop that is kept. The preview had the same fault and was
-mended from the attempt that heard past the cut (18g); the final text has no such
-attempt to ask. It would need the pieces to overlap. Dictations that long are made now, of
-85 and 124 s on 2026-12-20, and one may be five minutes (18j), which is cut at least four
-times. Section 34.
+each piece ended in a full stop that was kept, half of them inside a sentence. The engine
+is now asked again about a few seconds on either side of each cut and the mark is taken
+from that (`LongRecording`, `PieceEnding`), as the preview has done since 18g. In twelve
+recordings of two minutes, thirteen such full stops became none. Section 72.
+Open: the phone reads its model in pieces of thirty seconds, so it has more cuts, and
+gives it 1.5 s and a tenth of the recording to answer. By the times measured there a cut
+would cost it about 1.2 s, and two minutes have four, which may be more than it is given.
+It gets this with the next merge of `main` into `ios` and has to be timed before it goes
+on a phone.
 
 **18h. A full stop at the end of every hold** `area:rules` **done as a rule to ask for, not yet dictated with**
 Qwen3-ASR and Whisper close whatever they are given with a full stop, so a thought said

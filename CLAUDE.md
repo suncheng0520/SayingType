@@ -24,12 +24,12 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-29)
+## Status (2026-12-31)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 457 core tests in
-51 suites, 116 platform tests in 9, 94 interface tests in 12, 78 Qwen3-ASR engine tests in
-7 and 13 built-in engine tests in 1 pass. Five of the Qwen3-ASR tests run the real model and
+run end to end, with either engine. The menu-bar app exists and dictates. 474 core tests in
+52 suites, 116 platform tests in 9, 94 interface tests in 12, 78 Qwen3-ASR engine tests in
+7 and 13 built-in engine tests in 1 pass. Six of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Fifteen of the interface tests draw the screens, the menu-bar mark or the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
 when asked.
@@ -244,8 +244,17 @@ Built and covered by tests:
   because terms measured as no help and, with the language forced, the model recited them
   over silence. Silence is detected by letting the model name the language itself: it
   writes `None`. Recordings over a minute are cut at quiet moments by `AudioSplitting`,
-  which is in the core. Its correctness standard is agreement with mlx-audio's Python,
-  stage by stage, down to identical output tokens; `docs/measurements.md` section 25.
+  which is in the core. **The mark at a cut is not the piece's own** (2026-12-31, backlog
+  18f): the model closes every piece with a full stop and half the cuts are inside a
+  sentence, so `LongRecording`, also in the core, has it read 8 s before the cut and 6 s
+  after once more and takes the mark from there, a comma where the place cannot be found,
+  and **never a word**. Thirteen full stops inside a sentence in twelve recordings of two
+  minutes became none, for half a second a cut. Do not raise the minute instead: past it
+  the model writes what nobody said. **A test recording must not say one sentence over and
+  over**, or the model finishes the half that is left. Whisper cuts by itself and is
+  untouched; the phone's engine is not timed with it. Section 72. Its correctness
+  standard is agreement with mlx-audio's Python, stage by stage, down to identical output
+  tokens; `docs/measurements.md` section 25.
   Build it for release: unoptimised MLX is three times slower
 - `AppleSpeechEngine`, the system's recogniser, the third engine: no download, on-device
   or not at all. **It answers in pieces and its final result is the last piece alone**
@@ -297,10 +306,10 @@ Built and covered by tests:
   closes whatever it is given with a full stop, the quiet moment is where a person stops
   to think, and the preview showed a full stop at every pause. It is taken from the
   attempt before, which heard past that point: comma, full stop or nothing, and a comma
-  when the place cannot be found. What is typed never had the fault. Measuring it showed
-  two that are open: Whisper drops text and punctuation across pauses, which Qwen3-ASR
-  does not (backlog 18e), and a recording over a minute is joined with full stops in the
-  final text too (18f). Section 34
+  when the place cannot be found. `PieceEnding` does that, for this and for what is typed
+  after a recording over a minute, which had the same fault until 2026-12-31. Measuring it
+  showed one that is open: Whisper drops text and punctuation across pauses, which
+  Qwen3-ASR does not (backlog 18e). Section 34
 - `DictationHistory`, the last hundred results, twenty of them in the menu under 歷史記錄,
   where choosing one copies it, and all of them in the history window below. Each keeps
   what the engine wrote and the annotated result. In memory, and gone when the app quits unless a person has asked for it to be kept (see below): writing dictated text to disk
@@ -378,7 +387,7 @@ Built and covered by tests:
   most that was run: by the builder's measurements a 300 s generated recording lost
   and repeated nothing through all three engines, Qwen3-ASR in 11 s at the 4.2 GB it
   takes for two minutes. A recording that long is cut at quiet moments at least four
-  times and joined with full stops (backlog 18f). **`DictionaryResolver` works out a
+  times. **`DictionaryResolver` works out a
   text's syllables once** (`PhoneticMatcher.Sound`) where it did so again for every
   entry, which was most of what correcting a long dictation cost on the main thread:
   1.41 s for 1,200 characters, 0.29 s now, with the same answers in 258 comparisons.
