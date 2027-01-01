@@ -30,11 +30,11 @@ Open-source, local-first AI dictation for Apple Silicon macOS. Hold a global pus
 
 **Licensing:** MIT, and every dependency must be MIT or Apache-2.0 compatible. Currently five: argmax-oss-swift 1.1.0 (MIT, Apache-2.0 for its vendored Hugging Face portions), swift-argument-parser 1.8.2 (Apache-2.0), Yams 5.4.0 (MIT), mlx-swift 0.33.1 (MIT; the MLX inside it carries PocketFFT under BSD 3-Clause, metal-cpp under Apache-2.0, and nlohmann json and {fmt} under MIT), and swift-numerics 1.1.1 (Apache-2.0), which mlx-swift brings and nothing here imports. The user approved mlx-swift on 2026-12-16 for the Qwen3-ASR engine. A sixth thing is bundled that is data and not a package: two of OpenCC's dictionary files (ver.1.4.2, Apache-2.0), unmodified, in `Sources/SayingTypeCore/Resources/opencc/` with its licence, which the user said to try on 2026-12-19. None of OpenCC's code is used, and a test holds the files to their SHA-256. Recorded in `THIRD-PARTY-NOTICES.md`, which reproduces the Apache-2.0 and BSD notices as those licences require. Keep the count low: this is a tool whose promise is that nothing leaves the machine, and the earlier WhisperKit 0.18.0 pin pulled in nine packages including two crypto libraries. Reference projects (Looped Whisper, Sumi, Sussurro, Psst Free, whisper.cpp, WhisperKit) are for studying architecture, UX and feature design only. Never copy or blend their code; write a clean implementation and record what was learned from each in ARCHITECTURE.md.
 
-## Status (2026-12-31)
+## Status (2027-01-01)
 
 The text pipeline works and is tested. `sayingtype correct` and `sayingtype transcribe` both
-run end to end, with either engine. The menu-bar app exists and dictates. 474 core tests in
-52 suites, 116 platform tests in 9, 94 interface tests in 12, 78 Qwen3-ASR engine tests in
+run end to end, with either engine. The menu-bar app exists and dictates. 497 core tests in
+54 suites, 116 platform tests in 9, 94 interface tests in 12, 78 Qwen3-ASR engine tests in
 7 and 13 built-in engine tests in 1 pass. Six of the Qwen3-ASR tests run the real model and
 are skipped on a machine that does not have it, CI included. Fifteen of the interface tests draw the screens, the menu-bar mark or the real windows, and
 one platform test asks every open application where its keyboard focus is; they run only
@@ -110,6 +110,20 @@ Built and covered by tests:
   decided by the user on 2026-12-19: 統一加). A number with no letter in it is left as
   heard, nothing is put next to punctuation, and a dictionary term is never opened.
   T恤 becomes T 恤 unless it is a dictionary term; section 35
+- An acronym the engine wrote letter by letter, joined (2027-01-01, backlog 27m, at the
+  user's word). Qwen3-ASR writes `A P P` and `L L M` where it writes MCP whole; Whisper
+  joins them itself. `spacing.spelled-letters` joins a row of two to five single capitals,
+  in every profile, with no switch. **It runs before the dictionary, and is the only rule
+  that does** (`beforeDictionary: true`; `RuleEngine.prepare`, then the resolver, then
+  `RuleEngine.apply`): the engine writes `Swift U I`, the dictionary knows `Swift UI`, and
+  joined afterwards the term was missed and then found on a second pass. **What the
+  dictionary finds in the text as it was heard stays the dictionary's**, so a term listed
+  as `A P P` is still found. Do not move another rule there for convenience: a rule before
+  the dictionary sees no spans, and one that asks about them is refused when the file is
+  loaded. Left as heard, each because it was met: six letters or more (two acronyms, and
+  nothing says where the first ends), the letter of 5G, 3C, 4K and Type C, `I I` and
+  `A I think`, `C C 加加`, and letters with periods, because T.S. Eliot is written so. Two
+  short acronyms in a row come out as one word. `docs/measurements.md` section 73
 - A person's own rules (2026-12-19, step 7 of the second plan). Every file in
   `~/Library/Application Support/SayingType/rules/` applies after the shipped rules,
   whatever the profile, in name order, and may switch a shipped rule off by its id.
@@ -156,7 +170,15 @@ Built and covered by tests:
   **On the Mac the switch that was there for 嗯 asks for all three** (`Rule.fillers`), at
   the user's word the same day: 去掉「嗯、呃」和重複的詞, off until a person asks, saved
   under the key it always had. In 2.4 million characters of macOS's Taiwanese text they
-  change one place, a slip of Apple's. **The user asked whether a small language model should do the tidying.** Apple's
+  change one place, a slip of Apple's. **There are four since 2027-01-01**, at the user's
+  word: `fillers.repeated-character` writes once a single character said twice, 我會還還要
+  and 自自己, which the engine writes as said when the stop is short. It too is a list, and
+  each character has what may stand beside it, because nearly all of them also end a word
+  or begin one: 演唱會會延期, 他就就業了, 很重要要記得, and the name 達也 before 也. **Before
+  adding a character, think of all three**, and run the pattern over a large text: the
+  first draft was wrong in five places of 65. With a mark between nothing is joined, but
+  for 然，然後 and its kind. It stands before the word rule, so that 如如果如果 is two of 如果
+  when that one looks; section 73. **The user asked whether a small language model should do the tidying.** Apple's
   own was tried on the same sentences: it mends 下禮拜三，不對，下禮拜四, which no rule here
   can, changes one in five of those that were meant, and **answered a dictated question
   instead of writing it**. That is Polish mode's work, behind a guard that looks at each
@@ -691,6 +713,7 @@ swift run sayingtype teach --dry-run --try "一句話" 寫錯的 應該是      
 swift run -c release sayingtype words                                        # what is said most and what sounds alike, from kept sentences
 swift run sayingtype correct --no-user-dictionary --no-user-rules "text"     # shipped files only
 swift run sayingtype correct --enable-rule fillers.hesitation-clause --explain "嗯，text"   # a rule that waits to be asked for
+swift run sayingtype correct --enable-rule fillers.repeated-character "我會還還要再試"       # a stutter, written once
 swift run sayingtype correct --enable-rule punctuation.final-full-stop "text。"             # and the other one
 swift run sayingtype correct --enable-rule numbers.spoken-digits "錯誤碼是二零零三"         # and the third
 swift run sayingtype bench-record                           # record yourself reading sentences
@@ -783,6 +806,7 @@ Microphone → Audio/VAD → Context Engine → ASR → Dictionary Resolver → 
 
 - **Context Engine** runs before ASR. It decides the active profile and dictionaries (from the frontmost app; later per project) and can feed vocabulary hints to the engine as a Whisper prompt. Per-App Vocabulary, Per-Project Vocabulary and context-aware dictionary retrieval plug in here later. Keep the seam, do not build them in the MVP.
 - **ASR** sits behind a `TranscriptionEngine` protocol. `Qwen3ASREngine` is the default, `WhisperKitEngine` the second, `AppleSpeechEngine` the third. Planned: `WhisperCppEngine`, `CloudEngine`. Nothing outside `WhisperKitEngine` may import WhisperKit, and nothing outside `Qwen3ASREngine` may import MLX.
+- **One rule runs before the dictionary**, the one that joins `A P P`, because it makes the word the dictionary then looks for. It may not touch what the dictionary finds without it. Every other rule runs after.
 - **Script normalization** (Simplified → Traditional, Taiwan variant) is a mandatory step right after ASR. Qwen3-ASR writes Simplified throughout and Whisper has mixed Simplified characters in, and dictionaries and rules are written in Traditional only. The converter is ICU's, with `ScriptNormalizer` deciding which of its changes to make; text that is already Traditional is left alone. On Simplified text OpenCC's phrase table is laid over ICU where the two differ and the table has earned belief. Only its character conversion is used: its vocabulary table (软件 to 軟體) would be rewriting what was said.
 - The intermediate representation is **annotated text, not a plain String**. Spans carry their source (asr, dictionary, rule, llm), category and confidence. Rules need dictionary spans (see acceptance test 1), the UI needs to show what changed, and the LLM guard needs protected spans.
 

@@ -4663,3 +4663,102 @@ read once, as before.
 - Whisper divides a long recording by itself and loses text at pauses (18e); the built-in
   recogniser's pieces are joined with commas (section 43). Neither is changed.
 - On the phone nothing has been timed; backlog 18f says why it has to be.
+
+## 73. A character said twice, and an acronym in pieces
+
+2027-01-01, backlog 25d and 27m. Two things the rules of section 70 and the spacing of
+section 35 did not reach: 我會還還要, where one character and not a word is said again, and
+an acronym the engine writes as single letters, `A P P`.
+
+### How it was measured
+
+Invented sentences in the system's voices, mostly Meijia, and Tingting for the letters, with a
+room's noise underneath, through Qwen3-ASR 1.7B with script conversion and no rule on: 30
+little words each said twice with 0, 200 and 450 ms between, 16 two-character words
+begun and begun again with 0 and 250 ms, and some 190 recordings of letters, alone, in
+Chinese and in English. 36 of all these went through Whisper as well.
+
+What a rule would do to text nobody stuttered in was asked of 25.3 million characters of
+public Taiwanese text: film subtitles (OpenSubtitles 2018, 13.3), a forum's posts and
+replies (PTT, 11.8) and the sentences of Common Voice (0.15). None of it is in the
+repository.
+
+### What the engine writes
+
+**It writes a short stutter as it was said**, all thirty of them, with nothing between at 0
+and 200 ms: `我會還還要`, `我想去去看`, `他會會晚`, `自自己`, `我在在想`, `都都`, `很很`. At
+450 ms about half get a comma. Whisper mostly puts a comma there at once.
+
+Of the words begun twice, eleven are written so, `如如果`, `雖雖然`, `他已已經`, `你怎怎麼`. Three
+always get a comma, with no pause at all: `然，然後`, `所，所以`, `但，但是`. Two became other
+words, 我覺 (break) 覺得 `我就覺得` and 什 (break) 什麼 `是什麼`, which no rule can know.
+
+**It writes some acronyms letter by letter and others whole**, and which is which is the
+model's affair: `A P P`, `A P I`, `L L M`, `G P U`, `S Q L`, `Q R code`, `T O E I C`, but MCP,
+UI, PDF, USB, KPI, HTML. The same one can come out both ways in two sentences. A few
+have periods, `A.I`, `P.C`. Two in a row come out as one row, `L L M A P I`. Whisper joins
+them by itself.
+
+### The character rule
+
+`fillers.repeated-character`, off like the other three and asked for by the same switch.
+It knows 24 little words and the first halves of 15 longer ones. Nearly every one of
+those characters also ends or begins another word, so for each it is said what may stand
+beside it. What it must leave, each a test:
+
+| left | because |
+|---|---|
+| `演唱會會延期`, `他現在在家`, `這很重要要記得`, `他的成就就在這裡` | one ends a word and the next begins one |
+| `他就就業了`, `我們會會合`, `我想去去年那家` | the word begins with the same character |
+| `我去去就來`, `我會會他`, `把把關`, `看看`, `讓讓他`, `一一說明` | said twice is how it is said |
+| `我還還他錢`, `你還還是不還` | 還 is also to give back |
+| `我對對我好的人很好` | somebody is described with the same word |
+| `這可可以前很便宜` | a drink |
+| `小野達也也會來` | a name ends in it |
+| `他會，會晚一點到` | with a mark between, each may belong to its own clause |
+
+**On the public text** the first draft changed 65 places and five were wrong. Those five
+gave 把, 跟 and 給 their shorter lists and the rule about a description, and the one wrong
+change of a later draft gave the name. As shipped it changes 65 places too. One is a line
+that doubles every character for fun, one cannot be told (`一條要要女的`), and the rest are
+slips of the keyboard and come out right. 會會 stands there 179 times, and nearly all of
+them are two words or 會會他, which are left.
+
+It stands before the word rule and not after: `如如果如果` is two of 如果 only once it has
+run. The word rule had a fault of this kind, found here: `他就就業了` lost a 就. It has the
+same list now, and writes `這個是是我的` once as well.
+
+### The acronym rule
+
+`spacing.spelled-letters`, on in every profile with no switch, joins a row of two to five
+single capitals. **It runs before the dictionary, which no other rule does**
+(`beforeDictionary: true`, new in the schema). The engine writes `Swift U I`, the
+dictionary knows `Swift UI`, and joined after the dictionary had looked, the first pass
+gave `Swift UI` and a second gave `SwiftUI`. What the dictionary finds in the text as it
+was heard is left to it, so a term listed as `A P P` is still found.
+
+Left as heard: six letters or more, which are two acronyms with nothing to say where the
+first ends; `I I` and `A I think`, English; `C C 加加`; letters with periods, because names
+are written so, T.S. Eliot; small letters; and the letter of 5G, 3C, 3D, 4K and Type C,
+after which the row begins, so that `五G A P P` is 五 G APP and `Type C P D` is Type C PD. One
+letter after such a number is a unit: the engine wrote `三十二G B`, and it is 32 GB.
+
+In the public text 105 lines have a row, 87 are changed, and no change was found wrong.
+**Two short acronyms in a row are written as one word**, `A P P U I` as APPUI; nothing in
+the text says otherwise.
+
+### How they are held
+
+Every guard of both patterns was taken out one at a time, and every character of every
+list that refuses: 384 ways for the first and 73 for the second. The first time 155 of 454
+went unnoticed. Most were characters listed for words nobody says, and those are gone;
+the rest have a sentence each. Four are still unnoticed: 。！？ beside a comma that is
+tested, and an = that is tested in the other place it stands. The same exercise found
+that `我對對他們的看法` was not being written once.
+
+### What is not known
+
+- Nobody has dictated with either. The voices are the system's, which stutter only where
+  they are told to.
+- The 0.6B on the phone was not asked about either of these.
+- Whether anybody wants A.I and P.C joined too. They would have to be told from T.S. Eliot.

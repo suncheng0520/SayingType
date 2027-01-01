@@ -100,9 +100,7 @@ struct HesitationInsideRuleTests {
 struct RepeatedWordRuleTests {
 
     private static let alone = Result { try pipeline(asking: [Rule.repeatedWord]) }
-    private static let all = Result {
-        try pipeline(asking: [Rule.hesitationClause, Rule.hesitationInside, Rule.repeatedWord])
-    }
+    private static let all = Result { try pipeline(asking: Rule.fillers) }
 
     private static let said: [(String, String)] = [
         // Conjunctions and 就是, with the comma an engine writes at the pause and without.
@@ -139,6 +137,8 @@ struct RepeatedWordRuleTests {
         ("這是我的的想法", "這是我的想法"),
         ("我就就不去了", "我就不去了"),
         ("他是是我同學", "他是我同學"),
+        ("這個是是我的", "這個是我的"),
+        ("那些是是我的", "那些是我的"),
         // A verb said once too often before 看, which wants it twice.
         ("我想試試試看", "我想試試看"),
         ("試試試看能不能用", "試試看能不能用"),
@@ -188,8 +188,8 @@ struct RepeatedWordRuleTests {
         "猜猜看", "找找看", "試試試", "你試試，試試看就知道",
         // Two words that happen to meet.
         "他現在在家", "的的確確是這樣", "這是我的，的確是我的", "達成目的的方法", "如果是我的的話",
-        "那是是非題", "可是是真的", "這份成就就是他的", "不過不過如此而已", "投資標的的價格",
-        "坐他的的士",
+        "那是是非題", "這個是是非題", "可是是真的", "這份成就就是他的", "不過不過如此而已", "投資標的的價格",
+        "坐他的的士", "他就就業了", "那就，就業的問題呢",
     ]
 
     @Test("is left alone where it was meant, or where two words meet", arguments: meant)
@@ -226,9 +226,13 @@ struct RepeatedWordRuleTests {
         }
     }
 
-    @Test("the three are asked for together, and each waits to be asked for")
+    @Test("the four are asked for together, and each waits to be asked for")
     func together() throws {
-        #expect(Rule.fillers == [Rule.hesitationClause, Rule.hesitationInside, Rule.repeatedWord])
+        #expect(
+            Rule.fillers == [
+                Rule.hesitationClause, Rule.hesitationInside, Rule.repeatedCharacter,
+                Rule.repeatedWord,
+            ])
         let shipped = try pipeline(asking: []).ruleEngine.ruleSet
         #expect(shipped.rules.map(\.id).filter { $0.hasPrefix("fillers.") } == Rule.fillers)
         #expect(shipped.active.allSatisfy { !Rule.fillers.contains($0.id) })
@@ -283,9 +287,9 @@ struct RepeatedWordRuleTests {
         let sentences = try everydaySentences()
         #expect(sentences.count > 200)
         // The rules by themselves, which is all that differs and is quick.
-        let names = [Rule.hesitationClause, Rule.hesitationInside, Rule.repeatedWord]
-        let rules = try Self.all.get().ruleEngine.ruleSet.active.filter { names.contains($0.id) }
-        #expect(rules.count == 3)
+        let rules = try Self.all.get().ruleEngine.ruleSet.active
+            .filter { Rule.fillers.contains($0.id) }
+        #expect(rules.count == 4)
         let alone = RuleEngine(ruleSet: RuleSet(rules: rules))
         for sentence in sentences {
             #expect(try alone.apply(sentence).rendered == sentence, "\(sentence)")

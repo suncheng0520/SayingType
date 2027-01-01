@@ -223,10 +223,10 @@ package final class AppSettings {
     }
 
     /// Whether what is said while thinking is left out of what is typed: 嗯 and 呃, and a
-    /// word said again while looking for the next. Off until somebody asks: it is the one
-    /// choice here that removes something that was said.
+    /// word or a character said again while looking for the next. Off until somebody asks:
+    /// it is the one choice here that removes something that was said.
     ///
-    /// Named for the first of the three rules it asks for, which was the only one until
+    /// Named for the first of the four rules it asks for, which was the only one until
     /// 2026-12-28; the key it is saved under is the same, so whoever had it on has it on.
     package var dropsHesitations: Bool {
         didSet {

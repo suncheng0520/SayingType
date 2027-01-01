@@ -15,7 +15,8 @@ that is formatting, not editing, and it is what rules do.
 
 Rules handle punctuation width, spacing between Chinese and Latin text, number and date
 formatting, and profile-specific behaviour such as keeping punctuation half-width inside
-code. Optional, off by default, they can also drop spoken fillers.
+code. They join an acronym that was written one letter at a time. Optional, off by default,
+they can also drop spoken fillers and write a stutter once.
 
 ## What rules are not for
 
@@ -49,6 +50,9 @@ condition, plus a fixture proving it leaves the near-miss case untouched.
 - **Order-independent where possible, explicitly ordered where not.** Rules apply in file
   order. Two rules that fight over the same span are a conflict, and the engine reports it
   rather than letting the last one win silently.
+- **After the dictionary, unless it says so.** A rule with `beforeDictionary: true` runs
+  first, for putting a word back together that the dictionary can then find. It may not
+  ask about dictionary spans, and it leaves what the dictionary finds without it.
 - **Span-safe.** A rule may not edit text inside a span the dictionary produced. The
   dictionary layer outranks the rule layer.
 - **Attributable.** Every edit records the id of the rule that made it, so the interface can

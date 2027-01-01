@@ -441,8 +441,13 @@ asked for like the other; `docs/measurements.md` section 70.
 `fillers.repeated-word` writes such a word once (2026-12-28, asked for by the user for
 the phone, where it is to be on with no switch). It is a list of words nobody doubles
 on purpose, with the places where two words only meet left alone. A repeated verb,
-選擇選擇, is not reached. On the Mac the switch that was there for 嗯 asks for all three
+選擇選擇, is not reached. On the Mac the switch that was there for 嗯 asks for all of them
 since the same day, at the user's word, and is called 去掉「嗯、呃」和重複的詞. Section 70.
+A single character said twice, 我會還還要, 自自己, is written once since 2027-01-01 by
+`fillers.repeated-character`, asked for by the same switch. What it does not reach: one
+with a mark between, 他會，會晚一點到, which may be a sentence; 一 and 讓, which are said
+twice on purpose; and a noun before 會, 在 or 有, where two words meet more often than
+one is repeated. Section 73.
 **26. Accept or reject suggestions** `area:app` **partly done**
 The result panel counts them. The history window shows each one, with a button that
 makes it a taught word from then on (2026-12-19). It does not change the sentence
@@ -557,6 +562,14 @@ could add them or remove them; which is taste. Section 32.
 
 Decided on 2026-12-19: add them, everywhere. Two rules in `rules/default.yaml`. A number
 with no letter in it is left as heard, and a dictionary term is never opened. Section 35.
+
+**27m. An acronym written one letter at a time** `area:rules` **done, not yet dictated with**
+Qwen3-ASR writes `A P P` and `L L M` where it writes MCP and PDF whole, and Whisper joins
+them all. `spacing.spelled-letters` joins a row of two to five single capitals
+(2027-01-01, asked for by the user), before the dictionary looks, so that `Swift U I` is
+found as the term it is. Open: two acronyms in a row, which are left at six letters and
+run together under that, and letters with periods, `A.I`, which are left because names are
+written so. Section 73.
 
 **27c. Score the built-in recogniser** `area:app` **done**
 `sayingtype bench` cannot: a bare executable may not ask for speech recognition. The

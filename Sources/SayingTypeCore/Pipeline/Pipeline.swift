@@ -48,9 +48,14 @@ public struct Pipeline: Sendable {
     /// Script normalisation comes first because the dictionaries and rules are written in
     /// Traditional Chinese only, and recognition mixes Simplified characters in. The
     /// dictionary comes before the rules because it outranks them, and because rules need
-    /// its spans to make structural decisions.
+    /// its spans to make structural decisions. A rule may say it has to be done first, as
+    /// one that puts a word back together does, so that the dictionary is asked about the
+    /// word. It still may not touch what the dictionary finds without it.
     public func run(_ input: AnnotatedText) throws -> AnnotatedText {
         var text = try normalizer.normalize(input)
+        if mode.usesRules {
+            text = try ruleEngine.prepare(text, sparing: resolver.places(in:))
+        }
         if mode.usesDictionary {
             text = try resolver.resolve(text)
         }

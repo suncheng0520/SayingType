@@ -111,7 +111,7 @@ Built and working today:
   them and does not drop them into call quality. A setting's explanation is closed until
   you press the ⓘ beside its name, and then opens under it; what is wrong and wants
   doing is always in view. Section 55.
-- 775 tests in 81 suites pass. Six run only where the Qwen3-ASR model is installed,
+- 798 tests in 83 suites pass. Six run only where the Qwen3-ASR model is installed,
   sixteen that draw or show the interface, or ask the open applications where their
   keyboard focus is, run only when asked, and five that read the settings window as a
   screen reader is told it are skipped on a system that does not hand that over.
@@ -242,17 +242,19 @@ enable:
 
 Only 在 is edited, so the first rule works even where 明天 is a dictionary term.
 
-The rule under `enable` is one of three that take something out. A sound made while
+The rule under `enable` is one of four that take something out. A sound made while
 thinking is sometimes written down as `嗯，` or `哦。`; with the rule on, a clause that is
 nothing but such a sound is left out, and `嗯。` said alone is kept. It is off until you
 ask, here or with 去掉「嗯、呃」和重複的詞 in the settings, because `喔喔喔，我懂了` would lose its
 `喔喔喔` too. The history window shows each one it left out.
 
-The same switch asks for the other two; here and with `--enable-rule` each goes by its own
-name. `fillers.hesitation-inside` takes 嗯 and 呃 out of the middle of a clause:
+The same switch asks for the other three; here and with `--enable-rule` each goes by its
+own name. `fillers.hesitation-inside` takes 嗯 and 呃 out of the middle of a clause:
 `做一個呃學英文的東西`. `fillers.repeated-word` writes once what was said twice while
-looking for the next word: `就是就是就是`, `我我不知道`. It knows a list of words nobody
-doubles on purpose, so `真的真的` and `討論討論` stay.
+looking for the next word: `就是就是就是`, `我我不知道`. `fillers.repeated-character` does
+the same for a single character: `我會還還要` is written `我會還要`, `自自己` is written `自己`.
+Both know a list of what nobody doubles on purpose, so `真的真的`, `討論討論` and `看看` stay,
+and so do two words that only meet, as in `演唱會會延期`.
 
 One more shipped rule waits to be asked for, `punctuation.final-full-stop`. Two of the
 engines end whatever they are given with a full stop, so a thought said in three holds of
@@ -269,6 +271,11 @@ such digits together are written as figures, `錯誤碼是2003329396`. A quantit
 it was heard (`二十三`, `三百五十`), so are three or fewer (`一零一`) and a decimal
 (`三點一四一五九`), and so is any term in a dictionary: that is how to keep a word the
 rule would otherwise write as figures.
+
+One more is on from the start. The default engine sometimes writes an acronym one letter at
+a time, `A P P`, `L L M`, and `spacing.spelled-letters` joins it. Six letters or more are
+usually two acronyms, with nothing to say where the first ends, so those are left. If you
+would rather not have it, put it under `disable:`.
 
 A rule of your own can write each character of what it finds in its own way, which one
 replacement cannot. `translate` stands in place of `replace`:

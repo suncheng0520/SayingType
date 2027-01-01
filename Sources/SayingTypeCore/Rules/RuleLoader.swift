@@ -68,8 +68,18 @@ public enum RuleLoader {
     /// digit 1.
     ///
     /// A `translate` has its own: a key of two characters is never met in a text read one
-    /// character at a time, so the rule would do nothing and say nothing.
+    /// character at a time, so the rule would do nothing and say nothing. So has a rule that
+    /// runs before the dictionary: a condition on a dictionary term is never true there.
     public static func fault(in rule: Rule) -> String? {
+        if rule.beforeDictionary, let conditions = rule.when,
+            conditions.betweenSameCategorySpans != nil
+                || [conditions.left, conditions.right].contains(where: {
+                    $0?.category != nil || $0?.anyCategory != nil
+                })
+        {
+            return "it runs before the dictionary and asks about a dictionary term, "
+                + "and there are none yet"
+        }
         if let whole = rule.when?.unlessWholeText,
             (try? NSRegularExpression(pattern: whole)) == nil
         {

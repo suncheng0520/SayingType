@@ -2,7 +2,7 @@
 #
 # Every rule here corrects the FORM of what was recognised. None of them changes which words
 # the user chose; that belongs to the dictionary layer or to nothing at all. The
-# exceptions are the three called fillers., which take out what was said while thinking.
+# exceptions are the four called fillers., which take out what was said while thinking.
 # They are marked, and off until somebody asks for them. Two more are off for another
 # reason: each is a preference, and they are marked too.
 #
@@ -67,7 +67,7 @@ rules:
     when:
       left: { script: han }
 
-  # OFF UNLESS ASKED FOR: with the two after it, the rules here that take something out.
+  # OFF UNLESS ASKED FOR: with the three after it, the rules here that take something out.
   #
   # A person thinking aloud makes a sound, and an engine that writes what it hears writes
   # it, as 嗯 or 哦 in a clause of its own. Measured: a hum put before each of 25
@@ -130,6 +130,135 @@ rules:
 
   # OFF UNLESS ASKED FOR, like the two above: it takes out something that was said.
   #
+  # A person who begins a word, stops and begins it again has said its first character
+  # twice: 我會還還要, 自自己, 我想去去看. Where the stop was short Qwen3-ASR writes both
+  # with nothing between (docs/measurements.md section 73). This writes one.
+  #
+  # IT IS A LIST OF LITTLE WORDS, AND EACH HAS ITS OWN COMPANY. Nearly all of them also end
+  # a longer word or begin one, and then two can meet with nothing wrong: 演唱會會延期,
+  # 他就就業了, 很重要要記得. So for most of them it is said what may stand before: who it is,
+  # and the small adverbs. For 要, 就, 從, 自 and 沒, which can follow nearly anything, the
+  # words that end in them are named instead. What may stand after is said the same way.
+  #
+  # Left out on purpose: 一, for 一一說明; 讓, 想 and 說, for 讓讓他, 想想 and 說說. And
+  # everything with a mark between, because 他會，會晚一點到 is a sentence. 然, 所, 但 and
+  # their kind are the exception to that. Alone in a clause they are nothing, and 然，然後
+  # is how the engine writes them however short the stop.
+  #
+  # Every part of the pattern matches only what is over, so nothing is written in its
+  # place. Before adding a character, think of a word that ends in it, a word that begins
+  # with it, and a name that ends in it, 達也. The sentences that must stay are in
+  # RepeatedCharacterRuleTests.
+  #
+  # It stands before the next rule, which looks for whole words: 如如果如果 is two of them
+  # only when this has been.
+  - id: fillers.repeated-character
+    description: "a character said twice while thinking is written once"
+    enabled: false
+    match:
+      regex: |
+        (?x)
+        # Still. 還 is also to give back, 我還還他錢, so only before what follows a still.
+        (?<= ^ | [，、。！？；：…\s「『（我你妳您他她它們這那會都也但卻] )
+        還+ (?= 還 (?: [要有會在能可沒想需應該算挺滿蠻很好記覺比都再] | 一直 | 一樣
+          | 不 (?! [起了出完清上] ) | 是 [會要想很沒有覺] | 是不 (?! 還 ) ) )
+        |
+        (?<= ^ | [，、。！？；：…\s「『（] ) 還 (?= 還是 (?! 不還 ) )
+        |
+        # Not 我去去就來 or 我去去洗手間就回來, which is a short while, nor 去去霉氣.
+        (?<= [我你妳您他她們想要會能夠以該先再就也都還] )
+        去+ (?! [^，。！？]* 就 [來回] )
+        (?= 去 (?! [去年過不就再來世逝處路掉除勢留職皮殼骨霉晦寒濕油污腥味]
+          | 火氣 | 角質 | 中心 ) \p{Han} )
+        |
+        # Not 我會會他, to meet somebody.
+        (?<= [我你妳您他她它們這那就也還才又再] )
+        會+ (?= 會 (?! [會我你妳您他她它老各誰人議上見談長計員同場前後晤合戰餐師意審面館診眾客商考心費社期堂務所友錯話籍]
+          | 大家 | 高手 | [這那][個位些群幫傢] ) \p{Han} )
+        |
+        (?<! [要需必主重首只不想綱摘緊簡扼次險概提紀政索討須顯精切記] )
+        (?! (?<= ^ | [，、。！？；：…\s「『（] ) 要要要 )
+        要+ (?= 要 (?! [要求素緊害命點道領犯職員義飯價錢債人件回到好塞臉聞] ) \p{Han} )
+        |
+        (?<= [我你妳您他她它們這那就也都還才又只] )
+        能+ (?= 能 (?! [能力量源耐手幹者人言屈文歌] ) \p{Han} )
+        |
+        # Not 這在在顯示, which is everywhere.
+        (?<= [我你妳您他她它們這那就也都還正又] )
+        在+ (?= 在 (?! [在乎意場職座位世野逃] | 學 (?! 校 ) | 線 (?! 上 )
+          | [顯證反呈展體突凸透流彰印呼強影牽都是讓令使可充引] | 說明 | 表[示現明] | 提醒 | 指出
+          | 考驗 | 關係 | 告訴 | 需要 | 挑戰 | 吸引 | 刺激 | 攸關 ) \p{Han} )
+        |
+        (?: (?<= [我你妳您他她它們這那] ) | (?<= ^ | [，、。！？；：…\s「『（] ) (?! 有有有 ) )
+        有+ (?= 有 (?: [一兩三幾個些點在去來看聽想說跟給被很問辦試做沒可] | 時[候間] | 把 (?! 握 ) ) )
+        |
+        (?<= [我你妳您他她它們這那就也都還真] )
+        不+ (?= 不 (?: 知道 | 曉得 | 太 | 確定 | 清楚 | 記得 ) )
+        |
+        (?<= [我你妳您他她它們家些切個人部年天次麼裡邊誰種樣件西在後前全] )
+        都+ (?= 都 (?! [都市城] | 會[區的裡] ) \p{Han} )
+        |
+        (?<= ^ | [，、。！？；：…\s「『（我你妳您他她它們這那但不是倒] )
+        也+ (?= 也 (?! [也許] ) \p{Han} )
+        |
+        # Two of these and not three: 很很很好吃 was meant.
+        (?<! 很 ) 很 (?= 很 (?! 很 ) \p{Han} )
+        |
+        (?<= [我你妳您他她它們這那就也都還先再又] )
+        把+ (?= 把 (?! [把關脈尿屎風手玩妹柄守持握戲比] ) \p{Han} )
+        |
+        (?<! [成遷將屈造俯名而高低半不練鑄] )
+        就+ (?= 就 (?! [就業醫讀任職近診緒學位義寢範餐座擒教地] ) \p{Han} )
+        |
+        (?<= [我你妳您他她們先要想會就以別] )
+        再+ (?= 再 (?: [看想試做問去來給聽寫講跟用買找等打加多一] | 說 (?! 明 ) ) )
+        |
+        (?<= [我你妳您他她它們這那] ) 才+ (?= 才 (?! [才華藝女子情氣幹智] ) \p{Han} )
+        |
+        # These take a person, and the person may be described with the same word again:
+        # 我對對我好的人很好. So not where a description follows, which 的 and a noun close.
+        (?<= [我你妳您他她它們這那就也都還又會] )
+        被+ (?= 被 (?! [被子單窩套褥動告害俘] ) \p{Han} )
+        (?! 被 [我你妳您他她它這那大] 們?+ [^，。！？的]+ 的 \p{Han} )
+        |
+        (?<= [我你妳您他她它們這那就也都再先想要會還交送拿借傳寄賣留帶丟遞] )
+        給+ (?= 給 [我你妳您他她它這那大] )
+        (?! 給 [我你妳您他她它這那大] 們?+ [^，。！？的]+ 的 \p{Han} )
+        |
+        (?<= ^ | [，、。！？；：…\s「『（我你妳您他她它們這那就也都還先再想要會能以去來又] )
+        跟+ (?= 跟 [我你妳您他她它這那大] )
+        (?! 跟 [我你妳您他她它這那大] 們?+ (?! [說講聊] (?! 過 ) ) [^，。！？的]+ 的 \p{Han} )
+        |
+        (?<= [我你妳您他她它們這那就也都還] )
+        對+ (?= 對 [我你妳您他她它這那於] )
+        (?! 對 [我你妳您他她它這那大] 們?+ [^，。！？的]+ 的 \p{Han} )
+        |
+        (?<! [服順聽侍隨無盲屈遵信] )
+        從+ (?= 從 (?! [從容前小事來未優寬簡嚴業軍政屬] ) \p{Han} )
+        |
+        (?<! [來出發源取各獨親擅私逕暗引摘選錄始兀徑竟編載購得學抄改寄緣] )
+        自+ (?= 自己 )
+        |
+        (?<! [淹出埋隱沉吞湮覆鬼辱] ) 沒+ (?= 沒有 )
+        |
+        # Not after 這 or 那: 這可可以前很便宜 is a drink.
+        (?<= [我你妳您他她們就也都還] ) 可+ (?= 可 [以能是] )
+        |
+        # The first half of a word that opens a clause, and then the word.
+        (?<= ^ | [，、。！？；：…\s「『（] )
+        (?: 因 [，、]? (?= 因為 ) | 所 [，、]? (?= 所以 ) | 但 [，、]? (?= 但是 )
+          | 如 [，、]? (?= 如果 ) | 然 [，、]? (?= 然後 ) | 或 [，、]? (?= 或者 | 或是 )
+          | 雖 [，、]? (?= 雖然 ) | 而 [，、]? (?= 而且 ) | 其 [，、]? (?= 其實 )
+          | 那 (?= 那 [我你妳您他她它就] ) )
+        |
+        # The same for words that follow the one they are said of.
+        (?<= ^ | [，、。！？；：…\s「『（我你妳您他她它們這那就也都還] )
+        (?: 已 (?= 已經 ) | 應 (?= 應該 ) | 現 (?= 現在 ) | 怎 (?= 怎麼 | 怎樣 )
+          | 為 (?= 為什麼 ) | 只 (?= 只 [是有要能會好想] ) )
+    replace: ""
+
+  # OFF UNLESS ASKED FOR, like the three above: it takes out something that was said.
+  #
   # A person looking for the next word says the last one again, and an engine that writes
   # what it hears writes 就是就是就是, 我我我不知道 and 然後，然後我們. This writes such
   # a word once.
@@ -152,7 +281,7 @@ rules:
   # sentences that must stay are in TidyingRuleTests.
   #
   # The marks are the ones an engine writes at a pause, a comma or 、. Across a question
-  # mark or a full stop nothing is joined. It stands after the two rules above, so that
+  # mark or a full stop nothing is joined. It stands after the rules above, so that
   # 就是，嗯，就是那樣 has lost its 嗯 when this looks at it.
   - id: fillers.repeated-word
     description: "a word said twice while thinking is written once"
@@ -194,9 +323,11 @@ rules:
         # 我的的想法, and not 目的的, 的的確確, 我的的話 or 的士.
         (?<! [目標] ) ( 的 ) (?: [，、]? 的 )+ (?! [確士話] )
         |
-        (?<= [我你他她它們這那] ) ( 就 ) (?: [，、]? 就 )++ (?= \p{Han} )
+        # Not 他就就業了, which is 就 and then a word that begins with it.
+        (?<= [我你他她它們這那] ) ( 就 ) (?: [，、]? 就 )++
+        (?! [業醫讀任職近診緒學位義寢範餐座擒教地] ) (?= \p{Han} )
         |
-        (?<= [我你他她它們這那] ) ( 是 ) 是++ (?= \p{Han} ) (?! 非 )
+        (?<= [我你他她它們這那個些] ) ( 是 ) 是++ (?= \p{Han} ) (?! 非 )
         |
         # 試試試看. These two match only what is over, so nothing is written in its place.
         (?<! [嘗嚐考面測口筆應調比初複重免甄路試] ) 試+ (?= 試試看 )
@@ -205,7 +336,7 @@ rules:
         (?= ( [聽問找做算猜用玩吃喝穿寫] ) ) \10+ (?= \10 \10 看 )
     replace: "$1$2$3$4$5$6$7$8$9"
 
-  # OFF UNLESS ASKED FOR. Not because it takes out a word, as the three above do, but
+  # OFF UNLESS ASKED FOR. Not because it takes out a word, as the four above do, but
   # because it is a preference.
   #
   # Qwen3-ASR and Whisper close whatever they are given with a full stop. Said in one hold
@@ -274,6 +405,49 @@ rules:
       regex: "(?<![0-9０-９零〇一二三四五六七八九十百千萬億兆兩])(?<![0-9０-９] )(?<![0-9０-９零〇一二三四五六七八九十百千萬億兆兩] ?點)[零〇一二三四五六七八九]{4,}(?![0-9０-９零〇一二三四五六七八九十百千萬億兆兩])(?! [0-9０-９])(?!點 ?[0-9０-９零〇一二三四五六七八九十百千萬億兆兩])"
     translate:
       { "零": "0", "〇": "0", "一": "1", "二": "2", "三": "3", "四": "4", "五": "5", "六": "6", "七": "7", "八": "8", "九": "9" }
+
+  # An acronym sometimes comes out of Qwen3-ASR in pieces, A P P, L L M, Q R code, where
+  # the next one is whole. Whisper writes them together by itself. This joins a row of two
+  # to five single capitals with a space between them.
+  #
+  # IT RUNS BEFORE THE DICTIONARY, which is what `beforeDictionary` says and no other rule
+  # here does. The engine writes Swift U I and the dictionary knows Swift UI. Joined after
+  # the dictionary had looked, the term would be missed, and found if the same text were
+  # read again. What the dictionary finds without this is left to it, so letters somebody
+  # has listed one by one stay theirs.
+  #
+  # What is left as it was heard, each because it was met:
+  #   - six letters or more. It is two acronyms, L L M A P I, and nothing says where the
+  #     first one ends. Two short ones cannot be told from one: A P P U I is APPUI.
+  #   - the letter of 5G, 3C, 3D and 4K, and of Type C. The row begins after it, so that
+  #     五G A P P is 五G APP. A single letter after one of those is a unit: 三十二G B.
+  #   - I I and A I think, which are somebody speaking English.
+  #   - C C 加加, which is C and C++.
+  #   - letters with a period after each, which is how names are written, T.S. Eliot, and
+  #     small letters.
+  - id: spacing.spelled-letters
+    description: "an acronym written one letter at a time is joined"
+    beforeDictionary: true
+    match:
+      regex: |
+        (?x)
+        # The first letter is by itself, and the first of its row or straight after a
+        # letter that belongs to what stands before it.
+        (?<! [A-Za-z0-9.\&/=\-] )
+        (?: (?<! (?<! [A-Za-z0-9.\&/=\-] ) [A-Z] \x20 )
+          | (?<= [2-9二三四五六八] \x20? [KGCD] \x20 | [Tt]ype \x20 [A-Z] \x20 ) )
+        # And it is not such a letter.
+        (?! (?<= [2-9二三四五六八] \x20? ) [KGCD] \x20 [A-Z] \x20 [A-Z] (?! [A-Za-z] ) )
+        (?<! [Tt]ype \x20 )
+        # Nor is it English, with an I in it for the speaker.
+        (?! (?: [A-Z] \x20 ){0,3} I \x20 I (?! [A-Za-z] ) )
+        (?! [A-Z] \x20 I \x20 [a-z] )
+        ([A-Z]) \x20 ([A-Z]) (?: \x20 ([A-Z]) )? (?: \x20 ([A-Z]) )? (?: \x20 ([A-Z]) )?
+        # The last is by itself too, and there is not one more.
+        (?! [A-Za-z'’\&/+\#\-] )
+        (?! \x20 [A-Z] (?! [A-Za-z'’\&/+\#\-] ) )
+        (?! \x20? 加加 )
+    replace: "$1$2$3$4$5"
 
   # English inside Chinese is set off by a space on each side. The engines do not agree
   # about this: one writes "我在 university 上課" and the other "我在university上課", and

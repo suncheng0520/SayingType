@@ -80,6 +80,12 @@ public struct DictionaryResolver: Sendable {
         return found
     }
 
+    /// Where the exact terms stand in a text, for a rule that runs before the dictionary
+    /// and leaves what is the dictionary's alone.
+    func places(in text: String) -> [Range<Int>] {
+        matches(in: text).map(\.offsets)
+    }
+
     /// Applies every match to an annotated text.
     ///
     /// Replacements are applied from the end backwards so that the offsets computed against

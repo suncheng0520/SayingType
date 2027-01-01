@@ -2,10 +2,11 @@ import Foundation
 
 /// Applies the rule set to annotated text.
 ///
-/// Rules run once each, in file order. That makes the result deterministic and guarantees
-/// termination without a fixed-point loop. Whether the set as a whole is idempotent is then
-/// a property of the rules themselves, which `verifyIdempotent` checks and the test suite
-/// asserts, rather than something the engine papers over by iterating.
+/// Rules run once each, in file order: those that say they come before the dictionary in
+/// `prepare`, and all the others in `apply`. That makes the result deterministic and
+/// guarantees termination without a fixed-point loop. Whether the set as a whole is
+/// idempotent is then a property of the rules themselves, which `verifyIdempotent` checks
+/// and the test suite asserts, rather than something the engine papers over by iterating.
 public struct RuleEngine: Sendable {
     public let ruleSet: RuleSet
 
@@ -18,9 +19,27 @@ public struct RuleEngine: Sendable {
         var replacement: String
     }
 
+    /// Applies the rules that come before the dictionary.
+    ///
+    /// - Parameter terms: where the dictionary finds something in a text. What it finds in
+    ///   the text as it was heard is its own, and a match that touches any of that is left
+    ///   for it. Without this a term somebody listed letter by letter, as the engine once
+    ///   wrote it, would be joined before the dictionary saw it and never found again.
+    public func prepare(
+        _ input: AnnotatedText,
+        sparing terms: (String) -> [Range<Int>] = { _ in [] }
+    ) throws -> AnnotatedText {
+        var output = input
+        for rule in ruleSet.active where rule.beforeDictionary {
+            output = try apply(rule, to: output, sparing: terms)
+        }
+        return output
+    }
+
+    /// Applies the rules that come after the dictionary, which is nearly all of them.
     public func apply(_ input: AnnotatedText) throws -> AnnotatedText {
         var output = input
-        for rule in ruleSet.active {
+        for rule in ruleSet.active where !rule.beforeDictionary {
             output = try apply(rule, to: output)
         }
         return output
@@ -30,11 +49,19 @@ public struct RuleEngine: Sendable {
         try apply(AnnotatedText(raw: raw))
     }
 
-    func apply(_ rule: Rule, to input: AnnotatedText) throws -> AnnotatedText {
+    func apply(
+        _ rule: Rule,
+        to input: AnnotatedText,
+        sparing terms: (String) -> [Range<Int>] = { _ in [] }
+    ) throws -> AnnotatedText {
         let text = input.rendered
-        let candidates = try candidates(for: rule, in: text)
+        var candidates = try candidates(for: rule, in: text)
             .filter { satisfiesConditions(rule, at: $0.offsets, in: input, text: text) }
         guard !candidates.isEmpty else { return input }
+        let spared = terms(text)
+        candidates.removeAll { candidate in
+            spared.contains { $0.overlaps(candidate.offsets) }
+        }
 
         var output = input
         let characters = Array(text)
@@ -251,8 +278,8 @@ public struct RuleEngine: Sendable {
     /// characters is fine, but one that also matches its own output is not. The test suite
     /// asserts this over the shipped rule files and over every acceptance fixture.
     public func verifyIdempotent(on input: AnnotatedText) throws -> Bool {
-        let once = try apply(input)
-        let twice = try apply(once)
+        let once = try apply(prepare(input))
+        let twice = try apply(prepare(once))
         return once.rendered == twice.rendered
     }
 
@@ -262,7 +289,9 @@ public struct RuleEngine: Sendable {
     )] {
         var current = input
         var steps: [(Rule, String, String)] = []
-        for rule in ruleSet.active {
+        let active = ruleSet.active
+        // In the order they run.
+        for rule in active.filter(\.beforeDictionary) + active.filter({ !$0.beforeDictionary }) {
             let before = current.rendered
             current = try apply(rule, to: current)
             if current.rendered != before {

@@ -430,19 +430,21 @@ rules:
       right: { script: han }
       unlessWholeText: "..."         # a regex; where all of the text matches, apply nowhere
     enabled: true                    # defaults to true; false waits to be asked for
+    beforeDictionary: false          # defaults to false; true runs it before the dictionary
 disable:                             # ids from earlier files to switch off
   - punctuation.period
 enable:                              # ids from earlier files to switch on
   - fillers.hesitation-clause
 ```
 
-**Three shipped rules take something out, and wait to be asked for.** Every rule corrects
-the form of what was said except those called `fillers.`: `hesitation-inside` and
-`repeated-word`, which section 70 of the measurements describes, and the first of them,
-`fillers.hesitation-clause`, which drops a clause that is nothing but 嗯 or
-哦: a sound made while thinking, which Qwen3-ASR writes down. It removes something that
-was said, so it ships with `enabled: false`. A setting in the app, `--enable-rule` on the
-command line and `enable:` in a rule file of one's own switch it on by its identifier
+**Four shipped rules take something out, and wait to be asked for.** Every rule corrects
+the form of what was said except those called `fillers.`: `hesitation-inside`,
+`repeated-character` and `repeated-word`, which sections 70 and 73 of the measurements
+describe, and the first of them, `fillers.hesitation-clause`, which drops a clause that is
+nothing but 嗯 or 哦: a sound made while thinking, which Qwen3-ASR writes down. It removes
+something that was said, so it ships with `enabled: false`. A setting in the app,
+`--enable-rule` on the command line and `enable:` in a rule file of one's own switch it on
+by its identifier
 (`RuleSet.switchingOn`, `Pipeline.load(enabledRules:)`). The first two are applied before
 a person's own files are read, so a file that lists the rule under `disable:` has the
 last word, and within one file off wins over on. `unlessWholeText` is there for it: an
@@ -463,6 +465,17 @@ stretch with 十百千萬億兆 or 兩 in it or beside it is never divided, and 
 點 from a number, or touching a figure already written, is left. A figure one space off
 counts as touching, because the spacing rules that run afterwards put that space there,
 and what a first pass left a second must leave. `docs/measurements.md` section 53.
+
+**One rule runs before the dictionary.** The dictionary comes first because it outranks
+the rules and because they read its spans. `spacing.spelled-letters` puts a word back
+together, `Swift U I` to `Swift UI`, and the dictionary can only find the term once that
+is done; afterwards, the term would be missed and then found on a second pass, which
+breaks the promise that a second pass changes nothing. So a rule may say
+`beforeDictionary: true`, and `Pipeline.run` calls `RuleEngine.prepare` for those, then the
+resolver, then `RuleEngine.apply` for the rest. The dictionary still has the first word:
+`prepare` is told what the resolver finds in the text as it was heard and leaves any match
+that touches it. Such a rule has no spans to ask about, so a condition on one is refused
+when the file is loaded. `docs/measurements.md` section 73.
 
 **An edit is the characters that change, not the characters that matched.** A rule that
 corrects a word only in some company has to match the company: `(明天)在(見)` to

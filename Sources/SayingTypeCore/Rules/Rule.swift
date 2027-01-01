@@ -126,6 +126,16 @@ public struct Rule: Sendable, Codable, Hashable, Identifiable {
     public var translate: [String: String]?
     public var when: RuleConditions?
     public var enabled: Bool
+    /// True for a rule that has to be done before the dictionary looks.
+    ///
+    /// The dictionary comes first because it outranks the rules, and nearly every rule is
+    /// better for coming after it. This is for the one kind that is not: a rule that puts
+    /// back together a word the engine wrote in pieces. `Swift U I` is no dictionary's
+    /// term and `Swift UI` is, so joined afterwards the word would be right and the term
+    /// missed, and found the next time the same text was read. Such a rule sees no
+    /// dictionary spans, since there are none yet, and what the dictionary finds in the
+    /// text as it was heard is left to the dictionary: `RuleEngine.prepare`.
+    public var beforeDictionary: Bool
 
     public init(
         id: String,
@@ -134,7 +144,8 @@ public struct Rule: Sendable, Codable, Hashable, Identifiable {
         replace: String,
         translate: [String: String]? = nil,
         when: RuleConditions? = nil,
-        enabled: Bool = true
+        enabled: Bool = true,
+        beforeDictionary: Bool = false
     ) {
         self.id = id
         self.description = description
@@ -143,13 +154,14 @@ public struct Rule: Sendable, Codable, Hashable, Identifiable {
         self.translate = translate
         self.when = when
         self.enabled = enabled
+        self.beforeDictionary = beforeDictionary
     }
 
     // Swift's synthesised decoder does not fall back to a property's default value when the
     // key is absent, so `description` and `enabled` are handled by hand. Without this every
     // rule in every file would have to spell out `enabled: true`.
     private enum CodingKeys: String, CodingKey {
-        case id, description, match, replace, translate, when, enabled
+        case id, description, match, replace, translate, when, enabled, beforeDictionary
     }
 
     public init(from decoder: any Decoder) throws {
@@ -167,6 +179,8 @@ public struct Rule: Sendable, Codable, Hashable, Identifiable {
         }
         when = try container.decodeIfPresent(RuleConditions.self, forKey: .when)
         enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        beforeDictionary =
+            try container.decodeIfPresent(Bool.self, forKey: .beforeDictionary) ?? false
     }
 }
 
@@ -180,14 +194,21 @@ extension Rule {
     /// for together with it.
     public static let hesitationInside = "fillers.hesitation-inside"
 
+    /// The shipped rule that writes a character once where it was said twice while thinking,
+    /// with no stop between: 我會還還要, 去去看. A list of little words, each with what may
+    /// stand beside it. Off for the same reason.
+    public static let repeatedCharacter = "fillers.repeated-character"
+
     /// The shipped rule that writes a word once where it was said twice while thinking:
     /// 就是就是就是, 我我不知道. A list of words nobody doubles on purpose. Off for the same
     /// reason.
     public static let repeatedWord = "fillers.repeated-word"
 
-    /// The three above, in the order they run: what is said while thinking and is not part
+    /// The four above, in the order they run: what is said while thinking and is not part
     /// of the sentence. The Mac's switch asks for them together, and so does the phone.
-    public static let fillers = [hesitationClause, hesitationInside, repeatedWord]
+    public static let fillers = [
+        hesitationClause, hesitationInside, repeatedCharacter, repeatedWord,
+    ]
 
     /// The shipped rule that leaves the full stop off the end of what was said. Off until
     /// somebody asks for it, because it is a preference: an engine that ends every hold

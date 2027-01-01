@@ -151,7 +151,8 @@ struct PipelineOptions: ParsableArguments {
             Switch on a shipped rule that is off until asked for, by its identifier. May be \
             given more than once. \(Rule.hesitationClause) drops a clause that is only a \
             hesitation sound, and \(Rule.hesitationInside) one inside a clause; \
-            \(Rule.repeatedWord) writes a word said twice while thinking once; \
+            \(Rule.repeatedCharacter) writes a character said twice while thinking once, \
+            and \(Rule.repeatedWord) a word; \
             \(Rule.finalFullStop) leaves the full stop off the end; \
             \(Rule.spokenDigits) writes four or more digits said one by one as figures.
             """
